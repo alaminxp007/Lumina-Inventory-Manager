@@ -640,6 +640,106 @@ paths:
                 items:
                   $ref: "#/components/schemas/StatusCount"
 
+  # Categories
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [products]
+      summary: List product categories and subcategories
+      parameters:
+        - name: productType
+          in: query
+          schema:
+            type: string
+            enum: [equipment, fiber]
+        - name: parentId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductCategory"
+    post:
+      operationId: createCategory
+      tags: [products]
+      summary: Create a category or subcategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCategoryInput"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCategory"
+
+  /categories/{id}:
+    get:
+      operationId: getCategory
+      tags: [products]
+      summary: Get a category by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCategory"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCategory
+      tags: [products]
+      summary: Update a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCategoryUpdate"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCategory"
+    delete:
+      operationId: deleteCategory
+      tags: [products]
+      summary: Delete a category (also deletes all its subcategories)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   # Search
   /search:
     get:
@@ -762,6 +862,44 @@ components:
         companyName:
           type: string
 
+    # Category schemas
+    ProductCategory:
+      type: object
+      required: [id, name, productType, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        productType:
+          type: string
+          enum: [equipment, fiber]
+        parentId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    ProductCategoryInput:
+      type: object
+      required: [name, productType]
+      properties:
+        name:
+          type: string
+        productType:
+          type: string
+          enum: [equipment, fiber]
+        parentId:
+          type: ["integer", "null"]
+
+    ProductCategoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        productType:
+          type: string
+          enum: [equipment, fiber]
+
     # Product schemas
     Product:
       type: object
@@ -776,6 +914,10 @@ components:
           enum: [equipment, fiber]
         subCategory:
           type: string
+        categoryId:
+          type: ["integer", "null"]
+        subCategoryId:
+          type: ["integer", "null"]
         vendorId:
           type: ["integer", "null"]
         vendor:
@@ -807,6 +949,10 @@ components:
           enum: [equipment, fiber]
         subCategory:
           type: string
+        categoryId:
+          type: ["integer", "null"]
+        subCategoryId:
+          type: ["integer", "null"]
         vendorId:
           type: ["integer", "null"]
         serialNumber:
@@ -830,6 +976,10 @@ components:
           enum: [equipment, fiber]
         subCategory:
           type: string
+        categoryId:
+          type: ["integer", "null"]
+        subCategoryId:
+          type: ["integer", "null"]
         vendorId:
           type: ["integer", "null"]
         serialNumber:

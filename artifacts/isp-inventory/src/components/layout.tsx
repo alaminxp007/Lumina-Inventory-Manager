@@ -11,7 +11,8 @@ import {
   Search,
   LogOut,
   Menu,
-  ChevronDown
+  ChevronDown,
+  Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: Activity },
   { href: "/products", label: "Inventory", icon: Box },
+  { href: "/categories", label: "Categories", icon: Layers },
   { href: "/assignments", label: "Assignments", icon: Link2 },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/vendors", label: "Vendors", icon: Building2 },

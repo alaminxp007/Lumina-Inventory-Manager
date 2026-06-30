@@ -14,6 +14,7 @@ import ClientDetail from "@/pages/client-detail";
 import Employees from "@/pages/employees";
 import Assignments from "@/pages/assignments";
 import SearchPage from "@/pages/search";
+import Categories from "@/pages/categories";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,6 +59,7 @@ function Router() {
       <Route path="/clients" component={() => <ProtectedRoute component={Clients} />} />
       <Route path="/employees" component={() => <ProtectedRoute component={Employees} />} />
       <Route path="/assignments" component={() => <ProtectedRoute component={Assignments} />} />
+      <Route path="/categories" component={() => <ProtectedRoute component={Categories} />} />
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route component={NotFound} />
     </Switch>

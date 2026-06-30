@@ -5,11 +5,13 @@
  * ISP Inventory Management System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductCategoryProductType } from './productCategoryProductType';
 
-export type ProductCategory = typeof ProductCategory[keyof typeof ProductCategory];
-
-
-export const ProductCategory = {
-  equipment: 'equipment',
-  fiber: 'fiber',
-} as const;
+export interface ProductCategory {
+  id: number;
+  name: string;
+  productType: ProductCategoryProductType;
+  /** @nullable */
+  parentId?: number | null;
+  createdAt: string;
+}

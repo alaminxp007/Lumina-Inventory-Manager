@@ -72,10 +72,55 @@ export interface VendorUpdate {
   companyName?: string;
 }
 
-export type ProductCategory = typeof ProductCategory[keyof typeof ProductCategory];
+export type ProductCategoryProductType = typeof ProductCategoryProductType[keyof typeof ProductCategoryProductType];
 
 
-export const ProductCategory = {
+export const ProductCategoryProductType = {
+  equipment: 'equipment',
+  fiber: 'fiber',
+} as const;
+
+export interface ProductCategory {
+  id: number;
+  name: string;
+  productType: ProductCategoryProductType;
+  /** @nullable */
+  parentId?: number | null;
+  createdAt: string;
+}
+
+export type ProductCategoryInputProductType = typeof ProductCategoryInputProductType[keyof typeof ProductCategoryInputProductType];
+
+
+export const ProductCategoryInputProductType = {
+  equipment: 'equipment',
+  fiber: 'fiber',
+} as const;
+
+export interface ProductCategoryInput {
+  name: string;
+  productType: ProductCategoryInputProductType;
+  /** @nullable */
+  parentId?: number | null;
+}
+
+export type ProductCategoryUpdateProductType = typeof ProductCategoryUpdateProductType[keyof typeof ProductCategoryUpdateProductType];
+
+
+export const ProductCategoryUpdateProductType = {
+  equipment: 'equipment',
+  fiber: 'fiber',
+} as const;
+
+export interface ProductCategoryUpdate {
+  name?: string;
+  productType?: ProductCategoryUpdateProductType;
+}
+
+export type ProductCategoryProperty = typeof ProductCategoryProperty[keyof typeof ProductCategoryProperty];
+
+
+export const ProductCategoryProperty = {
   equipment: 'equipment',
   fiber: 'fiber',
 } as const;
@@ -93,8 +138,12 @@ export const ProductStatus = {
 export interface Product {
   id: number;
   name: string;
-  category: ProductCategory;
+  category: ProductCategoryProperty;
   subCategory: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
   /** @nullable */
   vendorId?: number | null;
   vendor?: Vendor;
@@ -122,6 +171,10 @@ export interface ProductInput {
   name: string;
   category: ProductInputCategory;
   subCategory: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */
@@ -156,6 +209,10 @@ export interface ProductUpdate {
   name?: string;
   category?: ProductUpdateCategory;
   subCategory?: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */
@@ -456,6 +513,19 @@ employeeId?: number;
 status?: string;
 saleType?: string;
 };
+
+export type ListCategoriesParams = {
+productType?: ListCategoriesProductType;
+parentId?: string;
+};
+
+export type ListCategoriesProductType = typeof ListCategoriesProductType[keyof typeof ListCategoriesProductType];
+
+
+export const ListCategoriesProductType = {
+  equipment: 'equipment',
+  fiber: 'fiber',
+} as const;
 
 export type GlobalSearchParams = {
 q: string;

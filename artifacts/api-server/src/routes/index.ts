@@ -8,6 +8,7 @@ import employeesRouter from "./employees";
 import assignmentsRouter from "./assignments";
 import dashboardRouter from "./dashboard";
 import searchRouter from "./search";
+import categoriesRouter from "./categories";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(employeesRouter);
 router.use(assignmentsRouter);
 router.use(dashboardRouter);
 router.use(searchRouter);
+router.use(categoriesRouter);
 
 export default router;

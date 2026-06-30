@@ -12,6 +12,10 @@ export interface ProductInput {
   category: ProductInputCategory;
   subCategory: string;
   /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
+  /** @nullable */
   vendorId?: number | null;
   /** @nullable */
   serialNumber?: string | null;

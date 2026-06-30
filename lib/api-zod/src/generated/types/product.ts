@@ -5,15 +5,19 @@
  * ISP Inventory Management System API
  * OpenAPI spec version: 0.1.0
  */
-import type { ProductCategory } from './productCategory';
+import type { ProductCategoryProperty } from './productCategoryProperty';
 import type { ProductStatus } from './productStatus';
 import type { Vendor } from './vendor';
 
 export interface Product {
   id: number;
   name: string;
-  category: ProductCategory;
+  category: ProductCategoryProperty;
   subCategory: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
   /** @nullable */
   vendorId?: number | null;
   vendor?: Vendor;

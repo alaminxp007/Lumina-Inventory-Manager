@@ -8,6 +8,8 @@ export const productsTable = pgTable("products", {
   name: text("name").notNull(),
   category: text("category", { enum: ["equipment", "fiber"] }).notNull(),
   subCategory: text("sub_category").notNull(),
+  categoryId: integer("category_id"),
+  subCategoryId: integer("sub_category_id"),
   vendorId: integer("vendor_id").references(() => vendorsTable.id),
   serialNumber: text("serial_number").unique(),
   macAddress: text("mac_address").unique(),
