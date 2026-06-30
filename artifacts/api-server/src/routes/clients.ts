@@ -1,0 +1,115 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import { clientsTable, assignmentsTable, productsTable, employeesTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+
+const router = Router();
+
+function formatClient(c: any) {
+  return {
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    address: c.address,
+    connectionId: c.connectionId,
+    status: c.status,
+    isCompany: c.isCompany,
+    createdAt: c.createdAt?.toISOString(),
+  };
+}
+
+router.get("/clients", async (req, res) => {
+  const { status } = req.query;
+  const conditions = [];
+  if (status) conditions.push(eq(clientsTable.status, status as string));
+
+  const clients = await db
+    .select()
+    .from(clientsTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(clientsTable.createdAt);
+
+  res.json(clients.map(formatClient));
+});
+
+router.post("/clients", async (req, res) => {
+  const { name, phone, address, connectionId, status, isCompany } = req.body;
+  const [client] = await db
+    .insert(clientsTable)
+    .values({ name, phone, address, connectionId, status: status ?? "active", isCompany: isCompany ?? false })
+    .returning();
+  res.status(201).json(formatClient(client));
+});
+
+router.get("/clients/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, id));
+  if (!client) return res.status(404).json({ error: "Client not found" });
+
+  const assignmentRows = await db
+    .select()
+    .from(assignmentsTable)
+    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+    .where(eq(assignmentsTable.clientId, id));
+
+  const assignments = assignmentRows.map((row) => ({
+    id: row.assignments.id,
+    productId: row.assignments.productId,
+    product: row.products ? {
+      id: row.products.id,
+      name: row.products.name,
+      category: row.products.category,
+      subCategory: row.products.subCategory,
+      status: row.products.status,
+      serialNumber: row.products.serialNumber,
+      macAddress: row.products.macAddress,
+      purchasePrice: Number(row.products.purchasePrice),
+      salePrice: Number(row.products.salePrice),
+      notes: row.products.notes,
+      vendorId: row.products.vendorId,
+      createdAt: row.products.createdAt?.toISOString(),
+    } : undefined,
+    clientId: row.assignments.clientId,
+    client: formatClient(client),
+    employeeId: row.assignments.employeeId,
+    employee: row.employees ? {
+      id: row.employees.id,
+      name: row.employees.name,
+      email: row.employees.email,
+      phone: row.employees.phone,
+      role: row.employees.role,
+      status: row.employees.status,
+      createdAt: row.employees.createdAt?.toISOString(),
+    } : undefined,
+    saleType: row.assignments.saleType,
+    amount: row.assignments.amount ? Number(row.assignments.amount) : null,
+    installDate: row.assignments.installDate,
+    status: row.assignments.status,
+    notes: row.assignments.notes,
+    createdAt: row.assignments.createdAt?.toISOString(),
+  }));
+
+  res.json({ ...formatClient(client), assignments });
+});
+
+router.patch("/clients/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  const updates: Record<string, any> = {};
+  const allowed = ["name", "phone", "address", "connectionId", "status", "isCompany"];
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) updates[key] = req.body[key];
+  }
+
+  const [client] = await db.update(clientsTable).set(updates).where(eq(clientsTable.id, id)).returning();
+  if (!client) return res.status(404).json({ error: "Client not found" });
+  res.json(formatClient(client));
+});
+
+router.delete("/clients/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  await db.delete(clientsTable).where(eq(clientsTable.id, id));
+  res.status(204).send();
+});
+
+export default router;

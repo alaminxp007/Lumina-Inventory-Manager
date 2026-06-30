@@ -1,0 +1,240 @@
+✅ 1️⃣ Recommended Tech Stack (Replit e Easy Setup)
+
+Option (Recommended for easy & powerful):
+
+    Backend: Node.js + Express
+    Database: PostgreSQL (Replit built‑in DB use korte paro)
+    Frontend: React + Tailwind CSS
+    Auth: JWT based login system
+
+👉 Jodi simple chai:
+
+    Python Django (One framework e sob peye jabe – admin panel + auth + ORM ready)
+
+⚡ ISP logic er jonno ami strongly recommend korbo:
+👉 Django + PostgreSQL
+✅ 2️⃣ Core Modules (ISP Inventory Logic)
+
+Tomar system e nicher module gula thakbe:
+🏢 1. Vendor Management
+
+    Vendor Add
+    Edit
+    Delete
+    Vendor wise product list
+
+Fields:
+
+    Vendor Name
+    Phone
+    Email
+    Address
+    Company Name
+
+📦 2. Product Management
+🔹 Main Category (2 ta fixed):
+
+    Product / Equipment / Device
+    Fiber
+
+🔹 Sub Category Example:
+
+    ONU
+    Router
+    Switch
+    OLT
+    Cable
+    Joint Box
+    Patch Cord
+
+🔹 Product Fields:
+
+    Product Name
+    Category
+    Sub Category
+    Vendor
+    Serial Number (Unique)
+    MAC Address (Unique)
+    Purchase Price
+    Sale Price
+    Status:
+        In Stock
+        Assigned
+        Sold
+        Damaged
+    Created Date
+
+✅ Add / Edit / Delete thakbe
+✅ Search thakbe (Serial, MAC, Name diye)
+👨‍💼 3. Employee Management
+
+Fields:
+
+    Name
+    Phone
+    Email
+    Role
+    Status (Active/Inactive)
+
+👥 4. Role System
+
+Roles:
+
+    ✅ Super Admin
+    ✅ Admin
+    ✅ Employee
+    ✅ Viewer (optional)
+
+Permission Example:
+Feature	Super Admin	Admin	Employee
+Add Product	✅	✅	❌
+Assign Product	✅	✅	✅
+Delete Product	✅	✅	❌
+Add User	✅	❌	❌
+🧑‍💻 5. Client Management
+
+Fields:
+
+    Client Name
+    Phone
+    Address
+    Connection ID
+    Status (Active / Inactive)
+    Company Client? (Yes/No)
+
+📌 6. Product Assignment System (Very Important for ISP)
+
+Assign korar somoy:
+
+    Product
+    Client
+    Assigned By (Employee)
+    Install Date
+    Sale Type:
+        Paid
+        Free
+    Amount
+    Notes
+
+✅ Ek client er under multiple product assign kora jabe
+✅ Client inactive hole product auto “Returned” / “Unassigned” korte parbe
+📊 7. Dashboard
+
+Dashboard e thakbe:
+
+    Total Products
+    In Stock
+    Assigned
+    Free Given Products
+    Paid Sold Products
+    Total Clients
+    Total Employees
+
+Graph:
+
+    Monthly Product Install
+    Free vs Paid Install
+
+🔍 8. Advanced Search
+
+Search by:
+
+    Serial Number
+    MAC Address
+    Client Name
+    Employee Name
+    Vendor
+    Category
+
+✅ 3️⃣ Database Structure (Simple Version)
+Users Table
+
+text
+
+id
+name
+email
+password
+role
+status
+
+Products Table
+
+text
+
+id
+name
+category
+sub_category
+vendor_id
+serial_number (unique)
+mac_address (unique)
+status
+
+Clients Table
+
+text
+
+id
+name
+phone
+address
+status
+
+Assignments Table
+
+text
+
+id
+product_id
+client_id
+employee_id
+sale_type (paid/free)
+amount
+install_date
+status
+
+✅ 4️⃣ Replit AI ke ki Prompt dibe
+
+Replit AI te paste koro:
+
+text
+
+Build a full ISP-based Inventory Management Web Application using Django and PostgreSQL.
+
+Features:
+- Authentication system with role-based access (Super Admin, Admin, Employee)
+- Vendor management (CRUD)
+- Product management with serial number and MAC address (unique)
+- Two main categories: Product/Equipment/Device and Fiber
+- Client management
+- Employee management
+- Product assignment system (assign product to client via employee)
+- Sale type: Paid or Free
+- Dashboard with summary and charts
+- Advanced search system
+- Product status: In Stock, Assigned, Sold, Damaged
+- Client status: Active / Inactive
+- If client inactive, product can be marked returned
+
+Make it clean UI using Bootstrap.
+Use proper database models and relationships.
+
+✅ 5️⃣ Future Advanced ISP Feature (Optional)
+
+Chaile aro add korte paro:
+
+    Fiber core tracking
+    OLT port tracking
+    ONU authentication tracking
+    Stock alert (Low stock notification)
+    Export CSV / Excel
+    Invoice generate
+    SMS integration
+
+✅ Final Recommendation
+
+✅ Django use korle built‑in admin panel peye jabe
+✅ ISP logic easily manage korte parbe
+✅ Scale kora easy
+✅ Secure login system ready

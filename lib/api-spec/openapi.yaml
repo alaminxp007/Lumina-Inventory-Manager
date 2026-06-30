@@ -3,20 +3,36 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: ISP Inventory Management System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: vendors
+    description: Vendor management
+  - name: products
+    description: Product management
+  - name: clients
+    description: Client management
+  - name: employees
+    description: Employee management
+  - name: assignments
+    description: Product assignment management
+  - name: dashboard
+    description: Dashboard and statistics
+  - name: search
+    description: Advanced search
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +40,631 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+
+  # Vendors
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [vendors]
+      summary: List all vendors
+      responses:
+        "200":
+          description: List of vendors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vendor"
+    post:
+      operationId: createVendor
+      tags: [vendors]
+      summary: Create a vendor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorInput"
+      responses:
+        "201":
+          description: Created vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}:
+    get:
+      operationId: getVendor
+      tags: [vendors]
+      summary: Get a vendor by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateVendor
+      tags: [vendors]
+      summary: Update a vendor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorUpdate"
+      responses:
+        "200":
+          description: Updated vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+    delete:
+      operationId: deleteVendor
+      tags: [vendors]
+      summary: Delete a vendor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Products
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List products with optional filters
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: subCategory
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: vendorId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Clients
+  /clients:
+    get:
+      operationId: listClients
+      tags: [clients]
+      summary: List all clients
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+    post:
+      operationId: createClient
+      tags: [clients]
+      summary: Create a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201":
+          description: Created client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  /clients/{id}:
+    get:
+      operationId: getClient
+      tags: [clients]
+      summary: Get a client by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client with their assignments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateClient
+      tags: [clients]
+      summary: Update a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientUpdate"
+      responses:
+        "200":
+          description: Updated client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+    delete:
+      operationId: deleteClient
+      tags: [clients]
+      summary: Delete a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Employees
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List all employees
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create an employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Created employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      summary: Get an employee by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update an employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: Updated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      summary: Delete an employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Assignments
+  /assignments:
+    get:
+      operationId: listAssignments
+      tags: [assignments]
+      summary: List all assignments
+      parameters:
+        - name: clientId
+          in: query
+          schema:
+            type: integer
+        - name: employeeId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: saleType
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignment"
+    post:
+      operationId: createAssignment
+      tags: [assignments]
+      summary: Assign a product to a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentInput"
+      responses:
+        "201":
+          description: Created assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+
+  /assignments/{id}:
+    get:
+      operationId: getAssignment
+      tags: [assignments]
+      summary: Get an assignment by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateAssignment
+      tags: [assignments]
+      summary: Update an assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentUpdate"
+      responses:
+        "200":
+          description: Updated assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+    delete:
+      operationId: deleteAssignment
+      tags: [assignments]
+      summary: Delete an assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Dashboard
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/monthly-installs:
+    get:
+      operationId: getMonthlyInstalls
+      tags: [dashboard]
+      summary: Monthly product install counts for the last 12 months
+      responses:
+        "200":
+          description: Monthly install data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MonthlyInstall"
+
+  /dashboard/recent-assignments:
+    get:
+      operationId: getRecentAssignments
+      tags: [dashboard]
+      summary: Recent 10 product assignments
+      responses:
+        "200":
+          description: Recent assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignment"
+
+  /dashboard/product-status-breakdown:
+    get:
+      operationId: getProductStatusBreakdown
+      tags: [dashboard]
+      summary: Product count by status
+      responses:
+        "200":
+          description: Status breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StatusCount"
+
+  # Search
+  /search:
+    get:
+      operationId: globalSearch
+      tags: [search]
+      summary: Advanced global search across products, clients, and employees
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [product, client, employee, all]
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +675,452 @@ components:
       required:
         - status
 
+    # Auth schemas
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, name, email, role, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, admin, employee, viewer]
+        status:
+          type: string
+          enum: [active, inactive]
+        createdAt:
+          type: string
+
+    # Vendor schemas
+    Vendor:
+      type: object
+      required: [id, name, phone, email, address, companyName, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        companyName:
+          type: string
+        createdAt:
+          type: string
+
+    VendorInput:
+      type: object
+      required: [name, phone, email, address, companyName]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        companyName:
+          type: string
+
+    VendorUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        companyName:
+          type: string
+
+    # Product schemas
+    Product:
+      type: object
+      required: [id, name, category, subCategory, status, purchasePrice, salePrice, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          enum: [equipment, fiber]
+        subCategory:
+          type: string
+        vendorId:
+          type: ["integer", "null"]
+        vendor:
+          $ref: "#/components/schemas/Vendor"
+        serialNumber:
+          type: ["string", "null"]
+        macAddress:
+          type: ["string", "null"]
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        status:
+          type: string
+          enum: [in_stock, assigned, sold, damaged]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ProductInput:
+      type: object
+      required: [name, category, subCategory, purchasePrice, salePrice]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+          enum: [equipment, fiber]
+        subCategory:
+          type: string
+        vendorId:
+          type: ["integer", "null"]
+        serialNumber:
+          type: ["string", "null"]
+        macAddress:
+          type: ["string", "null"]
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        notes:
+          type: ["string", "null"]
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+          enum: [equipment, fiber]
+        subCategory:
+          type: string
+        vendorId:
+          type: ["integer", "null"]
+        serialNumber:
+          type: ["string", "null"]
+        macAddress:
+          type: ["string", "null"]
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        status:
+          type: string
+          enum: [in_stock, assigned, sold, damaged]
+        notes:
+          type: ["string", "null"]
+
+    # Client schemas
+    Client:
+      type: object
+      required: [id, name, phone, address, connectionId, status, isCompany, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        connectionId:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        isCompany:
+          type: boolean
+        createdAt:
+          type: string
+
+    ClientDetail:
+      type: object
+      required: [id, name, phone, address, connectionId, status, isCompany, createdAt, assignments]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        connectionId:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        isCompany:
+          type: boolean
+        createdAt:
+          type: string
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assignment"
+
+    ClientInput:
+      type: object
+      required: [name, phone, address, connectionId, status, isCompany]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        connectionId:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        isCompany:
+          type: boolean
+
+    ClientUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        connectionId:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        isCompany:
+          type: boolean
+
+    # Employee schemas
+    Employee:
+      type: object
+      required: [id, name, phone, email, role, status, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, admin, employee, viewer]
+        status:
+          type: string
+          enum: [active, inactive]
+        createdAt:
+          type: string
+
+    EmployeeInput:
+      type: object
+      required: [name, phone, email, role, status, password]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, admin, employee, viewer]
+        status:
+          type: string
+          enum: [active, inactive]
+        password:
+          type: string
+
+    EmployeeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, admin, employee, viewer]
+        status:
+          type: string
+          enum: [active, inactive]
+        password:
+          type: string
+
+    # Assignment schemas
+    Assignment:
+      type: object
+      required: [id, productId, clientId, employeeId, saleType, installDate, status, createdAt]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        product:
+          $ref: "#/components/schemas/Product"
+        clientId:
+          type: integer
+        client:
+          $ref: "#/components/schemas/Client"
+        employeeId:
+          type: integer
+        employee:
+          $ref: "#/components/schemas/Employee"
+        saleType:
+          type: string
+          enum: [paid, free]
+        amount:
+          type: ["number", "null"]
+        installDate:
+          type: string
+        status:
+          type: string
+          enum: [active, returned]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    AssignmentInput:
+      type: object
+      required: [productId, clientId, employeeId, saleType, installDate]
+      properties:
+        productId:
+          type: integer
+        clientId:
+          type: integer
+        employeeId:
+          type: integer
+        saleType:
+          type: string
+          enum: [paid, free]
+        amount:
+          type: ["number", "null"]
+        installDate:
+          type: string
+        notes:
+          type: ["string", "null"]
+
+    AssignmentUpdate:
+      type: object
+      properties:
+        saleType:
+          type: string
+          enum: [paid, free]
+        amount:
+          type: ["number", "null"]
+        installDate:
+          type: string
+        status:
+          type: string
+          enum: [active, returned]
+        notes:
+          type: ["string", "null"]
+
+    # Dashboard schemas
+    DashboardStats:
+      type: object
+      required: [totalProducts, inStock, assigned, sold, damaged, totalClients, activeClients, totalEmployees, paidAssignments, freeAssignments]
+      properties:
+        totalProducts:
+          type: integer
+        inStock:
+          type: integer
+        assigned:
+          type: integer
+        sold:
+          type: integer
+        damaged:
+          type: integer
+        totalClients:
+          type: integer
+        activeClients:
+          type: integer
+        totalEmployees:
+          type: integer
+        paidAssignments:
+          type: integer
+        freeAssignments:
+          type: integer
+
+    MonthlyInstall:
+      type: object
+      required: [month, paid, free, total]
+      properties:
+        month:
+          type: string
+        paid:
+          type: integer
+        free:
+          type: integer
+        total:
+          type: integer
+
+    StatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+
+    # Search schemas
+    SearchResults:
+      type: object
+      required: [products, clients, employees]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        clients:
+          type: array
+          items:
+            $ref: "#/components/schemas/Client"
+        employees:
+          type: array
+          items:
+            $ref: "#/components/schemas/Employee"

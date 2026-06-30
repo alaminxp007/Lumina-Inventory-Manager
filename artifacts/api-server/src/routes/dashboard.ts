@@ -1,0 +1,166 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import { productsTable, clientsTable, employeesTable, assignmentsTable } from "@workspace/db";
+import { eq, sql, and, gte } from "drizzle-orm";
+
+const router = Router();
+
+router.get("/dashboard/stats", async (_req, res) => {
+  const [productStats] = await db
+    .select({
+      totalProducts: sql<number>`count(*)`,
+      inStock: sql<number>`count(*) filter (where ${productsTable.status} = 'in_stock')`,
+      assigned: sql<number>`count(*) filter (where ${productsTable.status} = 'assigned')`,
+      sold: sql<number>`count(*) filter (where ${productsTable.status} = 'sold')`,
+      damaged: sql<number>`count(*) filter (where ${productsTable.status} = 'damaged')`,
+    })
+    .from(productsTable);
+
+  const [clientStats] = await db
+    .select({
+      totalClients: sql<number>`count(*)`,
+      activeClients: sql<number>`count(*) filter (where ${clientsTable.status} = 'active')`,
+    })
+    .from(clientsTable);
+
+  const [employeeStats] = await db
+    .select({
+      totalEmployees: sql<number>`count(*)`,
+    })
+    .from(employeesTable);
+
+  const [assignmentStats] = await db
+    .select({
+      paidAssignments: sql<number>`count(*) filter (where ${assignmentsTable.saleType} = 'paid')`,
+      freeAssignments: sql<number>`count(*) filter (where ${assignmentsTable.saleType} = 'free')`,
+    })
+    .from(assignmentsTable);
+
+  res.json({
+    totalProducts: Number(productStats?.totalProducts ?? 0),
+    inStock: Number(productStats?.inStock ?? 0),
+    assigned: Number(productStats?.assigned ?? 0),
+    sold: Number(productStats?.sold ?? 0),
+    damaged: Number(productStats?.damaged ?? 0),
+    totalClients: Number(clientStats?.totalClients ?? 0),
+    activeClients: Number(clientStats?.activeClients ?? 0),
+    totalEmployees: Number(employeeStats?.totalEmployees ?? 0),
+    paidAssignments: Number(assignmentStats?.paidAssignments ?? 0),
+    freeAssignments: Number(assignmentStats?.freeAssignments ?? 0),
+  });
+});
+
+router.get("/dashboard/monthly-installs", async (_req, res) => {
+  const twelveMonthsAgo = new Date();
+  twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11);
+  twelveMonthsAgo.setDate(1);
+
+  const rows = await db
+    .select({
+      month: sql<string>`to_char(${assignmentsTable.installDate}::date, 'YYYY-MM')`,
+      saleType: assignmentsTable.saleType,
+      count: sql<number>`count(*)`,
+    })
+    .from(assignmentsTable)
+    .where(gte(assignmentsTable.installDate, twelveMonthsAgo.toISOString().split("T")[0]))
+    .groupBy(
+      sql`to_char(${assignmentsTable.installDate}::date, 'YYYY-MM')`,
+      assignmentsTable.saleType
+    )
+    .orderBy(sql`to_char(${assignmentsTable.installDate}::date, 'YYYY-MM')`);
+
+  // Build a map of month -> { paid, free }
+  const monthMap = new Map<string, { paid: number; free: number }>();
+  for (const row of rows) {
+    const entry = monthMap.get(row.month) ?? { paid: 0, free: 0 };
+    if (row.saleType === "paid") entry.paid = Number(row.count);
+    if (row.saleType === "free") entry.free = Number(row.count);
+    monthMap.set(row.month, entry);
+  }
+
+  // Fill all 12 months (with zeros for missing months)
+  const result = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
+    const entry = monthMap.get(key) ?? { paid: 0, free: 0 };
+    result.push({ month: label, paid: entry.paid, free: entry.free, total: entry.paid + entry.free });
+  }
+
+  res.json(result);
+});
+
+router.get("/dashboard/recent-assignments", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(assignmentsTable)
+    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+    .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
+    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+    .orderBy(sql`${assignmentsTable.createdAt} desc`)
+    .limit(10);
+
+  const result = rows.map((row) => ({
+    id: row.assignments.id,
+    productId: row.assignments.productId,
+    product: row.products ? {
+      id: row.products.id,
+      name: row.products.name,
+      category: row.products.category,
+      subCategory: row.products.subCategory,
+      status: row.products.status,
+      serialNumber: row.products.serialNumber,
+      macAddress: row.products.macAddress,
+      purchasePrice: Number(row.products.purchasePrice),
+      salePrice: Number(row.products.salePrice),
+      notes: row.products.notes,
+      vendorId: row.products.vendorId,
+      createdAt: row.products.createdAt?.toISOString(),
+    } : undefined,
+    clientId: row.assignments.clientId,
+    client: row.clients ? {
+      id: row.clients.id,
+      name: row.clients.name,
+      phone: row.clients.phone,
+      address: row.clients.address,
+      connectionId: row.clients.connectionId,
+      status: row.clients.status,
+      isCompany: row.clients.isCompany,
+      createdAt: row.clients.createdAt?.toISOString(),
+    } : undefined,
+    employeeId: row.assignments.employeeId,
+    employee: row.employees ? {
+      id: row.employees.id,
+      name: row.employees.name,
+      phone: row.employees.phone,
+      email: row.employees.email,
+      role: row.employees.role,
+      status: row.employees.status,
+      createdAt: row.employees.createdAt?.toISOString(),
+    } : undefined,
+    saleType: row.assignments.saleType,
+    amount: row.assignments.amount ? Number(row.assignments.amount) : null,
+    installDate: row.assignments.installDate,
+    status: row.assignments.status,
+    notes: row.assignments.notes,
+    createdAt: row.assignments.createdAt?.toISOString(),
+  }));
+
+  res.json(result);
+});
+
+router.get("/dashboard/product-status-breakdown", async (_req, res) => {
+  const rows = await db
+    .select({
+      status: productsTable.status,
+      count: sql<number>`count(*)`,
+    })
+    .from(productsTable)
+    .groupBy(productsTable.status);
+
+  res.json(rows.map((r) => ({ status: r.status, count: Number(r.count) })));
+});
+
+export default router;
