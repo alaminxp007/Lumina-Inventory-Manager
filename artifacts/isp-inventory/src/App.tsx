@@ -6,21 +6,39 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
+import Dashboard from "@/pages/dashboard";
+import Products from "@/pages/products";
+import Vendors from "@/pages/vendors";
+import Clients from "@/pages/clients";
+import ClientDetail from "@/pages/client-detail";
+import Employees from "@/pages/employees";
+import Assignments from "@/pages/assignments";
+import SearchPage from "@/pages/search";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 30000,
+    },
+  },
+});
 
-// A wrapper to protect routes
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
-  
+
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground text-sm">Loading...</div>
+      </div>
+    );
   }
-  
+
   if (!user) {
     return <Redirect to="/login" />;
   }
-  
+
   return (
     <Layout>
       <Component />
@@ -28,16 +46,19 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   );
 }
 
-function Dashboard() {
-  return <div>Dashboard (TODO)</div>;
-}
-
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={() => <Redirect to="/login" />} />
+      <Route path="/" component={() => <Redirect to="/dashboard" />} />
       <Route path="/login" component={Login} />
       <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
+      <Route path="/products" component={() => <ProtectedRoute component={Products} />} />
+      <Route path="/vendors" component={() => <ProtectedRoute component={Vendors} />} />
+      <Route path="/clients/:id" component={() => <ProtectedRoute component={ClientDetail} />} />
+      <Route path="/clients" component={() => <ProtectedRoute component={Clients} />} />
+      <Route path="/employees" component={() => <ProtectedRoute component={Employees} />} />
+      <Route path="/assignments" component={() => <ProtectedRoute component={Assignments} />} />
+      <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route component={NotFound} />
     </Switch>
   );

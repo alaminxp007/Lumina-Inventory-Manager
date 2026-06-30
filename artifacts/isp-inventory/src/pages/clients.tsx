@@ -1,0 +1,212 @@
+import { useState } from "react";
+import {
+  useListClients,
+  useCreateClient,
+  useUpdateClient,
+  useDeleteClient,
+  getListClientsQueryKey,
+} from "@workspace/api-client-react";
+import type { Client } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { Plus, Pencil, Trash2, Users, Search, Building2, User } from "lucide-react";
+import { Link } from "wouter";
+
+type CForm = { name: string; phone: string; address: string; connectionId: string; status: string; isCompany: boolean };
+const emptyForm: CForm = { name: "", phone: "", address: "", connectionId: "", status: "active", isCompany: false };
+
+export default function Clients() {
+  const { user } = useAuth();
+  const { data: clients, isLoading } = useListClients();
+  const createClient = useCreateClient();
+  const updateClient = useUpdateClient();
+  const deleteClient = useDeleteClient();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [form, setForm] = useState<CForm>(emptyForm);
+  const [editId, setEditId] = useState<number | null>(null);
+
+  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+
+  const filtered = (clients ?? []).filter((c) => {
+    const q = search.toLowerCase();
+    const matchSearch = !search || c.name.toLowerCase().includes(q) || c.connectionId.toLowerCase().includes(q) || c.phone.includes(q);
+    const matchStatus = statusFilter === "all" || c.status === statusFilter;
+    return matchSearch && matchStatus;
+  });
+
+  function openCreate() { setForm(emptyForm); setEditId(null); setDialog("create"); }
+  function openEdit(c: Client) { setForm({ name: c.name, phone: c.phone, address: c.address, connectionId: c.connectionId, status: c.status, isCompany: c.isCompany }); setEditId(c.id); setDialog("edit"); }
+
+  function invalidate() { qc.invalidateQueries({ queryKey: getListClientsQueryKey() }); }
+
+  async function handleSave() {
+    if (!form.name || !form.phone || !form.address || !form.connectionId) {
+      toast({ title: "All required fields must be filled", variant: "destructive" }); return;
+    }
+    try {
+      if (dialog === "create") {
+        await createClient.mutateAsync({ data: { ...form, status: form.status as any } });
+        toast({ title: "Client created" });
+      } else if (dialog === "edit" && editId) {
+        await updateClient.mutateAsync({ id: editId, data: { ...form, status: form.status as any } });
+        toast({ title: "Client updated" });
+      }
+      invalidate(); setDialog(null);
+    } catch (e: any) {
+      toast({ title: e?.data?.error || "Error saving client", variant: "destructive" });
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteId) return;
+    try {
+      await deleteClient.mutateAsync({ id: deleteId });
+      toast({ title: "Client deleted" });
+      invalidate(); setDeleteId(null);
+    } catch { toast({ title: "Error deleting client", variant: "destructive" }); }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Clients</h1>
+          <p className="text-muted-foreground text-sm">{clients?.length ?? 0} clients registered</p>
+        </div>
+        {canEdit && (
+          <Button onClick={openCreate} data-testid="button-create-client">
+            <Plus className="h-4 w-4 mr-2" /> Add Client
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search clients..." className="pl-9 w-64" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="input-search-client" />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-36"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="bg-card border rounded-lg overflow-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-muted-foreground text-xs bg-muted/30">
+              <th className="text-left px-4 py-3 font-medium">Client</th>
+              <th className="text-left px-4 py-3 font-medium">Connection ID</th>
+              <th className="text-left px-4 py-3 font-medium">Phone</th>
+              <th className="text-left px-4 py-3 font-medium">Address</th>
+              <th className="text-left px-4 py-3 font-medium">Type</th>
+              <th className="text-left px-4 py-3 font-medium">Status</th>
+              <th className="text-right px-4 py-3 font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <tr key={i} className="border-b">{Array.from({ length: 7 }).map((_, j) => <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>)}</tr>
+              ))
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={7} className="text-center py-12 text-muted-foreground">
+                <Users className="h-8 w-8 mx-auto mb-2 opacity-30" />No clients found
+              </td></tr>
+            ) : (
+              filtered.map((c) => (
+                <tr key={c.id} className="border-b last:border-0 hover:bg-muted/20" data-testid={`row-client-${c.id}`}>
+                  <td className="px-4 py-3">
+                    <Link href={`/clients/${c.id}`}>
+                      <span className="font-medium hover:text-primary cursor-pointer flex items-center gap-1">
+                        {c.isCompany ? <Building2 className="h-3.5 w-3.5 text-muted-foreground" /> : <User className="h-3.5 w-3.5 text-muted-foreground" />}
+                        {c.name}
+                      </span>
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs">{c.connectionId}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{c.phone}</td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs">{c.address}</td>
+                  <td className="px-4 py-3">
+                    <Badge variant="outline" className="text-xs">{c.isCompany ? "Company" : "Individual"}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant={c.status === "active" ? "default" : "secondary"} className="text-xs">{c.status}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {canEdit && (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(c)} data-testid={`button-edit-client-${c.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(c.id)} data-testid={`button-delete-client-${c.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{dialog === "create" ? "Add Client" : "Edit Client"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-client-name" /></div>
+            <div className="space-y-1"><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-client-phone" /></div>
+            <div className="space-y-1"><Label>Address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} data-testid="input-client-address" /></div>
+            <div className="space-y-1"><Label>Connection ID</Label><Input value={form.connectionId} onChange={(e) => setForm({ ...form, connectionId: e.target.value })} placeholder="e.g. CON-001" data-testid="input-client-connection-id" /></div>
+            <div className="space-y-1">
+              <Label>Status</Label>
+              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <SelectTrigger data-testid="select-client-status"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={form.isCompany} onCheckedChange={(v) => setForm({ ...form, isCompany: v })} data-testid="switch-client-company" />
+              <Label>Company Client</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={createClient.isPending || updateClient.isPending} data-testid="button-save-client">Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Delete Client?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

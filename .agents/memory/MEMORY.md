@@ -1,0 +1,2 @@
+- [ISP Inventory - useGetMe queryKey fix](isp-querykey-fix.md) — useGetMe and similar hooks always need explicit queryKey even with enabled:false; use `queryKey: ["getMe"] as any` pattern.
+- [ISP Inventory - Design subagent partial completion](isp-design-subagent.md) — Design subagent only created login + layout + auth hook; all 8 main pages were missing and had to be built manually.
