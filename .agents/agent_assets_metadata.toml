@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "FPuoyk-lWBBsRuTg0VjkJ"
+uri = "file://isp-inventory-app.tar.gz"
+type = "unspecified"
+title = "ISP Inventory Manager — Full Project"
