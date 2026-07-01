@@ -1,18 +1,16 @@
-import { useState, useCallback } from "react";
+import { useState, useMemo } from "react";
 import {
   useListPurchases,
   useCreatePurchase,
   useDeletePurchase,
   useListProducts,
-  useUpdateProduct,
-  useDeleteProduct,
   useListVendors,
   useListCategories,
   getListPurchasesQueryKey,
   getListProductsQueryKey,
   getListCategoriesQueryKey,
 } from "@workspace/api-client-react";
-import type { PurchaseEntry, PurchaseEntryProduct } from "@workspace/api-client-react";
+import type { PurchaseEntry } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,11 +25,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  ChevronDown, ChevronRight, Plus, Pencil, Trash2, Package,
-  FileText, CalendarDays, User, Building2, Search, Hash, X, Layers
+  ChevronDown, ChevronRight, Plus, Trash2,
+  FileText, CalendarDays, Building2, Search, Hash, X, Layers,
+  User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
 } from "lucide-react";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
   in_stock: "bg-green-100 text-green-800 border-green-200",
@@ -44,29 +43,20 @@ function fmtDate(d: string) {
   try { return new Date(d).toLocaleDateString("en-BD", { day: "2-digit", month: "short", year: "numeric" }); }
   catch { return d; }
 }
+function fmtCurrency(n: number) { return "৳" + n.toLocaleString(); }
 
-function fmtCurrency(n: number) {
-  return "৳" + n.toLocaleString();
-}
-
-// ─── Types for the Add Purchase form ─────────────────────────────────────────
+// ─── Form Types ───────────────────────────────────────────────────────────────
 
 type SerialEntry = { serial: string; mac: string };
 
 type ProductRow = {
-  name: string;
-  brand: string;
-  model: string;
+  name: string; brand: string; model: string;
   productType: "equipment" | "fiber";
-  categoryId: string;
-  subCategoryId: string;
+  categoryId: string; subCategoryId: string;
   condition: "new" | "used";
-  hasSerialMac: boolean;
-  quantity: number;
+  hasSerialMac: boolean; quantity: number;
   serialEntries: SerialEntry[];
-  purchasePrice: string;
-  salePrice: string;
-  notes: string;
+  purchasePrice: string; salePrice: string; notes: string;
 };
 
 function makeProductRow(): ProductRow {
@@ -83,15 +73,34 @@ function makeEntries(n: number): SerialEntry[] {
   return Array.from({ length: n }, () => ({ serial: "", mac: "" }));
 }
 
-// ─── Purchase Entry Row (collapsible) ────────────────────────────────────────
+// ─── Duplicate detection helpers ─────────────────────────────────────────────
 
-function PurchaseRow({
-  entry, cats, canEdit, onDeleteEntry,
-}: {
-  entry: PurchaseEntry;
-  cats: any[];
-  canEdit: boolean;
-  onDeleteEntry: (id: number) => void;
+/** Compute sets of duplicate serials/MACs across all rows in the form */
+function computeFormDuplicates(rows: ProductRow[]) {
+  const seenSerials = new Map<string, number>(); // value -> count
+  const seenMACs = new Map<string, number>();
+
+  for (const row of rows) {
+    if (!row.hasSerialMac) continue;
+    for (const se of row.serialEntries) {
+      const s = se.serial.trim();
+      const m = se.mac.trim();
+      if (s) seenSerials.set(s, (seenSerials.get(s) ?? 0) + 1);
+      if (m) seenMACs.set(m, (seenMACs.get(m) ?? 0) + 1);
+    }
+  }
+
+  const dupSerials = new Set<string>();
+  const dupMACs = new Set<string>();
+  seenSerials.forEach((count, v) => { if (count > 1) dupSerials.add(v); });
+  seenMACs.forEach((count, v) => { if (count > 1) dupMACs.add(v); });
+  return { dupSerials, dupMACs };
+}
+
+// ─── Purchase Entry collapsible row ──────────────────────────────────────────
+
+function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
+  entry: PurchaseEntry; cats: any[]; canEdit: boolean; onDeleteEntry: (id: number) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -100,57 +109,54 @@ function PurchaseRow({
     return cats.find((c) => c.id === id)?.name ?? null;
   }
 
-  const totalValue = entry.products.reduce((sum, p) => sum + (p.purchasePrice ?? 0), 0);
+  const totalBuy = entry.products.reduce((s, p) => s + (p.purchasePrice ?? 0), 0);
+  const totalSell = entry.products.reduce((s, p) => s + (p.salePrice ?? 0), 0);
+  const profit = totalSell - totalBuy;
 
   return (
     <div className="border rounded-lg overflow-hidden">
-      {/* Header row */}
       <button
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center gap-3 px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
       >
-        {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+        {expanded
+          ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+          : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
 
-        {/* Invoice / date */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className="font-semibold text-sm truncate">
-            {entry.invoiceNumber ? `INV-${entry.invoiceNumber}` : "No Invoice"}
-          </span>
-          <span className="text-muted-foreground text-xs flex items-center gap-1">
-            <CalendarDays className="h-3 w-3" />
-            {fmtDate(entry.purchaseDate)}
-          </span>
-        </div>
+        <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+        <span className="font-semibold text-sm truncate">
+          {entry.invoiceNumber ? `INV-${entry.invoiceNumber}` : "No Invoice"}
+        </span>
+        <span className="text-muted-foreground text-xs flex items-center gap-1">
+          <CalendarDays className="h-3 w-3" />{fmtDate(entry.purchaseDate)}
+        </span>
 
-        {/* Vendor */}
         {entry.vendor && (
           <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
-            <Building2 className="h-3 w-3" />
-            {entry.vendor.name}
+            <Building2 className="h-3 w-3" />{entry.vendor.name}
           </span>
         )}
 
-        {/* Added by */}
         <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
-          <User className="h-3 w-3" />
-          {entry.addedBy?.name ?? "System"}
+          <User className="h-3 w-3" />{entry.addedBy?.name ?? "System"}
           {entry.addedBy?.role && (
-            <span className="capitalize text-[10px] text-muted-foreground/70">({entry.addedBy.role.replace("_", " ")})</span>
+            <span className="text-[10px] text-muted-foreground/60">({entry.addedBy.role.replace("_", " ")})</span>
           )}
         </span>
 
-        {/* Count + value */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 ml-auto shrink-0">
           <Badge variant="secondary" className="text-xs">{entry.products.length} items</Badge>
-          <span className="text-xs font-medium text-muted-foreground">{fmtCurrency(totalValue)}</span>
+          <span className="text-xs text-muted-foreground">Buy: {fmtCurrency(totalBuy)}</span>
+          <span className="text-xs text-muted-foreground">Sell: {fmtCurrency(totalSell)}</span>
+          <span className={`text-xs font-medium ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+            {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+          </span>
         </div>
 
-        {/* Delete */}
         {canEdit && (
           <button
             onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
-            className="p-1 rounded hover:bg-destructive/10 text-destructive opacity-0 group-hover:opacity-100 shrink-0"
+            className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0"
             title="Delete purchase entry"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -158,7 +164,6 @@ function PurchaseRow({
         )}
       </button>
 
-      {/* Expanded product table */}
       {expanded && (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -168,64 +173,78 @@ function PurchaseRow({
                 <th className="text-left px-4 py-2 font-medium">Type / Category</th>
                 <th className="text-left px-4 py-2 font-medium">Condition</th>
                 <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
-                <th className="text-left px-4 py-2 font-medium">Buy Price</th>
-                <th className="text-left px-4 py-2 font-medium">Sell Price</th>
+                <th className="text-right px-4 py-2 font-medium">Buy</th>
+                <th className="text-right px-4 py-2 font-medium">Sell</th>
+                <th className="text-right px-4 py-2 font-medium">Profit</th>
                 <th className="text-left px-4 py-2 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
-              {entry.products.map((p) => (
-                <tr key={p.id} className="border-b last:border-0 hover:bg-muted/10">
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium text-sm">{p.name}</div>
-                    {(p.brand || p.model) && (
-                      <div className="text-muted-foreground text-xs">
-                        {[p.brand, p.model].filter(Boolean).join(" · ")}
+              {entry.products.map((p) => {
+                const pProfit = (p.salePrice ?? 0) - (p.purchasePrice ?? 0);
+                return (
+                  <tr key={p.id} className="border-b last:border-0 hover:bg-muted/10">
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-sm">{p.name}</div>
+                      {(p.brand || p.model) && (
+                        <div className="text-muted-foreground">{[p.brand, p.model].filter(Boolean).join(" · ")}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant="outline" className="capitalize text-[10px] px-1.5">{p.category}</Badge>
+                        {getCatName(p.categoryId) && (
+                          <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(p.categoryId)}</Badge>
+                        )}
+                        {getCatName(p.subCategoryId) && (
+                          <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
+                            {getCatName(p.subCategoryId)}
+                          </Badge>
+                        )}
                       </div>
-                    )}
-                    {p.notes && <div className="text-muted-foreground/70 text-[10px]">{p.notes}</div>}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="outline" className="capitalize text-[10px] px-1.5">{p.category}</Badge>
-                      {getCatName(p.categoryId) && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(p.categoryId)}</Badge>
-                      )}
-                      {getCatName(p.subCategoryId) && (
-                        <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
-                          {getCatName(p.subCategoryId)}
-                        </Badge>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
-                      p.condition === "used"
-                        ? "bg-orange-50 text-orange-700 border-orange-200"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    }`}>
-                      {p.condition === "used" ? "Used" : "New"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono">
-                    {p.serialNumber ? <div>{p.serialNumber}</div> : <span className="text-muted-foreground">—</span>}
-                    {p.macAddress && <div className="text-muted-foreground text-[10px]">{p.macAddress}</div>}
-                  </td>
-                  <td className="px-4 py-2.5">{fmtCurrency(p.purchasePrice ?? 0)}</td>
-                  <td className="px-4 py-2.5">{fmtCurrency(p.salePrice ?? 0)}</td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[p.status ?? "in_stock"]}`}>
-                      {(p.status ?? "in_stock").replace("_", " ")}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                        p.condition === "used"
+                          ? "bg-orange-50 text-orange-700 border-orange-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      }`}>
+                        {p.condition === "used" ? "Used" : "New"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono">
+                      {p.serialNumber ? <div>{p.serialNumber}</div> : <span className="text-muted-foreground">—</span>}
+                      {p.macAddress && <div className="text-muted-foreground text-[10px]">{p.macAddress}</div>}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">{fmtCurrency(p.purchasePrice ?? 0)}</td>
+                    <td className="px-4 py-2.5 text-right">{fmtCurrency(p.salePrice ?? 0)}</td>
+                    <td className={`px-4 py-2.5 text-right font-medium ${pProfit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                      {pProfit >= 0 ? "+" : ""}{fmtCurrency(pProfit)}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[p.status ?? "in_stock"]}`}>
+                        {(p.status ?? "in_stock").replace("_", " ")}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
+            {/* Totals row */}
+            <tfoot>
+              <tr className="border-t bg-muted/20 font-semibold text-xs">
+                <td colSpan={4} className="px-4 py-2 text-muted-foreground">{entry.products.length} products total</td>
+                <td className="px-4 py-2 text-right">{fmtCurrency(totalBuy)}</td>
+                <td className="px-4 py-2 text-right">{fmtCurrency(totalSell)}</td>
+                <td className={`px-4 py-2 text-right ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                  {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
           {entry.notes && (
-            <div className="px-4 py-2 text-xs text-muted-foreground border-t bg-muted/5">
-              📝 {entry.notes}
-            </div>
+            <div className="px-4 py-2 text-xs text-muted-foreground border-t bg-muted/5">📝 {entry.notes}</div>
           )}
         </div>
       )}
@@ -233,17 +252,16 @@ function PurchaseRow({
   );
 }
 
-// ─── Product Row editor inside the "Add Purchase" dialog ─────────────────────
+// ─── Product Row Editor ───────────────────────────────────────────────────────
 
 function ProductRowEditor({
   row, index, cats, onChange, onRemove, isOnly,
+  dupSerials, dupMACs, dbSerials, dbMACs,
 }: {
-  row: ProductRow;
-  index: number;
-  cats: any[];
-  onChange: (row: ProductRow) => void;
-  onRemove: () => void;
-  isOnly: boolean;
+  row: ProductRow; index: number; cats: any[];
+  onChange: (row: ProductRow) => void; onRemove: () => void; isOnly: boolean;
+  dupSerials: Set<string>; dupMACs: Set<string>;
+  dbSerials: Set<string>; dbMACs: Set<string>;
 }) {
   const topLevel = cats.filter((c) => c.parentId == null && c.productType === row.productType);
   const subMap: Record<number, any[]> = {};
@@ -272,14 +290,28 @@ function ProductRowEditor({
     set({ serialEntries: entries });
   }
 
+  function getSerialError(val: string): string | null {
+    if (!val.trim()) return null;
+    if (dbSerials.has(val.trim())) return "Already in inventory";
+    if (dupSerials.has(val.trim())) return "Duplicate in this purchase";
+    return null;
+  }
+
+  function getMacError(val: string): string | null {
+    if (!val.trim()) return null;
+    if (dbMACs.has(val.trim())) return "Already in inventory";
+    if (dupMACs.has(val.trim())) return "Duplicate in this purchase";
+    return null;
+  }
+
+  const buyTotal = (Number(row.purchasePrice) || 0) * row.quantity;
+  const sellTotal = (Number(row.salePrice) || 0) * row.quantity;
+
   return (
     <div className="border rounded-lg p-3 space-y-3 relative">
       {!isOnly && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="absolute top-2 right-2 p-1 rounded hover:bg-muted text-muted-foreground"
-        >
+        <button type="button" onClick={onRemove}
+          className="absolute top-2 right-2 p-1 rounded hover:bg-muted text-muted-foreground">
           <X className="h-3.5 w-3.5" />
         </button>
       )}
@@ -290,15 +322,18 @@ function ProductRowEditor({
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
           <Label className="text-xs">Product Name *</Label>
-          <Input value={row.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. ONU" className="h-8 text-xs" />
+          <Input value={row.name} onChange={(e) => set({ name: e.target.value })}
+            placeholder="e.g. ONU" className="h-8 text-xs" />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Brand</Label>
-          <Input value={row.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="e.g. ZTE, TP-Link" className="h-8 text-xs" />
+          <Input value={row.brand} onChange={(e) => set({ brand: e.target.value })}
+            placeholder="e.g. ZTE, TP-Link" className="h-8 text-xs" />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Model</Label>
-          <Input value={row.model} onChange={(e) => set({ model: e.target.value })} placeholder="e.g. F660, TL-OC300" className="h-8 text-xs" />
+          <Input value={row.model} onChange={(e) => set({ model: e.target.value })}
+            placeholder="e.g. F660, TL-OC300" className="h-8 text-xs" />
         </div>
       </div>
 
@@ -307,18 +342,14 @@ function ProductRowEditor({
         <Label className="text-xs w-20 shrink-0">Condition</Label>
         <div className="flex gap-2">
           {(["new", "used"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => set({ condition: c })}
+            <button key={c} type="button" onClick={() => set({ condition: c })}
               className={`px-3 py-1 rounded text-xs font-medium border transition-colors ${
                 row.condition === c
                   ? c === "new"
                     ? "bg-emerald-50 border-emerald-400 text-emerald-700"
                     : "bg-orange-50 border-orange-400 text-orange-700"
                   : "border-border text-muted-foreground hover:bg-muted"
-              }`}
-            >
+              }`}>
               {c === "new" ? "✓ New" : "↩ Used"}
             </button>
           ))}
@@ -339,11 +370,7 @@ function ProductRowEditor({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Category</Label>
-          <Select
-            value={row.categoryId}
-            onValueChange={(v) => set({ categoryId: v, subCategoryId: "" })}
-            disabled={topLevel.length === 0}
-          >
+          <Select value={row.categoryId} onValueChange={(v) => set({ categoryId: v, subCategoryId: "" })} disabled={topLevel.length === 0}>
             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
             <SelectContent>
               {topLevel.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
@@ -352,11 +379,7 @@ function ProductRowEditor({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Sub-category</Label>
-          <Select
-            value={row.subCategoryId}
-            onValueChange={(v) => set({ subCategoryId: v })}
-            disabled={subOptions.length === 0}
-          >
+          <Select value={row.subCategoryId} onValueChange={(v) => set({ subCategoryId: v })} disabled={subOptions.length === 0}>
             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={!row.categoryId ? "—" : "Select..."} /></SelectTrigger>
             <SelectContent>
               {subOptions.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
@@ -369,48 +392,86 @@ function ProductRowEditor({
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
           <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Quantity</Label>
-          <Input type="number" min={1} max={100} value={row.quantity} onChange={(e) => handleQty(Number(e.target.value))} className="h-8 text-xs" />
+          <Input type="number" min={1} max={100} value={row.quantity}
+            onChange={(e) => handleQty(Number(e.target.value))} className="h-8 text-xs" />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Buy Price (৳)</Label>
-          <Input type="number" value={row.purchasePrice} onChange={(e) => set({ purchasePrice: e.target.value })} className="h-8 text-xs" />
+          <Input type="number" value={row.purchasePrice}
+            onChange={(e) => set({ purchasePrice: e.target.value })} className="h-8 text-xs" />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Sell Price (৳)</Label>
-          <Input type="number" value={row.salePrice} onChange={(e) => set({ salePrice: e.target.value })} className="h-8 text-xs" />
+          <Input type="number" value={row.salePrice}
+            onChange={(e) => set({ salePrice: e.target.value })} className="h-8 text-xs" />
         </div>
       </div>
 
+      {/* Row subtotal */}
+      {(buyTotal > 0 || sellTotal > 0) && (
+        <div className="flex gap-4 text-[10px] text-muted-foreground bg-muted/30 rounded px-2 py-1">
+          <span>Buy: <strong className="text-foreground">{fmtCurrency(buyTotal)}</strong></span>
+          <span>Sell: <strong className="text-foreground">{fmtCurrency(sellTotal)}</strong></span>
+          {sellTotal > 0 && (
+            <span className={sellTotal - buyTotal >= 0 ? "text-emerald-600" : "text-red-500"}>
+              Profit: <strong>{fmtCurrency(sellTotal - buyTotal)}</strong>
+              {buyTotal > 0 && ` (${Math.round(((sellTotal - buyTotal) / buyTotal) * 100)}%)`}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Serial/MAC toggle */}
       <div className="flex items-center gap-2">
-        <Checkbox id={`has-serial-${index}`} checked={row.hasSerialMac} onCheckedChange={(v) => handleSerialToggle(!!v)} />
+        <Checkbox id={`has-serial-${index}`} checked={row.hasSerialMac}
+          onCheckedChange={(v) => handleSerialToggle(!!v)} />
         <label htmlFor={`has-serial-${index}`} className="text-xs cursor-pointer select-none">
           Has Serial Number / MAC Address
         </label>
       </div>
 
-      {/* Serial/MAC entries */}
+      {/* Serial/MAC entries with duplicate highlighting */}
       {row.hasSerialMac && (
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-          {row.serialEntries.map((entry, i) => (
-            <div key={i} className="grid grid-cols-2 gap-2">
-              {row.quantity > 1 && (
-                <div className="col-span-2 text-[10px] text-muted-foreground">Item {i + 1}</div>
-              )}
-              <Input
-                value={entry.serial}
-                onChange={(e) => updateSerial(i, "serial", e.target.value)}
-                placeholder="Serial No."
-                className="h-7 text-xs font-mono"
-              />
-              <Input
-                value={entry.mac}
-                onChange={(e) => updateSerial(i, "mac", e.target.value)}
-                placeholder="MAC Address"
-                className="h-7 text-xs font-mono"
-              />
-            </div>
-          ))}
+        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+          {row.serialEntries.map((entry, i) => {
+            const serialErr = getSerialError(entry.serial);
+            const macErr = getMacError(entry.mac);
+            return (
+              <div key={i} className="space-y-1">
+                {row.quantity > 1 && (
+                  <div className="text-[10px] text-muted-foreground font-medium">Item {i + 1}</div>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-0.5">
+                    <Input
+                      value={entry.serial}
+                      onChange={(e) => updateSerial(i, "serial", e.target.value)}
+                      placeholder="Serial No."
+                      className={`h-7 text-xs font-mono ${serialErr ? "border-red-400 bg-red-50 focus-visible:ring-red-400" : ""}`}
+                    />
+                    {serialErr && (
+                      <div className="flex items-center gap-1 text-[10px] text-red-600">
+                        <AlertTriangle className="h-2.5 w-2.5 shrink-0" />{serialErr}
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-0.5">
+                    <Input
+                      value={entry.mac}
+                      onChange={(e) => updateSerial(i, "mac", e.target.value)}
+                      placeholder="MAC Address"
+                      className={`h-7 text-xs font-mono ${macErr ? "border-red-400 bg-red-50 focus-visible:ring-red-400" : ""}`}
+                    />
+                    {macErr && (
+                      <div className="flex items-center gap-1 text-[10px] text-red-600">
+                        <AlertTriangle className="h-2.5 w-2.5 shrink-0" />{macErr}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -423,11 +484,56 @@ function ProductRowEditor({
   );
 }
 
+// ─── Price Summary Panel ──────────────────────────────────────────────────────
+
+function PriceSummary({ rows }: { rows: ProductRow[] }) {
+  const totalItems = rows.reduce((s, r) => s + r.quantity, 0);
+  const totalBuy = rows.reduce((s, r) => s + (Number(r.purchasePrice) || 0) * r.quantity, 0);
+  const totalSell = rows.reduce((s, r) => s + (Number(r.salePrice) || 0) * r.quantity, 0);
+  const profit = totalSell - totalBuy;
+  const margin = totalBuy > 0 ? Math.round((profit / totalBuy) * 100) : 0;
+
+  if (totalBuy === 0 && totalSell === 0) return null;
+
+  return (
+    <div className="grid grid-cols-4 gap-3 p-3 bg-muted/20 border rounded-lg">
+      <div className="space-y-0.5">
+        <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <Hash className="h-2.5 w-2.5" /> Total Items
+        </div>
+        <div className="text-sm font-bold">{totalItems}</div>
+      </div>
+      <div className="space-y-0.5">
+        <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <ShoppingCart className="h-2.5 w-2.5" /> Total Buy
+        </div>
+        <div className="text-sm font-bold">{fmtCurrency(totalBuy)}</div>
+      </div>
+      <div className="space-y-0.5">
+        <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <DollarSign className="h-2.5 w-2.5" /> Total Sell
+        </div>
+        <div className="text-sm font-bold">{fmtCurrency(totalSell)}</div>
+      </div>
+      <div className="space-y-0.5">
+        <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <TrendingUp className="h-2.5 w-2.5" /> Profit
+        </div>
+        <div className={`text-sm font-bold ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+          {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+          {totalBuy > 0 && <span className="text-[10px] font-normal ml-1">({margin}%)</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Products() {
   const { user } = useAuth();
   const { data: purchases, isLoading } = useListPurchases();
+  const { data: existingProducts } = useListProducts();
   const { data: vendors } = useListVendors();
   const { data: allCats } = useListCategories({}, { query: { queryKey: getListCategoriesQueryKey() as any } });
   const createPurchase = useCreatePurchase();
@@ -439,7 +545,7 @@ export default function Products() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
 
-  // Purchase form state
+  // Form state
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [vendorId, setVendorId] = useState("");
@@ -448,6 +554,35 @@ export default function Products() {
 
   const canEdit = user?.role === "super_admin" || user?.role === "admin";
   const cats = allCats ?? [];
+
+  // Build DB sets for duplicate checking
+  const dbSerials = useMemo(() => {
+    const s = new Set<string>();
+    (existingProducts ?? []).forEach((p) => { if (p.serialNumber) s.add(p.serialNumber.trim()); });
+    return s;
+  }, [existingProducts]);
+
+  const dbMACs = useMemo(() => {
+    const s = new Set<string>();
+    (existingProducts ?? []).forEach((p) => { if (p.macAddress) s.add(p.macAddress.trim()); });
+    return s;
+  }, [existingProducts]);
+
+  // Compute form-level duplicates in real-time
+  const { dupSerials, dupMACs } = useMemo(() => computeFormDuplicates(productRows), [productRows]);
+
+  // Check if any duplicates exist (block save)
+  const hasDuplicates = useMemo(() => {
+    if (dupSerials.size > 0 || dupMACs.size > 0) return true;
+    for (const row of productRows) {
+      if (!row.hasSerialMac) continue;
+      for (const se of row.serialEntries) {
+        if (se.serial.trim() && dbSerials.has(se.serial.trim())) return true;
+        if (se.mac.trim() && dbMACs.has(se.mac.trim())) return true;
+      }
+    }
+    return false;
+  }, [productRows, dupSerials, dupMACs, dbSerials, dbMACs]);
 
   function invalidate() {
     qc.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
@@ -471,7 +606,11 @@ export default function Products() {
       if (!row.name) { toast({ title: "Product name is required for all rows", variant: "destructive" }); return; }
     }
 
-    // Expand each row by quantity into individual items
+    if (hasDuplicates) {
+      toast({ title: "Duplicate serial/MAC detected — fix highlighted fields", variant: "destructive" });
+      return;
+    }
+
     const items: any[] = [];
     for (const row of productRows) {
       const selectedCat = cats.find((c) => String(c.id) === row.categoryId);
@@ -479,59 +618,42 @@ export default function Products() {
       const subCategoryText = selectedSub?.name ?? selectedCat?.name ?? row.productType;
 
       if (row.hasSerialMac && row.quantity > 1) {
-        // Each serial entry = one product
         for (const se of row.serialEntries) {
           items.push({
-            name: row.name,
-            brand: row.brand || null,
-            model: row.model || null,
-            category: row.productType,
-            subCategory: subCategoryText,
+            name: row.name, brand: row.brand || null, model: row.model || null,
+            category: row.productType, subCategory: subCategoryText,
             categoryId: row.categoryId ? Number(row.categoryId) : null,
             subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
             condition: row.condition,
-            serialNumber: se.serial || null,
-            macAddress: se.mac || null,
+            serialNumber: se.serial || null, macAddress: se.mac || null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0,
-            notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
           });
         }
       } else if (!row.hasSerialMac && row.quantity > 1) {
-        // Duplicate row without serial/mac
         for (let i = 0; i < row.quantity; i++) {
           items.push({
-            name: row.name,
-            brand: row.brand || null,
-            model: row.model || null,
-            category: row.productType,
-            subCategory: subCategoryText,
+            name: row.name, brand: row.brand || null, model: row.model || null,
+            category: row.productType, subCategory: subCategoryText,
             categoryId: row.categoryId ? Number(row.categoryId) : null,
             subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
-            condition: row.condition,
-            serialNumber: null,
-            macAddress: null,
+            condition: row.condition, serialNumber: null, macAddress: null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0,
-            notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
           });
         }
       } else {
         const se = row.serialEntries[0];
         items.push({
-          name: row.name,
-          brand: row.brand || null,
-          model: row.model || null,
-          category: row.productType,
-          subCategory: subCategoryText,
+          name: row.name, brand: row.brand || null, model: row.model || null,
+          category: row.productType, subCategory: subCategoryText,
           categoryId: row.categoryId ? Number(row.categoryId) : null,
           subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
           condition: row.condition,
           serialNumber: row.hasSerialMac ? (se.serial || null) : null,
           macAddress: row.hasSerialMac ? (se.mac || null) : null,
           purchasePrice: Number(row.purchasePrice) || 0,
-          salePrice: Number(row.salePrice) || 0,
-          notes: row.notes || null,
+          salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
         });
       }
     }
@@ -546,8 +668,7 @@ export default function Products() {
           items,
         },
       });
-      const total = items.length;
-      toast({ title: `Purchase recorded — ${total} product${total > 1 ? "s" : ""} added` });
+      toast({ title: `Purchase recorded — ${items.length} product${items.length > 1 ? "s" : ""} added` });
       invalidate(); setDialog(false);
     } catch (e: any) {
       toast({ title: e?.data?.error || "Error saving purchase", variant: "destructive" });
@@ -563,7 +684,6 @@ export default function Products() {
     } catch { toast({ title: "Error deleting entry", variant: "destructive" }); }
   }
 
-  // Filter entries by search
   const filtered = (purchases ?? []).filter((e) => {
     if (!search) return true;
     const q = search.toLowerCase();
@@ -583,6 +703,12 @@ export default function Products() {
   });
 
   const totalProducts = (purchases ?? []).reduce((s, e) => s + e.products.length, 0);
+  const totalPurchasesValue = (purchases ?? []).reduce(
+    (s, e) => s + e.products.reduce((ps, p) => ps + (p.purchasePrice ?? 0), 0), 0
+  );
+  const totalSaleValue = (purchases ?? []).reduce(
+    (s, e) => s + e.products.reduce((ps, p) => ps + (p.salePrice ?? 0), 0), 0
+  );
 
   return (
     <div className="space-y-4">
@@ -591,7 +717,11 @@ export default function Products() {
         <div>
           <h1 className="text-2xl font-bold">Products</h1>
           <p className="text-muted-foreground text-sm">
-            {(purchases ?? []).length} purchase entries · {totalProducts} total products
+            {(purchases ?? []).length} entries · {totalProducts} products ·
+            Buy {fmtCurrency(totalPurchasesValue)} · Sell {fmtCurrency(totalSaleValue)} ·
+            <span className={totalSaleValue - totalPurchasesValue >= 0 ? "text-emerald-600" : "text-red-500"}>
+              {" "}Profit {fmtCurrency(totalSaleValue - totalPurchasesValue)}
+            </span>
           </p>
         </div>
         {canEdit && (
@@ -604,20 +734,14 @@ export default function Products() {
       {/* Search */}
       <div className="relative w-72">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search by invoice, vendor, product..."
-          className="pl-9"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <Input placeholder="Search by invoice, vendor, product, serial..." className="pl-9"
+          value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
-      {/* Purchase entries */}
+      {/* Purchase entries list */}
       <div className="space-y-2">
         {isLoading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-lg" />
-          ))
+          Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground border rounded-lg">
             <Layers className="h-8 w-8 mx-auto mb-2 opacity-30" />
@@ -630,13 +754,7 @@ export default function Products() {
           </div>
         ) : (
           filtered.map((entry) => (
-            <PurchaseRow
-              key={entry.id}
-              entry={entry}
-              cats={cats}
-              canEdit={canEdit}
-              onDeleteEntry={setDeleteId}
-            />
+            <PurchaseRow key={entry.id} entry={entry} cats={cats} canEdit={canEdit} onDeleteEntry={setDeleteId} />
           ))
         )}
       </div>
@@ -648,47 +766,38 @@ export default function Products() {
             <DialogTitle>New Purchase Entry</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
 
             {/* Invoice header */}
             <div className="grid grid-cols-3 gap-3 p-3 bg-muted/30 rounded-lg">
               <div className="space-y-1">
-                <Label className="text-xs flex items-center gap-1">
-                  <FileText className="h-3 w-3" /> Invoice Number
-                </Label>
-                <Input
-                  value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
-                  placeholder="INV-001 (optional)"
-                  className="h-8 text-xs"
-                />
+                <Label className="text-xs flex items-center gap-1"><FileText className="h-3 w-3" /> Invoice Number</Label>
+                <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)}
+                  placeholder="INV-001 (optional)" className="h-8 text-xs" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs flex items-center gap-1">
-                  <CalendarDays className="h-3 w-3" /> Purchase Date *
-                </Label>
-                <Input
-                  type="date"
-                  value={purchaseDate}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="h-8 text-xs"
-                />
+                <Label className="text-xs flex items-center gap-1"><CalendarDays className="h-3 w-3" /> Purchase Date *</Label>
+                <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} className="h-8 text-xs" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs flex items-center gap-1">
-                  <Building2 className="h-3 w-3" /> Vendor
-                </Label>
+                <Label className="text-xs flex items-center gap-1"><Building2 className="h-3 w-3" /> Vendor</Label>
                 <Select value={vendorId} onValueChange={setVendorId}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="None" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">None</SelectItem>
-                    {(vendors ?? []).map((v) => (
-                      <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>
-                    ))}
+                    {(vendors ?? []).map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
             </div>
+
+            {/* Duplicate warning banner */}
+            {hasDuplicates && (
+              <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                Duplicate serial or MAC address detected — fix the highlighted fields before saving.
+              </div>
+            )}
 
             {/* Product rows */}
             <div className="space-y-3">
@@ -701,28 +810,34 @@ export default function Products() {
 
               {productRows.map((row, i) => (
                 <ProductRowEditor
-                  key={i}
-                  row={row}
-                  index={i}
-                  cats={cats}
+                  key={i} row={row} index={i} cats={cats}
                   onChange={(r) => updateProductRow(i, r)}
                   onRemove={() => removeProductRow(i)}
                   isOnly={productRows.length === 1}
+                  dupSerials={dupSerials} dupMACs={dupMACs}
+                  dbSerials={dbSerials} dbMACs={dbMACs}
                 />
               ))}
             </div>
 
+            {/* Price summary */}
+            <PriceSummary rows={productRows} />
+
             {/* Entry notes */}
             <div className="space-y-1">
               <Label className="text-xs">Purchase Notes (optional)</Label>
-              <Textarea value={entryNotes} onChange={(e) => setEntryNotes(e.target.value)} rows={2} placeholder="e.g. Received from warehouse, all items checked..." />
+              <Textarea value={entryNotes} onChange={(e) => setEntryNotes(e.target.value)}
+                rows={2} placeholder="e.g. Received from warehouse, all items checked..." />
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createPurchase.isPending}>
-              {createPurchase.isPending ? "Saving..." : `Save Purchase (${productRows.reduce((s, r) => s + r.quantity, 0)} products)`}
+            <Button onClick={handleSave} disabled={createPurchase.isPending || hasDuplicates}
+              title={hasDuplicates ? "Fix duplicate serial/MAC first" : undefined}>
+              {createPurchase.isPending
+                ? "Saving..."
+                : `Save Purchase (${productRows.reduce((s, r) => s + r.quantity, 0)} products)`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -739,7 +854,8 @@ export default function Products() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteEntry} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={handleDeleteEntry}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
