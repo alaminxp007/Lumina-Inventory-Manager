@@ -25,7 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
-  User, Users, ShoppingCart, Package, Filter, Check,
+  User, Users, ShoppingCart, Package, Filter, Check, Gift,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -35,13 +35,11 @@ function fmtCurrency(n: number) { return "৳" + n.toLocaleString(); }
 // ─── Bulk assignment API call ─────────────────────────────────────────────────
 
 async function createBulkAssignment(data: {
-  productIds: number[];
+  items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null }>;
   clientId?: number | null;
   walkinName?: string;
   walkinPhone?: string;
   employeeId: number;
-  saleType: string;
-  amount?: number | null;
   installDate: string;
   notes?: string | null;
 }) {
@@ -72,8 +70,6 @@ type FormState = {
   walkinName: string;
   walkinPhone: string;
   employeeId: string;
-  saleType: string;
-  amount: string;
   installDate: string;
   notes: string;
 };
@@ -82,7 +78,7 @@ function makeForm(): FormState {
   return {
     recipientType: "client",
     clientId: "", walkinName: "", walkinPhone: "",
-    employeeId: "", saleType: "paid", amount: "",
+    employeeId: "",
     installDate: new Date().toISOString().split("T")[0],
     notes: "",
   };
@@ -180,11 +176,14 @@ function ProductSelector({
           filtered.map((p) => {
             const selected = selectedIds.has(p.id);
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
+                role="checkbox"
+                aria-checked={selected}
+                tabIndex={0}
                 onClick={() => onToggle(p.id)}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-left border-b last:border-0 transition-colors text-xs ${
+                onKeyDown={(e) => e.key === " " || e.key === "Enter" ? onToggle(p.id) : undefined}
+                className={`w-full flex items-center gap-2 px-3 py-2 border-b last:border-0 transition-colors text-xs cursor-pointer select-none ${
                   selected ? "bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/40"
                 }`}
               >
@@ -207,7 +206,7 @@ function ProductSelector({
                 <div className="text-right shrink-0">
                   <div className="font-medium text-emerald-700">{fmtCurrency(p.salePrice ?? 0)}</div>
                 </div>
-              </button>
+              </div>
             );
           })
         )}
@@ -240,6 +239,7 @@ export default function Assignments() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(makeForm());
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
+  const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
 
   const canCreate = user?.role !== "viewer";
   const canDelete = user?.role === "super_admin" || user?.role === "admin";
@@ -257,11 +257,25 @@ export default function Assignments() {
   function openCreate() {
     setForm(makeForm());
     setSelectedProductIds(new Set());
+    setFreeProductIds(new Set());
     setDialog(true);
   }
 
   function toggleProduct(id: number) {
     setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+        setFreeProductIds((f) => { const fn = new Set(f); fn.delete(id); return fn; });
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function toggleFree(id: number) {
+    setFreeProductIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -274,7 +288,10 @@ export default function Assignments() {
     (products ?? []).filter((p) => selectedProductIds.has(p.id)),
     [products, selectedProductIds]
   );
+  const paidProducts = selectedProducts.filter((p) => !freeProductIds.has(p.id));
   const totalSalePrice = selectedProducts.reduce((s, p) => s + (p.salePrice ?? 0), 0);
+  const paidTotal = paidProducts.reduce((s, p) => s + (p.salePrice ?? 0), 0);
+  const freeCount = freeProductIds.size;
 
   async function handleSave() {
     if (selectedProductIds.size === 0) {
@@ -290,19 +307,24 @@ export default function Assignments() {
       toast({ title: "Walk-in customer এর নাম দিন", variant: "destructive" }); return;
     }
 
+    const items = selectedProducts.map((p) => ({
+      productId: p.id,
+      saleType: freeProductIds.has(p.id) ? ("free" as const) : ("paid" as const),
+      amount: freeProductIds.has(p.id) ? null : (p.salePrice ?? null),
+    }));
+
     try {
       await bulkCreate.mutateAsync({
-        productIds: Array.from(selectedProductIds),
+        items,
         clientId: form.recipientType === "client" ? Number(form.clientId) : null,
         walkinName: form.recipientType === "walkin" ? form.walkinName.trim() : undefined,
         walkinPhone: form.recipientType === "walkin" ? form.walkinPhone.trim() || undefined : undefined,
         employeeId: Number(form.employeeId),
-        saleType: form.saleType,
-        amount: form.amount ? Number(form.amount) : null,
         installDate: form.installDate,
         notes: form.notes || null,
       });
-      toast({ title: `${selectedProductIds.size}টি product assign সম্পন্ন` });
+      const freeMsg = freeCount > 0 ? ` (${freeCount}টি free)` : "";
+      toast({ title: `${selectedProductIds.size}টি product assign সম্পন্ন${freeMsg}` });
       invalidate();
       setDialog(false);
     } catch (e: any) {
@@ -564,55 +586,70 @@ export default function Assignments() {
               />
             </div>
 
-            {/* Selected products summary */}
+            {/* Selected products — per-product free toggle */}
             {selectedProductIds.size > 0 && (
-              <div className="flex flex-wrap gap-1.5 p-2 bg-muted/30 rounded-lg">
-                {selectedProducts.map((p) => (
-                  <span key={p.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full border border-primary/20">
-                    {p.name}{p.serialNumber ? ` (${p.serialNumber})` : ""}
-                    <button type="button" onClick={() => toggleProduct(p.id)}>
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  </span>
-                ))}
+              <div className="space-y-1">
+                <Label className="text-xs">Selected Products — Pricing</Label>
+                <div className="border rounded-lg divide-y">
+                  {selectedProducts.map((p) => {
+                    const isFree = freeProductIds.has(p.id);
+                    return (
+                      <div key={p.id} className={`flex items-center gap-2 px-3 py-2 text-xs transition-colors ${
+                        isFree ? "bg-emerald-50" : ""
+                      }`}>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium">{p.name}</span>
+                          {p.serialNumber && <span className="text-muted-foreground font-mono ml-1.5">({p.serialNumber})</span>}
+                          {p.subCategory && <span className="text-muted-foreground ml-1.5">· {p.subCategory}</span>}
+                        </div>
+                        <span className={`font-semibold shrink-0 ${isFree ? "line-through text-muted-foreground" : "text-emerald-700"}`}>
+                          {fmtCurrency(p.salePrice ?? 0)}
+                        </span>
+                        {isFree && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px] tracking-wide">
+                            FREE
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleFree(p.id)}
+                          title={isFree ? "Mark as Paid" : "Mark as Free"}
+                          className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
+                            isFree
+                              ? "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200"
+                              : "bg-muted/40 border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-700"
+                          }`}
+                        >
+                          <Gift className="h-3 w-3" />
+                          {isFree ? "Paid করুন" : "Free করুন"}
+                        </button>
+                        <button type="button" onClick={() => toggleProduct(p.id)}
+                          className="shrink-0 text-muted-foreground hover:text-destructive">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            {/* Employee + Sale details */}
-            <div className="space-y-1">
-              <Label className="text-xs">Assigned By *</Label>
-              <Select value={form.employeeId} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Select employee..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {(employees ?? []).filter((e) => e.status === "active").map((e) => (
-                    <SelectItem key={e.id} value={String(e.id)}>
-                      {e.name} ({e.role})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
+            {/* Employee + Install Date */}
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">Sale Type</Label>
-                <Select value={form.saleType} onValueChange={(v) => setForm((f) => ({ ...f, saleType: v, amount: v === "free" ? "" : f.amount }))}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <Label className="text-xs">Assigned By *</Label>
+                <Select value={form.employeeId} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="Select employee..." />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="free">Free</SelectItem>
+                    {(employees ?? []).filter((e) => e.status === "active").map((e) => (
+                      <SelectItem key={e.id} value={String(e.id)}>
+                        {e.name} ({e.role})
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Amount (৳)</Label>
-                <Input type="number" value={form.amount}
-                  onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                  placeholder={selectedProductIds.size > 0 ? String(totalSalePrice) : "0"}
-                  disabled={form.saleType === "free"} className="h-9" />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Install Date *</Label>
@@ -630,15 +667,22 @@ export default function Assignments() {
 
           {/* Price summary */}
           {selectedProductIds.size > 0 && (
-            <div className="flex items-center gap-4 px-3 py-2 bg-muted/20 border rounded-lg text-sm">
+            <div className="flex items-center gap-3 px-3 py-2 bg-muted/20 border rounded-lg text-sm flex-wrap">
               <ShoppingCart className="h-4 w-4 text-muted-foreground shrink-0" />
               <span className="text-muted-foreground">{selectedProductIds.size} product{selectedProductIds.size > 1 ? "s" : ""}</span>
-              <span className="font-semibold text-emerald-700">Sell Price: {fmtCurrency(totalSalePrice)}</span>
-              {form.amount && Number(form.amount) !== totalSalePrice && (
-                <span className="text-xs text-muted-foreground">
-                  (Manual: {fmtCurrency(Number(form.amount))})
+              {freeCount > 0 && (
+                <span className="text-emerald-600 font-medium">
+                  {freeCount} free
                 </span>
               )}
+              <span className="font-semibold text-emerald-700 ml-auto">
+                Total: {fmtCurrency(paidTotal)}
+                {freeCount > 0 && (
+                  <span className="text-muted-foreground font-normal text-xs ml-1">
+                    (ছাড়: {fmtCurrency(totalSalePrice - paidTotal)})
+                  </span>
+                )}
+              </span>
             </div>
           )}
 

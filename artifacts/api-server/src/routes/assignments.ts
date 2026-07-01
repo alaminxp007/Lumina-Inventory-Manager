@@ -125,22 +125,20 @@ router.post("/assignments", async (req, res) => {
   res.status(201).json(formatRow(rows[0]));
 });
 
-// POST /assignments/bulk — assign multiple products at once
+// POST /assignments/bulk — assign multiple products with per-product pricing
 router.post("/assignments/bulk", async (req, res) => {
-  const { productIds, clientId, walkinName, walkinPhone, employeeId, saleType, amount, installDate, notes } = req.body as {
-    productIds: number[];
+  const { items, clientId, walkinName, walkinPhone, employeeId, installDate, notes } = req.body as {
+    items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null }>;
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
     employeeId: number;
-    saleType?: string;
-    amount?: number | null;
     installDate: string;
     notes?: string | null;
   };
 
-  if (!Array.isArray(productIds) || productIds.length === 0) {
-    return res.status(400).json({ error: "productIds array is required" });
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: "items array is required" });
   }
   if (!employeeId || !installDate) {
     return res.status(400).json({ error: "employeeId and installDate are required" });
@@ -148,6 +146,8 @@ router.post("/assignments/bulk", async (req, res) => {
   if (!clientId && !walkinName) {
     return res.status(400).json({ error: "Either clientId or walkinName is required" });
   }
+
+  const productIds = items.map((i) => i.productId);
 
   // Verify all products are in_stock
   const products = await db
@@ -166,18 +166,18 @@ router.post("/assignments/bulk", async (req, res) => {
     return res.status(404).json({ error: "Some products not found" });
   }
 
-  // Create one assignment per product
+  // Create one assignment per product with individual pricing
   const insertedAssignments = await db
     .insert(assignmentsTable)
     .values(
-      productIds.map((pid) => ({
-        productId: pid,
+      items.map((item) => ({
+        productId: item.productId,
         clientId: clientId ? Number(clientId) : null,
         walkinName: walkinName || null,
         walkinPhone: walkinPhone || null,
         employeeId: Number(employeeId),
-        saleType: (saleType ?? "paid") as "paid" | "free",
-        amount: amount != null ? String(amount) : null,
+        saleType: item.saleType,
+        amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
         installDate,
         notes: notes ?? null,
       }))
