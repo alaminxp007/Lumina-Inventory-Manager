@@ -39,7 +39,7 @@ export default function Login() {
           <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
             <Activity className="h-6 w-6 text-primary" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">ISP Command Center</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Lumina Inventory Manager</h1>
           <p className="text-muted-foreground text-sm">Enter your credentials to access the system</p>
         </div>
 

@@ -1,4 +1,4 @@
-# ISP Inventory Manager
+# Lumina Inventory Manager
 
 A full-stack ISP (Internet Service Provider) Inventory Management System for tracking hardware, clients, vendors, employees, and product assignments.
 

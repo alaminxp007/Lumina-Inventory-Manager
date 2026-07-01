@@ -76,7 +76,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="h-16 flex items-center px-6 border-b border-border">
           <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
             <Activity className="h-5 w-5 text-primary" />
-            <span>ISP Command</span>
+            <span>Lumina</span>
           </div>
         </div>
         <div className="flex-1 overflow-auto py-4 px-3 space-y-1">
@@ -107,7 +107,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <div className="h-16 flex items-center px-6 border-b">
                   <div className="flex items-center gap-2 font-bold text-lg">
                     <Activity className="h-5 w-5 text-primary" />
-                    <span>ISP Command</span>
+                    <span>Lumina</span>
                   </div>
                 </div>
                 <div className="py-4 px-3 space-y-1">
