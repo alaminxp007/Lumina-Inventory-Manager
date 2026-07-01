@@ -766,7 +766,7 @@ export default function Products() {
             <DialogTitle>New Purchase Entry</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
 
             {/* Invoice header */}
             <div className="grid grid-cols-3 gap-3 p-3 bg-muted/30 rounded-lg">
@@ -820,9 +820,6 @@ export default function Products() {
               ))}
             </div>
 
-            {/* Price summary */}
-            <PriceSummary rows={productRows} />
-
             {/* Entry notes */}
             <div className="space-y-1">
               <Label className="text-xs">Purchase Notes (optional)</Label>
@@ -830,6 +827,9 @@ export default function Products() {
                 rows={2} placeholder="e.g. Received from warehouse, all items checked..." />
             </div>
           </div>
+
+          {/* Price Summary — always visible above footer */}
+          <PriceSummary rows={productRows} />
 
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>

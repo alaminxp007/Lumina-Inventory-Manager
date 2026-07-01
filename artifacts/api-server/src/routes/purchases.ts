@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { purchaseEntriesTable, productsTable, vendorsTable, employeesTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 
 const router = Router();
 
@@ -107,6 +107,57 @@ router.post("/purchases", async (req, res) => {
   if (!purchaseDate) return res.status(400).json({ error: "purchaseDate is required" });
   if (!Array.isArray(items) || items.length === 0)
     return res.status(400).json({ error: "items array is required" });
+
+  // ── Duplicate serial/MAC check ────────────────────────────────────────────
+  const incomingSerials = items.map((i) => i.serialNumber).filter(Boolean) as string[];
+  const incomingMACs = items.map((i) => i.macAddress).filter(Boolean) as string[];
+
+  // Check within the request itself
+  const seenSerials = new Set<string>();
+  const seenMACs = new Set<string>();
+  const selfDupSerials: string[] = [];
+  const selfDupMACs: string[] = [];
+  for (const s of incomingSerials) {
+    if (seenSerials.has(s)) selfDupSerials.push(s);
+    seenSerials.add(s);
+  }
+  for (const m of incomingMACs) {
+    if (seenMACs.has(m)) selfDupMACs.push(m);
+    seenMACs.add(m);
+  }
+  if (selfDupSerials.length > 0 || selfDupMACs.length > 0) {
+    return res.status(409).json({
+      error: "Duplicate serial/MAC within the same purchase",
+      duplicateSerials: selfDupSerials,
+      duplicateMACs: selfDupMACs,
+    });
+  }
+
+  // Check against existing products in DB
+  const dbDupSerials: string[] = [];
+  const dbDupMACs: string[] = [];
+  if (incomingSerials.length > 0) {
+    const existing = await db
+      .select({ serialNumber: productsTable.serialNumber })
+      .from(productsTable)
+      .where(inArray(productsTable.serialNumber, incomingSerials));
+    existing.forEach((r) => { if (r.serialNumber) dbDupSerials.push(r.serialNumber); });
+  }
+  if (incomingMACs.length > 0) {
+    const existing = await db
+      .select({ macAddress: productsTable.macAddress })
+      .from(productsTable)
+      .where(inArray(productsTable.macAddress, incomingMACs));
+    existing.forEach((r) => { if (r.macAddress) dbDupMACs.push(r.macAddress); });
+  }
+  if (dbDupSerials.length > 0 || dbDupMACs.length > 0) {
+    return res.status(409).json({
+      error: "Serial/MAC already exists in inventory",
+      duplicateSerials: dbDupSerials,
+      duplicateMACs: dbDupMACs,
+    });
+  }
+  // ─────────────────────────────────────────────────────────────────────────
 
   const employeeId = (req as any).user?.employeeId ?? null;
 
