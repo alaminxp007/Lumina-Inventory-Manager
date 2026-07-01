@@ -25,7 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
-  User, Users, ShoppingCart, Package, Filter, CheckSquare,
+  User, Users, ShoppingCart, Package, Filter, Check,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -185,13 +185,13 @@ function ProductSelector({
                 type="button"
                 onClick={() => onToggle(p.id)}
                 className={`w-full flex items-center gap-2 px-3 py-2 text-left border-b last:border-0 transition-colors text-xs ${
-                  selected ? "bg-primary/8 border-l-2 border-l-primary" : "hover:bg-muted/40"
+                  selected ? "bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/40"
                 }`}
               >
                 <div className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center ${
                   selected ? "bg-primary border-primary" : "border-muted-foreground/40"
                 }`}>
-                  {selected && <CheckSquare className="h-3 w-3 text-primary-foreground" />}
+                  {selected && <Check className="h-3 w-3 text-primary-foreground" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{p.name}
