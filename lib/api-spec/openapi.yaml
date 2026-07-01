@@ -640,6 +640,27 @@ paths:
                 items:
                   $ref: "#/components/schemas/StatusCount"
 
+  /products/bulk:
+    post:
+      operationId: bulkCreateProducts
+      tags: [products]
+      summary: Create multiple products at once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkProductInput"
+      responses:
+        "201":
+          description: Created products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
   # Categories
   /categories:
     get:
@@ -903,7 +924,7 @@ components:
     # Product schemas
     Product:
       type: object
-      required: [id, name, category, subCategory, status, purchasePrice, salePrice, createdAt]
+      required: [id, name, category, subCategory, condition, status, purchasePrice, salePrice, createdAt]
       properties:
         id:
           type: integer
@@ -918,6 +939,9 @@ components:
           type: ["integer", "null"]
         subCategoryId:
           type: ["integer", "null"]
+        condition:
+          type: string
+          enum: [new, used]
         vendorId:
           type: ["integer", "null"]
         vendor:
@@ -953,6 +977,9 @@ components:
           type: ["integer", "null"]
         subCategoryId:
           type: ["integer", "null"]
+        condition:
+          type: string
+          enum: [new, used]
         vendorId:
           type: ["integer", "null"]
         serialNumber:
@@ -980,6 +1007,9 @@ components:
           type: ["integer", "null"]
         subCategoryId:
           type: ["integer", "null"]
+        condition:
+          type: string
+          enum: [new, used]
         vendorId:
           type: ["integer", "null"]
         serialNumber:
@@ -995,6 +1025,15 @@ components:
           enum: [in_stock, assigned, sold, damaged]
         notes:
           type: ["string", "null"]
+
+    BulkProductInput:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductInput"
 
     # Client schemas
     Client:

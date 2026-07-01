@@ -164,6 +164,7 @@ export const ListProductsResponseItem = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -194,6 +195,7 @@ export const CreateProductBody = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']).optional(),
   "vendorId": zod.number().nullish(),
   "serialNumber": zod.string().nullish(),
   "macAddress": zod.string().nullish(),
@@ -209,6 +211,7 @@ export const CreateProductResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -243,6 +246,7 @@ export const GetProductResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -276,6 +280,7 @@ export const UpdateProductBody = zod.object({
   "subCategory": zod.string().optional(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']).optional(),
   "vendorId": zod.number().nullish(),
   "serialNumber": zod.string().nullish(),
   "macAddress": zod.string().nullish(),
@@ -292,6 +297,7 @@ export const UpdateProductResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -392,6 +398,7 @@ export const GetClientResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -596,6 +603,7 @@ export const ListAssignmentsResponseItem = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -668,6 +676,7 @@ export const CreateAssignmentResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -733,6 +742,7 @@ export const GetAssignmentResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -806,6 +816,7 @@ export const UpdateAssignmentResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -906,6 +917,7 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),
@@ -963,6 +975,55 @@ export const GetProductStatusBreakdownResponseItem = zod.object({
   "count": zod.number()
 })
 export const GetProductStatusBreakdownResponse = zod.array(GetProductStatusBreakdownResponseItem)
+
+
+/**
+ * @summary Create multiple products at once
+ */
+export const BulkCreateProductsBody = zod.object({
+  "items": zod.array(zod.object({
+  "name": zod.string(),
+  "category": zod.enum(['equipment', 'fiber']),
+  "subCategory": zod.string(),
+  "categoryId": zod.number().nullish(),
+  "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']).optional(),
+  "vendorId": zod.number().nullish(),
+  "serialNumber": zod.string().nullish(),
+  "macAddress": zod.string().nullish(),
+  "purchasePrice": zod.number(),
+  "salePrice": zod.number(),
+  "notes": zod.string().nullish()
+}))
+})
+
+export const BulkCreateProductsResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "category": zod.enum(['equipment', 'fiber']),
+  "subCategory": zod.string(),
+  "categoryId": zod.number().nullish(),
+  "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
+  "vendorId": zod.number().nullish(),
+  "vendor": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "address": zod.string(),
+  "companyName": zod.string(),
+  "createdAt": zod.string()
+}).optional(),
+  "serialNumber": zod.string().nullish(),
+  "macAddress": zod.string().nullish(),
+  "purchasePrice": zod.number(),
+  "salePrice": zod.number(),
+  "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+export const BulkCreateProductsResponse = zod.array(BulkCreateProductsResponseItem)
 
 
 /**
@@ -1064,6 +1125,7 @@ export const GlobalSearchResponse = zod.object({
   "subCategory": zod.string(),
   "categoryId": zod.number().nullish(),
   "subCategoryId": zod.number().nullish(),
+  "condition": zod.enum(['new', 'used']),
   "vendorId": zod.number().nullish(),
   "vendor": zod.object({
   "id": zod.number(),

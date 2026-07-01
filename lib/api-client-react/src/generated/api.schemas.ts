@@ -125,6 +125,14 @@ export const ProductCategoryProperty = {
   fiber: 'fiber',
 } as const;
 
+export type ProductCondition = typeof ProductCondition[keyof typeof ProductCondition];
+
+
+export const ProductCondition = {
+  new: 'new',
+  used: 'used',
+} as const;
+
 export type ProductStatus = typeof ProductStatus[keyof typeof ProductStatus];
 
 
@@ -144,6 +152,7 @@ export interface Product {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition: ProductCondition;
   /** @nullable */
   vendorId?: number | null;
   vendor?: Vendor;
@@ -167,6 +176,14 @@ export const ProductInputCategory = {
   fiber: 'fiber',
 } as const;
 
+export type ProductInputCondition = typeof ProductInputCondition[keyof typeof ProductInputCondition];
+
+
+export const ProductInputCondition = {
+  new: 'new',
+  used: 'used',
+} as const;
+
 export interface ProductInput {
   name: string;
   category: ProductInputCategory;
@@ -175,6 +192,7 @@ export interface ProductInput {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition?: ProductInputCondition;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */
@@ -195,6 +213,14 @@ export const ProductUpdateCategory = {
   fiber: 'fiber',
 } as const;
 
+export type ProductUpdateCondition = typeof ProductUpdateCondition[keyof typeof ProductUpdateCondition];
+
+
+export const ProductUpdateCondition = {
+  new: 'new',
+  used: 'used',
+} as const;
+
 export type ProductUpdateStatus = typeof ProductUpdateStatus[keyof typeof ProductUpdateStatus];
 
 
@@ -213,6 +239,7 @@ export interface ProductUpdate {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition?: ProductUpdateCondition;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */
@@ -224,6 +251,10 @@ export interface ProductUpdate {
   status?: ProductUpdateStatus;
   /** @nullable */
   notes?: string | null;
+}
+
+export interface BulkProductInput {
+  items: ProductInput[];
 }
 
 export type ClientStatus = typeof ClientStatus[keyof typeof ClientStatus];

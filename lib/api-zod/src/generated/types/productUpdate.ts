@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductUpdateCategory } from './productUpdateCategory';
+import type { ProductUpdateCondition } from './productUpdateCondition';
 import type { ProductUpdateStatus } from './productUpdateStatus';
 
 export interface ProductUpdate {
@@ -16,6 +17,7 @@ export interface ProductUpdate {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition?: ProductUpdateCondition;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */

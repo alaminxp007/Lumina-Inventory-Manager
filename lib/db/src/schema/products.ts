@@ -15,6 +15,7 @@ export const productsTable = pgTable("products", {
   macAddress: text("mac_address").unique(),
   purchasePrice: numeric("purchase_price", { precision: 12, scale: 2 }).notNull().default("0"),
   salePrice: numeric("sale_price", { precision: 12, scale: 2 }).notNull().default("0"),
+  condition: text("condition", { enum: ["new", "used"] }).notNull().default("new"),
   status: text("status", { enum: ["in_stock", "assigned", "sold", "damaged"] }).notNull().default("in_stock"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

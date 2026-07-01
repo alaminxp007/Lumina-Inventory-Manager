@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductInputCategory } from './productInputCategory';
+import type { ProductInputCondition } from './productInputCondition';
 
 export interface ProductInput {
   name: string;
@@ -15,6 +16,7 @@ export interface ProductInput {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition?: ProductInputCondition;
   /** @nullable */
   vendorId?: number | null;
   /** @nullable */

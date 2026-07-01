@@ -24,6 +24,7 @@ import type {
   AssignmentInput,
   AssignmentUpdate,
   AuthResponse,
+  BulkProductInput,
   Client,
   ClientDetail,
   ClientInput,
@@ -2536,6 +2537,76 @@ export function useGetProductStatusBreakdown<TData = Awaited<ReturnType<typeof g
 
 
 
+
+export const getBulkCreateProductsUrl = () => {
+
+
+
+
+  return `/api/products/bulk`
+}
+
+/**
+ * @summary Create multiple products at once
+ */
+export const bulkCreateProducts = async (bulkProductInput: BulkProductInput, options?: RequestInit): Promise<Product[]> => {
+
+  return customFetch<Product[]>(getBulkCreateProductsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bulkProductInput)
+  }
+);}
+
+
+
+
+export const getBulkCreateProductsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCreateProducts>>, TError,{data: BodyType<BulkProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkCreateProducts>>, TError,{data: BodyType<BulkProductInput>}, TContext> => {
+
+const mutationKey = ['bulkCreateProducts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkCreateProducts>>, {data: BodyType<BulkProductInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkCreateProducts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkCreateProductsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkCreateProducts>>>
+    export type BulkCreateProductsMutationBody = BodyType<BulkProductInput>
+    export type BulkCreateProductsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create multiple products at once
+ */
+export const useBulkCreateProducts = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCreateProducts>>, TError,{data: BodyType<BulkProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkCreateProducts>>,
+        TError,
+        {data: BodyType<BulkProductInput>},
+        TContext
+      > => {
+      return useMutation(getBulkCreateProductsMutationOptions(options));
+    }
 
 export const getListCategoriesUrl = (params?: ListCategoriesParams,) => {
   const normalizedParams = new URLSearchParams();

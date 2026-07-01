@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductCategoryProperty } from './productCategoryProperty';
+import type { ProductCondition } from './productCondition';
 import type { ProductStatus } from './productStatus';
 import type { Vendor } from './vendor';
 
@@ -18,6 +19,7 @@ export interface Product {
   categoryId?: number | null;
   /** @nullable */
   subCategoryId?: number | null;
+  condition: ProductCondition;
   /** @nullable */
   vendorId?: number | null;
   vendor?: Vendor;
