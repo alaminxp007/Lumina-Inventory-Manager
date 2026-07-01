@@ -40,13 +40,13 @@ waitForPort = 8080
 name = "Start application"
 author = "agent"
 
-[workflows.workflow.metadata]
-outputType = "webview"
-
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "PORT=5173 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev"
-waitForPort = 5173
+args = "PORT=18240 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev"
+waitForPort = 18240
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [agent]
 stack = "PNPM_WORKSPACE"
