@@ -8,7 +8,9 @@ import { employeesTable } from "./employees";
 export const assignmentsTable = pgTable("assignments", {
   id: serial("id").primaryKey(),
   productId: integer("product_id").notNull().references(() => productsTable.id),
-  clientId: integer("client_id").notNull().references(() => clientsTable.id),
+  clientId: integer("client_id").references(() => clientsTable.id),
+  walkinName: text("walkin_name"),
+  walkinPhone: text("walkin_phone"),
   employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
   saleType: text("sale_type", { enum: ["paid", "free"] }).notNull().default("paid"),
   amount: numeric("amount", { precision: 12, scale: 2 }),

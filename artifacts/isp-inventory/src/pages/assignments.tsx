@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   useListAssignments,
-  useCreateAssignment,
   useUpdateAssignment,
   useDeleteAssignment,
   useListProducts,
   useListClients,
   useListEmployees,
+  useListCategories,
   getListAssignmentsQueryKey,
   getListProductsQueryKey,
+  getListCategoriesQueryKey,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,10 +23,203 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, Pencil, Trash2, Link2, Search, RotateCcw } from "lucide-react";
+import {
+  Plus, Trash2, Link2, Search, RotateCcw, X,
+  User, Users, ShoppingCart, Package, Filter, CheckSquare,
+} from "lucide-react";
 
-type AForm = { productId: string; clientId: string; employeeId: string; saleType: string; amount: string; installDate: string; notes: string };
-const emptyForm: AForm = { productId: "", clientId: "", employeeId: "", saleType: "paid", amount: "", installDate: new Date().toISOString().split("T")[0], notes: "" };
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function fmtCurrency(n: number) { return "৳" + n.toLocaleString(); }
+
+// ─── Bulk assignment API call ─────────────────────────────────────────────────
+
+async function createBulkAssignment(data: {
+  productIds: number[];
+  clientId?: number | null;
+  walkinName?: string;
+  walkinPhone?: string;
+  employeeId: number;
+  saleType: string;
+  amount?: number | null;
+  installDate: string;
+  notes?: string | null;
+}) {
+  const token = localStorage.getItem("auth_token");
+  const res = await fetch("/api/assignments/bulk", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(data),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Request failed" }));
+    throw err;
+  }
+  return res.json();
+}
+
+// ─── Form State ───────────────────────────────────────────────────────────────
+
+type RecipientType = "client" | "walkin";
+
+type FormState = {
+  recipientType: RecipientType;
+  clientId: string;
+  walkinName: string;
+  walkinPhone: string;
+  employeeId: string;
+  saleType: string;
+  amount: string;
+  installDate: string;
+  notes: string;
+};
+
+function makeForm(): FormState {
+  return {
+    recipientType: "client",
+    clientId: "", walkinName: "", walkinPhone: "",
+    employeeId: "", saleType: "paid", amount: "",
+    installDate: new Date().toISOString().split("T")[0],
+    notes: "",
+  };
+}
+
+// ─── Product Selector ─────────────────────────────────────────────────────────
+
+function ProductSelector({
+  products, categories, selectedIds, onToggle,
+}: {
+  products: any[];
+  categories: any[];
+  selectedIds: Set<number>;
+  onToggle: (id: number) => void;
+}) {
+  const [catFilter, setCatFilter] = useState("");
+  const [subCatFilter, setSubCatFilter] = useState("");
+  const [search, setSearch] = useState("");
+
+  const inStock = products.filter((p) => p.status === "in_stock");
+  const topCats = categories.filter((c) => c.parentId == null);
+  const subCatMap: Record<number, any[]> = {};
+  categories.filter((c) => c.parentId != null).forEach((c) => {
+    if (!subCatMap[c.parentId!]) subCatMap[c.parentId!] = [];
+    subCatMap[c.parentId!].push(c);
+  });
+  const selectedTopCat = topCats.find((c) => String(c.id) === catFilter);
+  const subCats = selectedTopCat ? (subCatMap[selectedTopCat.id] ?? []) : [];
+
+  const filtered = inStock.filter((p) => {
+    if (catFilter) {
+      const cat = categories.find((c) => String(c.id) === catFilter);
+      if (cat && p.subCategory !== cat.name && p.category !== cat.name.toLowerCase()) {
+        // Check if the product's categoryId matches
+        if (String(p.categoryId) !== catFilter) return false;
+      }
+    }
+    if (subCatFilter) {
+      if (String(p.subCategoryId) !== subCatFilter) return false;
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      return (
+        (p.name ?? "").toLowerCase().includes(q) ||
+        (p.brand ?? "").toLowerCase().includes(q) ||
+        (p.model ?? "").toLowerCase().includes(q) ||
+        (p.serialNumber ?? "").toLowerCase().includes(q) ||
+        (p.macAddress ?? "").toLowerCase().includes(q) ||
+        (p.subCategory ?? "").toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  return (
+    <div className="space-y-2">
+      {/* Filters */}
+      <div className="flex gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-[140px]">
+          <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search serial, name, MAC..." className="pl-7 h-8 text-xs" />
+        </div>
+        <Select value={catFilter} onValueChange={(v) => { setCatFilter(v); setSubCatFilter(""); }}>
+          <SelectTrigger className="h-8 text-xs w-36">
+            <Filter className="h-3 w-3 mr-1 text-muted-foreground" />
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All Categories</SelectItem>
+            {topCats.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {subCats.length > 0 && (
+          <Select value={subCatFilter} onValueChange={setSubCatFilter}>
+            <SelectTrigger className="h-8 text-xs w-36">
+              <SelectValue placeholder="Sub-category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All Sub-cats</SelectItem>
+              {subCats.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+
+      {/* Product list */}
+      <div className="border rounded-lg max-h-52 overflow-y-auto">
+        {filtered.length === 0 ? (
+          <div className="text-center py-6 text-xs text-muted-foreground">
+            <Package className="h-5 w-5 mx-auto mb-1 opacity-40" />
+            No in-stock products match filters
+          </div>
+        ) : (
+          filtered.map((p) => {
+            const selected = selectedIds.has(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onToggle(p.id)}
+                className={`w-full flex items-center gap-2 px-3 py-2 text-left border-b last:border-0 transition-colors text-xs ${
+                  selected ? "bg-primary/8 border-l-2 border-l-primary" : "hover:bg-muted/40"
+                }`}
+              >
+                <div className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center ${
+                  selected ? "bg-primary border-primary" : "border-muted-foreground/40"
+                }`}>
+                  {selected && <CheckSquare className="h-3 w-3 text-primary-foreground" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">{p.name}
+                    {p.brand && <span className="text-muted-foreground font-normal"> · {p.brand}</span>}
+                    {p.model && <span className="text-muted-foreground font-normal"> {p.model}</span>}
+                  </div>
+                  <div className="text-muted-foreground flex gap-2">
+                    <span>{p.subCategory}</span>
+                    {p.serialNumber && <span className="font-mono">S/N: {p.serialNumber}</span>}
+                    {p.macAddress && <span className="font-mono">MAC: {p.macAddress}</span>}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-medium text-emerald-700">{fmtCurrency(p.salePrice ?? 0)}</div>
+                </div>
+              </button>
+            );
+          })
+        )}
+      </div>
+      <div className="text-[10px] text-muted-foreground">
+        {filtered.length} in-stock · {selectedIds.size} selected
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Assignments() {
   const { user } = useAuth();
@@ -33,7 +227,7 @@ export default function Assignments() {
   const { data: products } = useListProducts();
   const { data: clients } = useListClients();
   const { data: employees } = useListEmployees();
-  const createAssignment = useCreateAssignment();
+  const { data: allCats } = useListCategories({}, { query: { queryKey: getListCategoriesQueryKey() as any } });
   const updateAssignment = useUpdateAssignment();
   const deleteAssignment = useDeleteAssignment();
   const qc = useQueryClient();
@@ -42,74 +236,85 @@ export default function Assignments() {
   const [search, setSearch] = useState("");
   const [saleTypeFilter, setSaleTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
+  const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [form, setForm] = useState<AForm>(emptyForm);
-  const [editId, setEditId] = useState<number | null>(null);
+  const [form, setForm] = useState<FormState>(makeForm());
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
 
   const canCreate = user?.role !== "viewer";
   const canDelete = user?.role === "super_admin" || user?.role === "admin";
+  const cats = allCats ?? [];
 
-  const availableProducts = (products ?? []).filter((p) => p.status === "in_stock");
-
-  const filtered = (assignments ?? []).filter((a) => {
-    const q = search.toLowerCase();
-    const matchSearch = !search ||
-      (a.product?.name ?? "").toLowerCase().includes(q) ||
-      (a.client?.name ?? "").toLowerCase().includes(q) ||
-      (a.employee?.name ?? "").toLowerCase().includes(q);
-    const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
-    const matchStatus = statusFilter === "all" || a.status === statusFilter;
-    return matchSearch && matchSale && matchStatus;
+  const bulkCreate = useMutation({
+    mutationFn: createBulkAssignment,
   });
-
-  function openCreate() { setForm(emptyForm); setEditId(null); setDialog("create"); }
 
   function invalidate() {
     qc.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
     qc.invalidateQueries({ queryKey: getListProductsQueryKey() });
   }
 
+  function openCreate() {
+    setForm(makeForm());
+    setSelectedProductIds(new Set());
+    setDialog(true);
+  }
+
+  function toggleProduct(id: number) {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // Price summary for selected products
+  const selectedProducts = useMemo(() =>
+    (products ?? []).filter((p) => selectedProductIds.has(p.id)),
+    [products, selectedProductIds]
+  );
+  const totalSalePrice = selectedProducts.reduce((s, p) => s + (p.salePrice ?? 0), 0);
+
   async function handleSave() {
-    if (!form.productId || !form.clientId || !form.employeeId || !form.installDate) {
-      toast({ title: "Product, client, employee, and install date are required", variant: "destructive" }); return;
+    if (selectedProductIds.size === 0) {
+      toast({ title: "অন্তত একটি product select করুন", variant: "destructive" }); return;
     }
+    if (!form.employeeId || !form.installDate) {
+      toast({ title: "Employee এবং Install Date দিতে হবে", variant: "destructive" }); return;
+    }
+    if (form.recipientType === "client" && !form.clientId) {
+      toast({ title: "Client select করুন", variant: "destructive" }); return;
+    }
+    if (form.recipientType === "walkin" && !form.walkinName.trim()) {
+      toast({ title: "Walk-in customer এর নাম দিন", variant: "destructive" }); return;
+    }
+
     try {
-      if (dialog === "create") {
-        await createAssignment.mutateAsync({
-          data: {
-            productId: Number(form.productId),
-            clientId: Number(form.clientId),
-            employeeId: Number(form.employeeId),
-            saleType: form.saleType as any,
-            amount: form.amount ? Number(form.amount) : null,
-            installDate: form.installDate,
-            notes: form.notes || null,
-          }
-        });
-        toast({ title: "Assignment created" });
-      } else if (dialog === "edit" && editId) {
-        await updateAssignment.mutateAsync({
-          id: editId,
-          data: {
-            saleType: form.saleType as any,
-            amount: form.amount ? Number(form.amount) : null,
-            installDate: form.installDate,
-            notes: form.notes || null,
-          }
-        });
-        toast({ title: "Assignment updated" });
-      }
-      invalidate(); setDialog(null);
+      await bulkCreate.mutateAsync({
+        productIds: Array.from(selectedProductIds),
+        clientId: form.recipientType === "client" ? Number(form.clientId) : null,
+        walkinName: form.recipientType === "walkin" ? form.walkinName.trim() : undefined,
+        walkinPhone: form.recipientType === "walkin" ? form.walkinPhone.trim() || undefined : undefined,
+        employeeId: Number(form.employeeId),
+        saleType: form.saleType,
+        amount: form.amount ? Number(form.amount) : null,
+        installDate: form.installDate,
+        notes: form.notes || null,
+      });
+      toast({ title: `${selectedProductIds.size}টি product assign সম্পন্ন` });
+      invalidate();
+      setDialog(false);
     } catch (e: any) {
-      toast({ title: e?.data?.error || "Error saving assignment", variant: "destructive" });
+      const msg = e?.error || e?.message || "Error saving assignment";
+      toast({ title: msg, variant: "destructive" });
     }
   }
 
   async function handleReturn(id: number) {
     try {
       await updateAssignment.mutateAsync({ id, data: { status: "returned" } });
-      toast({ title: "Product returned to stock" });
+      toast({ title: "Product stock এ ফিরে এসেছে" });
       invalidate();
     } catch { toast({ title: "Error returning product", variant: "destructive" }); }
   }
@@ -118,29 +323,51 @@ export default function Assignments() {
     if (!deleteId) return;
     try {
       await deleteAssignment.mutateAsync({ id: deleteId });
-      toast({ title: "Assignment deleted" });
+      toast({ title: "Assignment মুছে ফেলা হয়েছে" });
       invalidate(); setDeleteId(null);
     } catch { toast({ title: "Error deleting assignment", variant: "destructive" }); }
   }
 
+  const filtered = (assignments ?? []).filter((a) => {
+    const q = search.toLowerCase();
+    const recipientName = a.client?.name ?? a.walkinName ?? "";
+    const matchSearch = !search ||
+      (a.product?.name ?? "").toLowerCase().includes(q) ||
+      recipientName.toLowerCase().includes(q) ||
+      (a.employee?.name ?? "").toLowerCase().includes(q) ||
+      (a.walkinPhone ?? "").includes(q);
+    const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
+    const matchStatus = statusFilter === "all" || a.status === statusFilter;
+    return matchSearch && matchSale && matchStatus;
+  });
+
+  const totalActive = (assignments ?? []).filter((a) => a.status === "active").length;
+  const totalRevenue = (assignments ?? []).reduce((s, a) => s + (a.amount ?? 0), 0);
+
   return (
     <div className="space-y-4">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Assignments</h1>
-          <p className="text-muted-foreground text-sm">{assignments?.length ?? 0} total assignments</p>
+          <p className="text-muted-foreground text-sm">
+            {assignments?.length ?? 0} total · {totalActive} active ·
+            Revenue {fmtCurrency(totalRevenue)}
+          </p>
         </div>
         {canCreate && (
-          <Button onClick={openCreate} data-testid="button-create-assignment">
-            <Plus className="h-4 w-4 mr-2" /> Assign Product
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4 mr-2" /> Assign Products
           </Button>
         )}
       </div>
 
+      {/* Filters */}
       <div className="flex flex-wrap gap-2">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search by product, client, employee..." className="pl-9 w-72" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="input-search-assignment" />
+          <Input placeholder="Search product, client, employee..." className="pl-9 w-72"
+            value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={saleTypeFilter} onValueChange={setSaleTypeFilter}>
           <SelectTrigger className="w-36"><SelectValue placeholder="Sale Type" /></SelectTrigger>
@@ -160,12 +387,13 @@ export default function Assignments() {
         </Select>
       </div>
 
+      {/* Table */}
       <div className="bg-card border rounded-lg overflow-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-muted-foreground text-xs bg-muted/30">
               <th className="text-left px-4 py-3 font-medium">Product</th>
-              <th className="text-left px-4 py-3 font-medium">Client</th>
+              <th className="text-left px-4 py-3 font-medium">Recipient</th>
               <th className="text-left px-4 py-3 font-medium">Assigned By</th>
               <th className="text-left px-4 py-3 font-medium">Type</th>
               <th className="text-left px-4 py-3 font-medium">Amount</th>
@@ -177,91 +405,202 @@ export default function Assignments() {
           <tbody>
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">{Array.from({ length: 8 }).map((_, j) => <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>)}</tr>
-              ))
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">
-                <Link2 className="h-8 w-8 mx-auto mb-2 opacity-30" />No assignments found
-              </td></tr>
-            ) : (
-              filtered.map((a) => (
-                <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20" data-testid={`row-assignment-${a.id}`}>
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium">{a.product?.name ?? "-"}</div>
-                    <div className="text-xs text-muted-foreground">{a.product?.subCategory}</div>
-                  </td>
-                  <td className="px-4 py-2.5">{a.client?.name ?? "-"}</td>
-                  <td className="px-4 py-2.5">{a.employee?.name ?? "-"}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant={a.saleType === "paid" ? "default" : "secondary"} className="text-xs">{a.saleType}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5">{a.amount != null ? `৳${Number(a.amount).toLocaleString()}` : "—"}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{a.installDate}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">{a.status}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-right space-x-1">
-                    {canCreate && a.status === "active" && (
-                      <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)} data-testid={`button-return-assignment-${a.id}`}>
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(a.id)} data-testid={`button-delete-assignment-${a.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
-                    )}
-                  </td>
+                <tr key={i} className="border-b">
+                  {Array.from({ length: 8 }).map((_, j) => (
+                    <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>
+                  ))}
                 </tr>
               ))
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="text-center py-12 text-muted-foreground">
+                  <Link2 className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                  No assignments found
+                </td>
+              </tr>
+            ) : (
+              filtered.map((a) => {
+                const recipientName = a.client?.name ?? a.walkinName ?? "—";
+                const isWalkin = !a.clientId && !!a.walkinName;
+                return (
+                  <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20">
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium">{a.product?.name ?? "—"}</div>
+                      <div className="text-xs text-muted-foreground font-mono">
+                        {a.product?.serialNumber && `S/N: ${a.product.serialNumber}`}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-1.5">
+                        {isWalkin
+                          ? <User className="h-3 w-3 text-amber-500 shrink-0" />
+                          : <Users className="h-3 w-3 text-blue-500 shrink-0" />}
+                        <div>
+                          <div className="font-medium">{recipientName}</div>
+                          {isWalkin && a.walkinPhone && (
+                            <div className="text-xs text-muted-foreground">{a.walkinPhone}</div>
+                          )}
+                          {!isWalkin && a.client?.connectionId && (
+                            <div className="text-xs text-muted-foreground">{a.client.connectionId}</div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">{a.employee?.name ?? "—"}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge variant={a.saleType === "paid" ? "default" : "secondary"} className="text-xs">
+                        {a.saleType}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {a.amount != null ? fmtCurrency(Number(a.amount)) : "—"}
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{a.installDate}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">
+                        {a.status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-right space-x-1">
+                      {canCreate && a.status === "active" && (
+                        <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(a.id)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>Assign Product to Client</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+      {/* ── Assign Dialog ── */}
+      <Dialog open={dialog} onOpenChange={(open) => !open && setDialog(false)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Assign Products</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
+
+            {/* Recipient type toggle */}
+            <div className="space-y-2">
+              <Label className="text-xs">Recipient Type</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, recipientType: "client", walkinName: "", walkinPhone: "" }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    form.recipientType === "client"
+                      ? "bg-blue-50 border-blue-400 text-blue-700"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  <Users className="h-4 w-4" /> Company Client
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, recipientType: "walkin", clientId: "" }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    form.recipientType === "walkin"
+                      ? "bg-amber-50 border-amber-400 text-amber-700"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  <User className="h-4 w-4" /> Walk-in / বাইরের ব্যক্তি
+                </button>
+              </div>
+            </div>
+
+            {/* Client or Walk-in fields */}
+            {form.recipientType === "client" ? (
+              <div className="space-y-1">
+                <Label className="text-xs">Client *</Label>
+                <Select value={form.clientId} onValueChange={(v) => setForm((f) => ({ ...f, clientId: v }))}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="Select active client..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(clients ?? []).filter((c) => c.status === "active").map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name} {c.connectionId ? `(${c.connectionId})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">নাম (Name) *</Label>
+                  <Input value={form.walkinName}
+                    onChange={(e) => setForm((f) => ({ ...f, walkinName: e.target.value }))}
+                    placeholder="Customer এর নাম" className="h-9" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">ফোন (Phone)</Label>
+                  <Input value={form.walkinPhone}
+                    onChange={(e) => setForm((f) => ({ ...f, walkinPhone: e.target.value }))}
+                    placeholder="01XXXXXXXXX" className="h-9" />
+                </div>
+              </div>
+            )}
+
+            {/* Product selector */}
             <div className="space-y-1">
-              <Label>Product (In Stock only)</Label>
-              <Select value={form.productId} onValueChange={(v) => setForm({ ...form, productId: v })}>
-                <SelectTrigger data-testid="select-assignment-product"><SelectValue placeholder="Select product" /></SelectTrigger>
+              <Label className="text-xs">Products (In Stock) *</Label>
+              <ProductSelector
+                products={products ?? []}
+                categories={cats}
+                selectedIds={selectedProductIds}
+                onToggle={toggleProduct}
+              />
+            </div>
+
+            {/* Selected products summary */}
+            {selectedProductIds.size > 0 && (
+              <div className="flex flex-wrap gap-1.5 p-2 bg-muted/30 rounded-lg">
+                {selectedProducts.map((p) => (
+                  <span key={p.id}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full border border-primary/20">
+                    {p.name}{p.serialNumber ? ` (${p.serialNumber})` : ""}
+                    <button type="button" onClick={() => toggleProduct(p.id)}>
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Employee + Sale details */}
+            <div className="space-y-1">
+              <Label className="text-xs">Assigned By *</Label>
+              <Select value={form.employeeId} onValueChange={(v) => setForm((f) => ({ ...f, employeeId: v }))}>
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder="Select employee..." />
+                </SelectTrigger>
                 <SelectContent>
-                  {availableProducts.map((p) => (
-                    <SelectItem key={p.id} value={String(p.id)}>
-                      {p.name} — {p.subCategory} {p.serialNumber ? `(${p.serialNumber})` : ""}
+                  {(employees ?? []).filter((e) => e.status === "active").map((e) => (
+                    <SelectItem key={e.id} value={String(e.id)}>
+                      {e.name} ({e.role})
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {availableProducts.length === 0 && <p className="text-xs text-muted-foreground">No products in stock available to assign.</p>}
             </div>
-            <div className="space-y-1">
-              <Label>Client</Label>
-              <Select value={form.clientId} onValueChange={(v) => setForm({ ...form, clientId: v })}>
-                <SelectTrigger data-testid="select-assignment-client"><SelectValue placeholder="Select client" /></SelectTrigger>
-                <SelectContent>
-                  {(clients ?? []).filter(c => c.status === "active").map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>{c.name} ({c.connectionId})</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Assigned By</Label>
-              <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
-                <SelectTrigger data-testid="select-assignment-employee"><SelectValue placeholder="Select employee" /></SelectTrigger>
-                <SelectContent>
-                  {(employees ?? []).filter(e => e.status === "active").map((e) => (
-                    <SelectItem key={e.id} value={String(e.id)}>{e.name} ({e.role})</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+
+            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label>Sale Type</Label>
-                <Select value={form.saleType} onValueChange={(v) => setForm({ ...form, saleType: v })}>
-                  <SelectTrigger data-testid="select-assignment-sale-type"><SelectValue /></SelectTrigger>
+                <Label className="text-xs">Sale Type</Label>
+                <Select value={form.saleType} onValueChange={(v) => setForm((f) => ({ ...f, saleType: v, amount: v === "free" ? "" : f.amount }))}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="paid">Paid</SelectItem>
                     <SelectItem value="free">Free</SelectItem>
@@ -269,32 +608,66 @@ export default function Assignments() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Amount (৳)</Label>
-                <Input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" disabled={form.saleType === "free"} data-testid="input-assignment-amount" />
+                <Label className="text-xs">Amount (৳)</Label>
+                <Input type="number" value={form.amount}
+                  onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                  placeholder={selectedProductIds.size > 0 ? String(totalSalePrice) : "0"}
+                  disabled={form.saleType === "free"} className="h-9" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Install Date *</Label>
+                <Input type="date" value={form.installDate}
+                  onChange={(e) => setForm((f) => ({ ...f, installDate: e.target.value }))}
+                  className="h-9" />
               </div>
             </div>
+
             <div className="space-y-1">
-              <Label>Install Date</Label>
-              <Input type="date" value={form.installDate} onChange={(e) => setForm({ ...form, installDate: e.target.value })} data-testid="input-assignment-install-date" />
-            </div>
-            <div className="space-y-1">
-              <Label>Notes</Label>
-              <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} data-testid="input-assignment-notes" />
+              <Label className="text-xs">Notes</Label>
+              <Textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={2} />
             </div>
           </div>
+
+          {/* Price summary */}
+          {selectedProductIds.size > 0 && (
+            <div className="flex items-center gap-4 px-3 py-2 bg-muted/20 border rounded-lg text-sm">
+              <ShoppingCart className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className="text-muted-foreground">{selectedProductIds.size} product{selectedProductIds.size > 1 ? "s" : ""}</span>
+              <span className="font-semibold text-emerald-700">Sell Price: {fmtCurrency(totalSalePrice)}</span>
+              {form.amount && Number(form.amount) !== totalSalePrice && (
+                <span className="text-xs text-muted-foreground">
+                  (Manual: {fmtCurrency(Number(form.amount))})
+                </span>
+              )}
+            </div>
+          )}
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createAssignment.isPending} data-testid="button-save-assignment">Save</Button>
+            <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={bulkCreate.isPending}>
+              {bulkCreate.isPending
+                ? "Saving..."
+                : `Save (${selectedProductIds.size} product${selectedProductIds.size !== 1 ? "s" : ""})`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Delete Confirm */}
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Delete Assignment?</AlertDialogTitle><AlertDialogDescription>This will remove the assignment record. The product status will not be automatically updated.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Assignment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Assignment record মুছে যাবে। Product এর status automatically update হবে না।
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
