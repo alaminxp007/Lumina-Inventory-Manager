@@ -2,10 +2,14 @@ import { pgTable, text, serial, timestamp, integer, numeric } from "drizzle-orm/
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { vendorsTable } from "./vendors";
+import { purchaseEntriesTable } from "./purchase_entries";
 
 export const productsTable = pgTable("products", {
   id: serial("id").primaryKey(),
+  purchaseEntryId: integer("purchase_entry_id").references(() => purchaseEntriesTable.id, { onDelete: "set null" }),
   name: text("name").notNull(),
+  brand: text("brand"),
+  model: text("model"),
   category: text("category", { enum: ["equipment", "fiber"] }).notNull(),
   subCategory: text("sub_category").notNull(),
   categoryId: integer("category_id"),

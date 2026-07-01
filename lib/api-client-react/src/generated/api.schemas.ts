@@ -117,6 +117,127 @@ export interface ProductCategoryUpdate {
   productType?: ProductCategoryUpdateProductType;
 }
 
+export type PurchaseProductItemCategory = typeof PurchaseProductItemCategory[keyof typeof PurchaseProductItemCategory];
+
+
+export const PurchaseProductItemCategory = {
+  equipment: 'equipment',
+  fiber: 'fiber',
+} as const;
+
+export type PurchaseProductItemCondition = typeof PurchaseProductItemCondition[keyof typeof PurchaseProductItemCondition];
+
+
+export const PurchaseProductItemCondition = {
+  new: 'new',
+  used: 'used',
+} as const;
+
+export interface PurchaseProductItem {
+  name: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  category: PurchaseProductItemCategory;
+  subCategory: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
+  condition?: PurchaseProductItemCondition;
+  /** @nullable */
+  serialNumber?: string | null;
+  /** @nullable */
+  macAddress?: string | null;
+  purchasePrice: number;
+  salePrice: number;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface PurchaseInput {
+  /** @nullable */
+  invoiceNumber?: string | null;
+  purchaseDate: string;
+  /** @nullable */
+  vendorId?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  items: PurchaseProductItem[];
+}
+
+export type PurchaseEntryProductCondition = typeof PurchaseEntryProductCondition[keyof typeof PurchaseEntryProductCondition];
+
+
+export const PurchaseEntryProductCondition = {
+  new: 'new',
+  used: 'used',
+} as const;
+
+export type PurchaseEntryProductStatus = typeof PurchaseEntryProductStatus[keyof typeof PurchaseEntryProductStatus];
+
+
+export const PurchaseEntryProductStatus = {
+  in_stock: 'in_stock',
+  assigned: 'assigned',
+  sold: 'sold',
+  damaged: 'damaged',
+} as const;
+
+export interface PurchaseEntryProduct {
+  id?: number;
+  name?: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  category?: string;
+  subCategory?: string;
+  /** @nullable */
+  categoryId?: number | null;
+  /** @nullable */
+  subCategoryId?: number | null;
+  condition?: PurchaseEntryProductCondition;
+  /** @nullable */
+  serialNumber?: string | null;
+  /** @nullable */
+  macAddress?: string | null;
+  purchasePrice?: number;
+  salePrice?: number;
+  status?: PurchaseEntryProductStatus;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export type PurchaseEntryVendor = {
+  id?: number;
+  name?: string;
+} | null;
+
+export type PurchaseEntryAddedBy = {
+  id?: number;
+  name?: string;
+  role?: string;
+} | null;
+
+export interface PurchaseEntry {
+  id: number;
+  /** @nullable */
+  invoiceNumber?: string | null;
+  purchaseDate: string;
+  /** @nullable */
+  vendorId?: number | null;
+  vendor?: PurchaseEntryVendor;
+  /** @nullable */
+  addedById?: number | null;
+  addedBy?: PurchaseEntryAddedBy;
+  /** @nullable */
+  notes?: string | null;
+  createdAt: string;
+  products: PurchaseEntryProduct[];
+}
+
 export type ProductCategoryProperty = typeof ProductCategoryProperty[keyof typeof ProductCategoryProperty];
 
 
@@ -145,7 +266,13 @@ export const ProductStatus = {
 
 export interface Product {
   id: number;
+  /** @nullable */
+  purchaseEntryId?: number | null;
   name: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category: ProductCategoryProperty;
   subCategory: string;
   /** @nullable */
@@ -186,6 +313,10 @@ export const ProductInputCondition = {
 
 export interface ProductInput {
   name: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category: ProductInputCategory;
   subCategory: string;
   /** @nullable */
@@ -233,6 +364,10 @@ export const ProductUpdateStatus = {
 
 export interface ProductUpdate {
   name?: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category?: ProductUpdateCategory;
   subCategory?: string;
   /** @nullable */

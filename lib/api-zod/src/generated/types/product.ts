@@ -12,7 +12,13 @@ import type { Vendor } from './vendor';
 
 export interface Product {
   id: number;
+  /** @nullable */
+  purchaseEntryId?: number | null;
   name: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category: ProductCategoryProperty;
   subCategory: string;
   /** @nullable */

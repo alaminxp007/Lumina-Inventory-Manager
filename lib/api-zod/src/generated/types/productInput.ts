@@ -10,6 +10,10 @@ import type { ProductInputCondition } from './productInputCondition';
 
 export interface ProductInput {
   name: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category: ProductInputCategory;
   subCategory: string;
   /** @nullable */

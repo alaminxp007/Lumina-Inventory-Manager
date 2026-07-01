@@ -11,6 +11,10 @@ import type { ProductUpdateStatus } from './productUpdateStatus';
 
 export interface ProductUpdate {
   name?: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category?: ProductUpdateCategory;
   subCategory?: string;
   /** @nullable */

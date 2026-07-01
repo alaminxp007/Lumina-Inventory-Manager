@@ -1,0 +1,171 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import { purchaseEntriesTable, productsTable, vendorsTable, employeesTable } from "@workspace/db";
+import { eq, desc } from "drizzle-orm";
+
+const router = Router();
+
+function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
+  return {
+    id: entry.id,
+    invoiceNumber: entry.invoiceNumber,
+    purchaseDate: entry.purchaseDate,
+    vendorId: entry.vendorId,
+    vendor: vendor ? { id: vendor.id, name: vendor.name } : null,
+    addedById: entry.addedById,
+    addedBy: addedBy ? { id: addedBy.id, name: addedBy.name, role: addedBy.role } : null,
+    notes: entry.notes,
+    createdAt: entry.createdAt?.toISOString(),
+    products: products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      brand: p.brand,
+      model: p.model,
+      category: p.category,
+      subCategory: p.subCategory,
+      categoryId: p.categoryId,
+      subCategoryId: p.subCategoryId,
+      condition: p.condition ?? "new",
+      serialNumber: p.serialNumber,
+      macAddress: p.macAddress,
+      purchasePrice: Number(p.purchasePrice),
+      salePrice: Number(p.salePrice),
+      status: p.status,
+      notes: p.notes,
+    })),
+  };
+}
+
+// GET /purchases — list all entries with products
+router.get("/purchases", async (req, res) => {
+  const entries = await db
+    .select()
+    .from(purchaseEntriesTable)
+    .orderBy(desc(purchaseEntriesTable.createdAt));
+
+  const result = await Promise.all(
+    entries.map(async (entry) => {
+      const [vendor, addedBy, products] = await Promise.all([
+        entry.vendorId
+          ? db.select().from(vendorsTable).where(eq(vendorsTable.id, entry.vendorId)).then((r) => r[0])
+          : Promise.resolve(null),
+        entry.addedById
+          ? db.select().from(employeesTable).where(eq(employeesTable.id, entry.addedById)).then((r) => r[0])
+          : Promise.resolve(null),
+        db.select().from(productsTable).where(eq(productsTable.purchaseEntryId, entry.id)),
+      ]);
+      return formatEntry(entry, vendor, addedBy, products);
+    })
+  );
+
+  res.json(result);
+});
+
+// GET /purchases/:id
+router.get("/purchases/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  const [entry] = await db.select().from(purchaseEntriesTable).where(eq(purchaseEntriesTable.id, id));
+  if (!entry) return res.status(404).json({ error: "Purchase entry not found" });
+
+  const [vendor, addedBy, products] = await Promise.all([
+    entry.vendorId
+      ? db.select().from(vendorsTable).where(eq(vendorsTable.id, entry.vendorId)).then((r) => r[0])
+      : Promise.resolve(null),
+    entry.addedById
+      ? db.select().from(employeesTable).where(eq(employeesTable.id, entry.addedById)).then((r) => r[0])
+      : Promise.resolve(null),
+    db.select().from(productsTable).where(eq(productsTable.purchaseEntryId, entry.id)),
+  ]);
+
+  res.json(formatEntry(entry, vendor, addedBy, products));
+});
+
+// POST /purchases — create entry + products
+router.post("/purchases", async (req, res) => {
+  const { invoiceNumber, purchaseDate, vendorId, notes, items } = req.body as {
+    invoiceNumber?: string;
+    purchaseDate: string;
+    vendorId?: number;
+    notes?: string;
+    items: Array<{
+      name: string;
+      brand?: string;
+      model?: string;
+      category: string;
+      subCategory: string;
+      categoryId?: number | null;
+      subCategoryId?: number | null;
+      condition?: string;
+      serialNumber?: string | null;
+      macAddress?: string | null;
+      purchasePrice?: number;
+      salePrice?: number;
+      notes?: string | null;
+    }>;
+  };
+
+  if (!purchaseDate) return res.status(400).json({ error: "purchaseDate is required" });
+  if (!Array.isArray(items) || items.length === 0)
+    return res.status(400).json({ error: "items array is required" });
+
+  const employeeId = (req as any).user?.employeeId ?? null;
+
+  const [entry] = await db
+    .insert(purchaseEntriesTable)
+    .values({
+      invoiceNumber: invoiceNumber || null,
+      purchaseDate,
+      vendorId: vendorId ?? null,
+      addedById: employeeId,
+      notes: notes || null,
+    })
+    .returning();
+
+  const insertedProducts = await db
+    .insert(productsTable)
+    .values(
+      items.map((item) => ({
+        purchaseEntryId: entry.id,
+        name: item.name,
+        brand: item.brand || null,
+        model: item.model || null,
+        category: item.category as "equipment" | "fiber",
+        subCategory: item.subCategory ?? item.category,
+        categoryId: item.categoryId ?? null,
+        subCategoryId: item.subCategoryId ?? null,
+        condition: (item.condition ?? "new") as "new" | "used",
+        vendorId: vendorId ?? null,
+        serialNumber: item.serialNumber || null,
+        macAddress: item.macAddress || null,
+        purchasePrice: String(item.purchasePrice ?? 0),
+        salePrice: String(item.salePrice ?? 0),
+        notes: item.notes ?? null,
+      }))
+    )
+    .returning();
+
+  const [vendor, addedBy] = await Promise.all([
+    vendorId
+      ? db.select().from(vendorsTable).where(eq(vendorsTable.id, vendorId)).then((r) => r[0])
+      : Promise.resolve(null),
+    employeeId
+      ? db.select().from(employeesTable).where(eq(employeesTable.id, employeeId)).then((r) => r[0])
+      : Promise.resolve(null),
+  ]);
+
+  res.status(201).json(formatEntry(entry, vendor, addedBy, insertedProducts));
+});
+
+// DELETE /purchases/:id — deletes entry; products get purchaseEntryId set to null (via onDelete: set null)
+router.delete("/purchases/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  // First nullify products so they don't disappear from inventory
+  await db
+    .update(productsTable)
+    .set({ purchaseEntryId: null })
+    .where(eq(productsTable.purchaseEntryId, id));
+  await db.delete(purchaseEntriesTable).where(eq(purchaseEntriesTable.id, id));
+  res.status(204).send();
+});
+
+export default router;

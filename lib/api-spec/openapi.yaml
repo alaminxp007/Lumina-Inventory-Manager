@@ -177,6 +177,73 @@ paths:
         "204":
           description: Deleted
 
+  # Purchase Entries
+  /purchases:
+    get:
+      operationId: listPurchases
+      tags: [products]
+      summary: List all purchase entries with products
+      responses:
+        "200":
+          description: List of purchase entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PurchaseEntry"
+    post:
+      operationId: createPurchase
+      tags: [products]
+      summary: Create a purchase entry with products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseInput"
+      responses:
+        "201":
+          description: Created purchase entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntry"
+
+  /purchases/{id}:
+    get:
+      operationId: getPurchase
+      tags: [products]
+      summary: Get a purchase entry by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Purchase entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntry"
+        "404":
+          description: Not found
+    delete:
+      operationId: deletePurchase
+      tags: [products]
+      summary: Delete a purchase entry (products remain in inventory)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   # Products
   /products:
     get:
@@ -921,6 +988,134 @@ components:
           type: string
           enum: [equipment, fiber]
 
+    # Purchase schemas
+    PurchaseProductItem:
+      type: object
+      required: [name, category, subCategory, purchasePrice, salePrice]
+      properties:
+        name:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [equipment, fiber]
+        subCategory:
+          type: string
+        categoryId:
+          type: ["integer", "null"]
+        subCategoryId:
+          type: ["integer", "null"]
+        condition:
+          type: string
+          enum: [new, used]
+        serialNumber:
+          type: ["string", "null"]
+        macAddress:
+          type: ["string", "null"]
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        notes:
+          type: ["string", "null"]
+
+    PurchaseInput:
+      type: object
+      required: [purchaseDate, items]
+      properties:
+        invoiceNumber:
+          type: ["string", "null"]
+        purchaseDate:
+          type: string
+        vendorId:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseProductItem"
+
+    PurchaseEntryProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        category:
+          type: string
+        subCategory:
+          type: string
+        categoryId:
+          type: ["integer", "null"]
+        subCategoryId:
+          type: ["integer", "null"]
+        condition:
+          type: string
+          enum: [new, used]
+        serialNumber:
+          type: ["string", "null"]
+        macAddress:
+          type: ["string", "null"]
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        status:
+          type: string
+          enum: [in_stock, assigned, sold, damaged]
+        notes:
+          type: ["string", "null"]
+
+    PurchaseEntry:
+      type: object
+      required: [id, purchaseDate, createdAt, products]
+      properties:
+        id:
+          type: integer
+        invoiceNumber:
+          type: ["string", "null"]
+        purchaseDate:
+          type: string
+        vendorId:
+          type: ["integer", "null"]
+        vendor:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        addedById:
+          type: ["integer", "null"]
+        addedBy:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            role:
+              type: string
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseEntryProduct"
+
     # Product schemas
     Product:
       type: object
@@ -928,8 +1123,14 @@ components:
       properties:
         id:
           type: integer
+        purchaseEntryId:
+          type: ["integer", "null"]
         name:
           type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
         category:
           type: string
           enum: [equipment, fiber]
@@ -968,6 +1169,10 @@ components:
       properties:
         name:
           type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
         category:
           type: string
           enum: [equipment, fiber]
@@ -998,6 +1203,10 @@ components:
       properties:
         name:
           type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
         category:
           type: string
           enum: [equipment, fiber]

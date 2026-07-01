@@ -8,7 +8,10 @@ const router = Router();
 function formatProduct(p: any, vendor?: any) {
   return {
     id: p.id,
+    purchaseEntryId: p.purchaseEntryId ?? null,
     name: p.name,
+    brand: p.brand ?? null,
+    model: p.model ?? null,
     category: p.category,
     subCategory: p.subCategory,
     categoryId: p.categoryId ?? null,
@@ -148,7 +151,7 @@ router.patch("/products/:id", async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = [
-    "name", "category", "subCategory", "categoryId", "subCategoryId",
+    "name", "brand", "model", "category", "subCategory", "categoryId", "subCategoryId",
     "condition", "vendorId", "serialNumber", "macAddress",
     "purchasePrice", "salePrice", "status", "notes",
   ];

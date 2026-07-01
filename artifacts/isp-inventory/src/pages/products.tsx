@@ -1,16 +1,18 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import {
+  useListPurchases,
+  useCreatePurchase,
+  useDeletePurchase,
   useListProducts,
-  useCreateProduct,
   useUpdateProduct,
   useDeleteProduct,
   useListVendors,
   useListCategories,
-  useBulkCreateProducts,
+  getListPurchasesQueryKey,
   getListProductsQueryKey,
   getListCategoriesQueryKey,
 } from "@workspace/api-client-react";
-import type { Product, ProductCategory } from "@workspace/api-client-react";
+import type { PurchaseEntry, PurchaseEntryProduct } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +26,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, Pencil, Trash2, Package, Search, Hash } from "lucide-react";
+import {
+  ChevronDown, ChevronRight, Plus, Pencil, Trash2, Package,
+  FileText, CalendarDays, User, Building2, Search, Hash, X, Layers
+} from "lucide-react";
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
   in_stock: "bg-green-100 text-green-800 border-green-200",
@@ -33,322 +40,166 @@ const STATUS_COLORS: Record<string, string> = {
   damaged: "bg-red-100 text-red-800 border-red-200",
 };
 
-type SerialRow = { serial: string; mac: string };
+function fmtDate(d: string) {
+  try { return new Date(d).toLocaleDateString("en-BD", { day: "2-digit", month: "short", year: "numeric" }); }
+  catch { return d; }
+}
 
-type PForm = {
+function fmtCurrency(n: number) {
+  return "৳" + n.toLocaleString();
+}
+
+// ─── Types for the Add Purchase form ─────────────────────────────────────────
+
+type SerialEntry = { serial: string; mac: string };
+
+type ProductRow = {
   name: string;
+  brand: string;
+  model: string;
   productType: "equipment" | "fiber";
   categoryId: string;
   subCategoryId: string;
   condition: "new" | "used";
-  vendorId: string;
   hasSerialMac: boolean;
   quantity: number;
-  serialRows: SerialRow[];
+  serialEntries: SerialEntry[];
   purchasePrice: string;
   salePrice: string;
-  status: string;
   notes: string;
 };
 
-function makeRows(n: number): SerialRow[] {
+function makeProductRow(): ProductRow {
+  return {
+    name: "", brand: "", model: "",
+    productType: "equipment", categoryId: "", subCategoryId: "",
+    condition: "new", hasSerialMac: false, quantity: 1,
+    serialEntries: [{ serial: "", mac: "" }],
+    purchasePrice: "", salePrice: "", notes: "",
+  };
+}
+
+function makeEntries(n: number): SerialEntry[] {
   return Array.from({ length: n }, () => ({ serial: "", mac: "" }));
 }
 
-const emptyForm: PForm = {
-  name: "", productType: "equipment", categoryId: "", subCategoryId: "",
-  condition: "new", vendorId: "", hasSerialMac: false, quantity: 1,
-  serialRows: [{ serial: "", mac: "" }],
-  purchasePrice: "", salePrice: "", status: "in_stock", notes: "",
-};
+// ─── Purchase Entry Row (collapsible) ────────────────────────────────────────
 
-export default function Products() {
-  const { user } = useAuth();
-  const { data: products, isLoading } = useListProducts();
-  const { data: vendors } = useListVendors();
-  const { data: allCats } = useListCategories({}, { query: { queryKey: getListCategoriesQueryKey() as any } });
-  const createProduct = useCreateProduct();
-  const bulkCreate = useBulkCreateProducts();
-  const updateProduct = useUpdateProduct();
-  const deleteProduct = useDeleteProduct();
-  const qc = useQueryClient();
-  const { toast } = useToast();
-
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [catFilter, setCatFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [conditionFilter, setConditionFilter] = useState("all");
-  const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [form, setForm] = useState<PForm>(emptyForm);
-  const [editId, setEditId] = useState<number | null>(null);
-
-  const canEdit = user?.role === "super_admin" || user?.role === "admin";
-
-  const cats = allCats ?? [];
-  const topLevel = cats.filter((c) => c.parentId == null);
-  const filteredTopLevel = topLevel.filter((c) => c.productType === form.productType);
-  const subMap: Record<number, ProductCategory[]> = {};
-  cats.filter((c) => c.parentId != null).forEach((c) => {
-    if (!subMap[c.parentId!]) subMap[c.parentId!] = [];
-    subMap[c.parentId!].push(c);
-  });
-  const subOptions = form.categoryId ? (subMap[Number(form.categoryId)] ?? []) : [];
-  const topLevelForFilter = topLevel.filter((c) => typeFilter === "all" || c.productType === typeFilter);
-
-  // Reset cascades
-  useEffect(() => {
-    setForm((f) => ({ ...f, categoryId: "", subCategoryId: "" }));
-  }, [form.productType]);
-  useEffect(() => {
-    setForm((f) => ({ ...f, subCategoryId: "" }));
-  }, [form.categoryId]);
-
-  // Resize serialRows when quantity changes
-  const handleQuantityChange = useCallback((n: number) => {
-    const qty = Math.max(1, Math.min(100, n));
-    setForm((f) => {
-      const rows = [...f.serialRows];
-      while (rows.length < qty) rows.push({ serial: "", mac: "" });
-      return { ...f, quantity: qty, serialRows: rows.slice(0, qty) };
-    });
-  }, []);
-
-  // Toggle serial/mac
-  const handleSerialToggle = (checked: boolean) => {
-    setForm((f) => ({ ...f, hasSerialMac: checked, serialRows: checked ? makeRows(f.quantity) : makeRows(f.quantity) }));
-  };
+function PurchaseRow({
+  entry, cats, canEdit, onDeleteEntry,
+}: {
+  entry: PurchaseEntry;
+  cats: any[];
+  canEdit: boolean;
+  onDeleteEntry: (id: number) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
 
   function getCatName(id: number | null | undefined) {
     if (!id) return null;
     return cats.find((c) => c.id === id)?.name ?? null;
   }
 
-  const filtered = (products ?? []).filter((p) => {
-    const q = search.toLowerCase();
-    const matchSearch = !search ||
-      p.name.toLowerCase().includes(q) ||
-      (p.serialNumber ?? "").toLowerCase().includes(q) ||
-      (p.macAddress ?? "").toLowerCase().includes(q) ||
-      p.subCategory.toLowerCase().includes(q);
-    const matchType = typeFilter === "all" || p.category === typeFilter;
-    const matchCat = catFilter === "all" || String(p.categoryId) === catFilter;
-    const matchStatus = statusFilter === "all" || p.status === statusFilter;
-    const matchCond = conditionFilter === "all" || p.condition === conditionFilter;
-    return matchSearch && matchType && matchCat && matchStatus && matchCond;
-  });
-
-  function openCreate() {
-    setForm(emptyForm); setEditId(null); setDialog("create");
-  }
-
-  function openEdit(p: Product) {
-    setForm({
-      name: p.name,
-      productType: p.category as "equipment" | "fiber",
-      categoryId: p.categoryId ? String(p.categoryId) : "",
-      subCategoryId: p.subCategoryId ? String(p.subCategoryId) : "",
-      condition: (p.condition as "new" | "used") ?? "new",
-      vendorId: p.vendorId ? String(p.vendorId) : "",
-      hasSerialMac: !!(p.serialNumber || p.macAddress),
-      quantity: 1,
-      serialRows: [{ serial: p.serialNumber ?? "", mac: p.macAddress ?? "" }],
-      purchasePrice: String(p.purchasePrice),
-      salePrice: String(p.salePrice),
-      status: p.status,
-      notes: p.notes ?? "",
-    });
-    setEditId(p.id); setDialog("edit");
-  }
-
-  function invalidate() { qc.invalidateQueries({ queryKey: getListProductsQueryKey() }); }
-
-  async function handleSave() {
-    if (!form.name || !form.productType) {
-      toast({ title: "Product name and type are required", variant: "destructive" }); return;
-    }
-
-    const selectedCat = cats.find((c) => String(c.id) === form.categoryId);
-    const selectedSub = cats.find((c) => String(c.id) === form.subCategoryId);
-    const subCategoryText = selectedSub?.name ?? selectedCat?.name ?? form.productType;
-
-    const basePayload = {
-      name: form.name,
-      category: form.productType,
-      subCategory: subCategoryText,
-      categoryId: form.categoryId ? Number(form.categoryId) : null,
-      subCategoryId: form.subCategoryId ? Number(form.subCategoryId) : null,
-      condition: form.condition,
-      vendorId: form.vendorId ? Number(form.vendorId) : null,
-      purchasePrice: Number(form.purchasePrice) || 0,
-      salePrice: Number(form.salePrice) || 0,
-      notes: form.notes || null,
-    };
-
-    try {
-      if (dialog === "edit" && editId) {
-        const row = form.serialRows[0];
-        await updateProduct.mutateAsync({
-          id: editId,
-          data: {
-            ...basePayload,
-            serialNumber: form.hasSerialMac ? (row.serial || null) : null,
-            macAddress: form.hasSerialMac ? (row.mac || null) : null,
-            status: form.status as any,
-          },
-        });
-        toast({ title: "Product updated" });
-        invalidate(); setDialog(null);
-        return;
-      }
-
-      // Create — single or bulk
-      if (form.quantity === 1 || !form.hasSerialMac) {
-        const row = form.serialRows[0];
-        await createProduct.mutateAsync({
-          data: {
-            ...basePayload,
-            serialNumber: form.hasSerialMac ? (row.serial || null) : null,
-            macAddress: form.hasSerialMac ? (row.mac || null) : null,
-          },
-        });
-        toast({ title: "Product added" });
-      } else {
-        // Bulk create
-        const items = form.serialRows.map((row) => ({
-          ...basePayload,
-          serialNumber: row.serial || null,
-          macAddress: row.mac || null,
-        }));
-        await bulkCreate.mutateAsync({ data: { items } });
-        toast({ title: `${form.quantity} products added` });
-      }
-
-      invalidate(); setDialog(null);
-    } catch (e: any) {
-      toast({ title: e?.data?.error || "Error saving product", variant: "destructive" });
-    }
-  }
-
-  async function handleDelete() {
-    if (!deleteId) return;
-    try {
-      await deleteProduct.mutateAsync({ id: deleteId });
-      toast({ title: "Product deleted" });
-      invalidate(); setDeleteId(null);
-    } catch { toast({ title: "Error deleting product", variant: "destructive" }); }
-  }
-
-  const isSaving = createProduct.isPending || updateProduct.isPending || bulkCreate.isPending;
+  const totalValue = entry.products.reduce((sum, p) => sum + (p.purchasePrice ?? 0), 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Products</h1>
-          <p className="text-muted-foreground text-sm">{products?.length ?? 0} products in inventory</p>
+    <div className="border rounded-lg overflow-hidden">
+      {/* Header row */}
+      <button
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+      >
+        {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+
+        {/* Invoice / date */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+          <span className="font-semibold text-sm truncate">
+            {entry.invoiceNumber ? `INV-${entry.invoiceNumber}` : "No Invoice"}
+          </span>
+          <span className="text-muted-foreground text-xs flex items-center gap-1">
+            <CalendarDays className="h-3 w-3" />
+            {fmtDate(entry.purchaseDate)}
+          </span>
         </div>
-        {canEdit && (
-          <Button onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-2" /> Add Product
-          </Button>
+
+        {/* Vendor */}
+        {entry.vendor && (
+          <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
+            <Building2 className="h-3 w-3" />
+            {entry.vendor.name}
+          </span>
         )}
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search by name, serial, MAC..." className="pl-9 w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {/* Added by */}
+        <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
+          <User className="h-3 w-3" />
+          {entry.addedBy?.name ?? "System"}
+          {entry.addedBy?.role && (
+            <span className="capitalize text-[10px] text-muted-foreground/70">({entry.addedBy.role.replace("_", " ")})</span>
+          )}
+        </span>
+
+        {/* Count + value */}
+        <div className="flex items-center gap-2 shrink-0">
+          <Badge variant="secondary" className="text-xs">{entry.products.length} items</Badge>
+          <span className="text-xs font-medium text-muted-foreground">{fmtCurrency(totalValue)}</span>
         </div>
-        <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setCatFilter("all"); }}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="Type" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Types</SelectItem>
-            <SelectItem value="equipment">Equipment</SelectItem>
-            <SelectItem value="fiber">Fiber</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={catFilter} onValueChange={setCatFilter}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="Category" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
-            {topLevelForFilter.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={conditionFilter} onValueChange={setConditionFilter}>
-          <SelectTrigger className="w-32"><SelectValue placeholder="Condition" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="new">New</SelectItem>
-            <SelectItem value="used">Used</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="Status" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="in_stock">In Stock</SelectItem>
-            <SelectItem value="assigned">Assigned</SelectItem>
-            <SelectItem value="sold">Sold</SelectItem>
-            <SelectItem value="damaged">Damaged</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
 
-      {/* Table */}
-      <div className="bg-card border rounded-lg overflow-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-muted-foreground text-xs bg-muted/30">
-              <th className="text-left px-4 py-3 font-medium">Product</th>
-              <th className="text-left px-4 py-3 font-medium">Type / Category</th>
-              <th className="text-left px-4 py-3 font-medium">Condition</th>
-              <th className="text-left px-4 py-3 font-medium">Serial / MAC</th>
-              <th className="text-left px-4 py-3 font-medium">Vendor</th>
-              <th className="text-left px-4 py-3 font-medium">Price</th>
-              <th className="text-left px-4 py-3 font-medium">Status</th>
-              {canEdit && <th className="text-right px-4 py-3 font-medium">Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">
-                  {Array.from({ length: 8 }).map((_, j) => (
-                    <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>
-                  ))}
-                </tr>
-              ))
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">
-                <Package className="h-8 w-8 mx-auto mb-2 opacity-30" />No products found
-              </td></tr>
-            ) : (
-              filtered.map((p) => (
-                <tr key={p.id} className="border-b last:border-0 hover:bg-muted/20">
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{p.name}</div>
-                    {p.notes && <div className="text-xs text-muted-foreground truncate max-w-[140px]">{p.notes}</div>}
+        {/* Delete */}
+        {canEdit && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
+            className="p-1 rounded hover:bg-destructive/10 text-destructive opacity-0 group-hover:opacity-100 shrink-0"
+            title="Delete purchase entry"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </button>
+
+      {/* Expanded product table */}
+      {expanded && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-t border-b bg-muted/10 text-muted-foreground">
+                <th className="text-left px-4 py-2 font-medium">Product / Brand / Model</th>
+                <th className="text-left px-4 py-2 font-medium">Type / Category</th>
+                <th className="text-left px-4 py-2 font-medium">Condition</th>
+                <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
+                <th className="text-left px-4 py-2 font-medium">Buy Price</th>
+                <th className="text-left px-4 py-2 font-medium">Sell Price</th>
+                <th className="text-left px-4 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entry.products.map((p) => (
+                <tr key={p.id} className="border-b last:border-0 hover:bg-muted/10">
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium text-sm">{p.name}</div>
+                    {(p.brand || p.model) && (
+                      <div className="text-muted-foreground text-xs">
+                        {[p.brand, p.model].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
+                    {p.notes && <div className="text-muted-foreground/70 text-[10px]">{p.notes}</div>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2.5">
                     <div className="flex flex-wrap gap-1">
-                      <Badge variant="outline" className="capitalize text-xs">{p.category}</Badge>
+                      <Badge variant="outline" className="capitalize text-[10px] px-1.5">{p.category}</Badge>
                       {getCatName(p.categoryId) && (
-                        <Badge variant="secondary" className="text-xs">{getCatName(p.categoryId)}</Badge>
+                        <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(p.categoryId)}</Badge>
                       )}
                       {getCatName(p.subCategoryId) && (
-                        <Badge className="text-xs bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
+                        <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
                           {getCatName(p.subCategoryId)}
                         </Badge>
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${
+                  <td className="px-4 py-2.5">
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
                       p.condition === "used"
                         ? "bg-orange-50 text-orange-700 border-orange-200"
                         : "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -356,250 +207,522 @@ export default function Products() {
                       {p.condition === "used" ? "Used" : "New"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">
+                  <td className="px-4 py-2.5 font-mono">
                     {p.serialNumber ? <div>{p.serialNumber}</div> : <span className="text-muted-foreground">—</span>}
-                    {p.macAddress && <div className="text-muted-foreground">{p.macAddress}</div>}
+                    {p.macAddress && <div className="text-muted-foreground text-[10px]">{p.macAddress}</div>}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{p.vendor?.name ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    <div className="text-xs">Buy: ৳{Number(p.purchasePrice).toLocaleString()}</div>
-                    <div className="text-xs text-muted-foreground">Sell: ৳{Number(p.salePrice).toLocaleString()}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${STATUS_COLORS[p.status]}`}>
-                      {p.status.replace("_", " ")}
+                  <td className="px-4 py-2.5">{fmtCurrency(p.purchasePrice ?? 0)}</td>
+                  <td className="px-4 py-2.5">{fmtCurrency(p.salePrice ?? 0)}</td>
+                  <td className="px-4 py-2.5">
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[p.status ?? "in_stock"]}`}>
+                      {(p.status ?? "in_stock").replace("_", " ")}
                     </span>
                   </td>
-                  {canEdit && (
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(p)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(p.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                    </td>
-                  )}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+          {entry.notes && (
+            <div className="px-4 py-2 text-xs text-muted-foreground border-t bg-muted/5">
+              📝 {entry.notes}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Product Row editor inside the "Add Purchase" dialog ─────────────────────
+
+function ProductRowEditor({
+  row, index, cats, onChange, onRemove, isOnly,
+}: {
+  row: ProductRow;
+  index: number;
+  cats: any[];
+  onChange: (row: ProductRow) => void;
+  onRemove: () => void;
+  isOnly: boolean;
+}) {
+  const topLevel = cats.filter((c) => c.parentId == null && c.productType === row.productType);
+  const subMap: Record<number, any[]> = {};
+  cats.filter((c) => c.parentId != null).forEach((c) => {
+    if (!subMap[c.parentId!]) subMap[c.parentId!] = [];
+    subMap[c.parentId!].push(c);
+  });
+  const subOptions = row.categoryId ? (subMap[Number(row.categoryId)] ?? []) : [];
+
+  function set(patch: Partial<ProductRow>) { onChange({ ...row, ...patch }); }
+
+  function handleQty(n: number) {
+    const qty = Math.max(1, Math.min(100, n));
+    const entries = [...row.serialEntries];
+    while (entries.length < qty) entries.push({ serial: "", mac: "" });
+    set({ quantity: qty, serialEntries: entries.slice(0, qty) });
+  }
+
+  function handleSerialToggle(checked: boolean) {
+    set({ hasSerialMac: checked, serialEntries: makeEntries(row.quantity) });
+  }
+
+  function updateSerial(idx: number, field: "serial" | "mac", val: string) {
+    const entries = [...row.serialEntries];
+    entries[idx] = { ...entries[idx], [field]: val };
+    set({ serialEntries: entries });
+  }
+
+  return (
+    <div className="border rounded-lg p-3 space-y-3 relative">
+      {!isOnly && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="absolute top-2 right-2 p-1 rounded hover:bg-muted text-muted-foreground"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+
+      <div className="text-xs font-semibold text-muted-foreground">Product {index + 1}</div>
+
+      {/* Name + Brand + Model */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="space-y-1">
+          <Label className="text-xs">Product Name *</Label>
+          <Input value={row.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. ONU" className="h-8 text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Brand</Label>
+          <Input value={row.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="e.g. ZTE, TP-Link" className="h-8 text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Model</Label>
+          <Input value={row.model} onChange={(e) => set({ model: e.target.value })} placeholder="e.g. F660, TL-OC300" className="h-8 text-xs" />
+        </div>
       </div>
 
-      {/* ── Create / Edit Dialog ── */}
-      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-        <DialogContent className="max-w-xl">
+      {/* Condition */}
+      <div className="flex items-center gap-2">
+        <Label className="text-xs w-20 shrink-0">Condition</Label>
+        <div className="flex gap-2">
+          {(["new", "used"] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => set({ condition: c })}
+              className={`px-3 py-1 rounded text-xs font-medium border transition-colors ${
+                row.condition === c
+                  ? c === "new"
+                    ? "bg-emerald-50 border-emerald-400 text-emerald-700"
+                    : "bg-orange-50 border-orange-400 text-orange-700"
+                  : "border-border text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {c === "new" ? "✓ New" : "↩ Used"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Type + Category + Sub-category */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="space-y-1">
+          <Label className="text-xs">Type</Label>
+          <Select value={row.productType} onValueChange={(v: any) => set({ productType: v, categoryId: "", subCategoryId: "" })}>
+            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="equipment">Equipment</SelectItem>
+              <SelectItem value="fiber">Fiber</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Category</Label>
+          <Select
+            value={row.categoryId}
+            onValueChange={(v) => set({ categoryId: v, subCategoryId: "" })}
+            disabled={topLevel.length === 0}
+          >
+            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
+            <SelectContent>
+              {topLevel.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Sub-category</Label>
+          <Select
+            value={row.subCategoryId}
+            onValueChange={(v) => set({ subCategoryId: v })}
+            disabled={subOptions.length === 0}
+          >
+            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={!row.categoryId ? "—" : "Select..."} /></SelectTrigger>
+            <SelectContent>
+              {subOptions.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Quantity + Prices */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="space-y-1">
+          <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Quantity</Label>
+          <Input type="number" min={1} max={100} value={row.quantity} onChange={(e) => handleQty(Number(e.target.value))} className="h-8 text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Buy Price (৳)</Label>
+          <Input type="number" value={row.purchasePrice} onChange={(e) => set({ purchasePrice: e.target.value })} className="h-8 text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Sell Price (৳)</Label>
+          <Input type="number" value={row.salePrice} onChange={(e) => set({ salePrice: e.target.value })} className="h-8 text-xs" />
+        </div>
+      </div>
+
+      {/* Serial/MAC toggle */}
+      <div className="flex items-center gap-2">
+        <Checkbox id={`has-serial-${index}`} checked={row.hasSerialMac} onCheckedChange={(v) => handleSerialToggle(!!v)} />
+        <label htmlFor={`has-serial-${index}`} className="text-xs cursor-pointer select-none">
+          Has Serial Number / MAC Address
+        </label>
+      </div>
+
+      {/* Serial/MAC entries */}
+      {row.hasSerialMac && (
+        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+          {row.serialEntries.map((entry, i) => (
+            <div key={i} className="grid grid-cols-2 gap-2">
+              {row.quantity > 1 && (
+                <div className="col-span-2 text-[10px] text-muted-foreground">Item {i + 1}</div>
+              )}
+              <Input
+                value={entry.serial}
+                onChange={(e) => updateSerial(i, "serial", e.target.value)}
+                placeholder="Serial No."
+                className="h-7 text-xs font-mono"
+              />
+              <Input
+                value={entry.mac}
+                onChange={(e) => updateSerial(i, "mac", e.target.value)}
+                placeholder="MAC Address"
+                className="h-7 text-xs font-mono"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Notes */}
+      <div className="space-y-1">
+        <Label className="text-xs">Notes (optional)</Label>
+        <Input value={row.notes} onChange={(e) => set({ notes: e.target.value })} className="h-8 text-xs" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function Products() {
+  const { user } = useAuth();
+  const { data: purchases, isLoading } = useListPurchases();
+  const { data: vendors } = useListVendors();
+  const { data: allCats } = useListCategories({}, { query: { queryKey: getListCategoriesQueryKey() as any } });
+  const createPurchase = useCreatePurchase();
+  const deletePurchase = useDeletePurchase();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const [dialog, setDialog] = useState(false);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+
+  // Purchase form state
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [vendorId, setVendorId] = useState("");
+  const [entryNotes, setEntryNotes] = useState("");
+  const [productRows, setProductRows] = useState<ProductRow[]>([makeProductRow()]);
+
+  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+  const cats = allCats ?? [];
+
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
+    qc.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  }
+
+  function openDialog() {
+    setInvoiceNumber(""); setPurchaseDate(new Date().toISOString().slice(0, 10));
+    setVendorId(""); setEntryNotes(""); setProductRows([makeProductRow()]);
+    setDialog(true);
+  }
+
+  function addProductRow() { setProductRows((r) => [...r, makeProductRow()]); }
+  function removeProductRow(i: number) { setProductRows((r) => r.filter((_, idx) => idx !== i)); }
+  function updateProductRow(i: number, row: ProductRow) {
+    setProductRows((r) => r.map((x, idx) => (idx === i ? row : x)));
+  }
+
+  async function handleSave() {
+    for (const row of productRows) {
+      if (!row.name) { toast({ title: "Product name is required for all rows", variant: "destructive" }); return; }
+    }
+
+    // Expand each row by quantity into individual items
+    const items: any[] = [];
+    for (const row of productRows) {
+      const selectedCat = cats.find((c) => String(c.id) === row.categoryId);
+      const selectedSub = cats.find((c) => String(c.id) === row.subCategoryId);
+      const subCategoryText = selectedSub?.name ?? selectedCat?.name ?? row.productType;
+
+      if (row.hasSerialMac && row.quantity > 1) {
+        // Each serial entry = one product
+        for (const se of row.serialEntries) {
+          items.push({
+            name: row.name,
+            brand: row.brand || null,
+            model: row.model || null,
+            category: row.productType,
+            subCategory: subCategoryText,
+            categoryId: row.categoryId ? Number(row.categoryId) : null,
+            subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
+            condition: row.condition,
+            serialNumber: se.serial || null,
+            macAddress: se.mac || null,
+            purchasePrice: Number(row.purchasePrice) || 0,
+            salePrice: Number(row.salePrice) || 0,
+            notes: row.notes || null,
+          });
+        }
+      } else if (!row.hasSerialMac && row.quantity > 1) {
+        // Duplicate row without serial/mac
+        for (let i = 0; i < row.quantity; i++) {
+          items.push({
+            name: row.name,
+            brand: row.brand || null,
+            model: row.model || null,
+            category: row.productType,
+            subCategory: subCategoryText,
+            categoryId: row.categoryId ? Number(row.categoryId) : null,
+            subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
+            condition: row.condition,
+            serialNumber: null,
+            macAddress: null,
+            purchasePrice: Number(row.purchasePrice) || 0,
+            salePrice: Number(row.salePrice) || 0,
+            notes: row.notes || null,
+          });
+        }
+      } else {
+        const se = row.serialEntries[0];
+        items.push({
+          name: row.name,
+          brand: row.brand || null,
+          model: row.model || null,
+          category: row.productType,
+          subCategory: subCategoryText,
+          categoryId: row.categoryId ? Number(row.categoryId) : null,
+          subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
+          condition: row.condition,
+          serialNumber: row.hasSerialMac ? (se.serial || null) : null,
+          macAddress: row.hasSerialMac ? (se.mac || null) : null,
+          purchasePrice: Number(row.purchasePrice) || 0,
+          salePrice: Number(row.salePrice) || 0,
+          notes: row.notes || null,
+        });
+      }
+    }
+
+    try {
+      await createPurchase.mutateAsync({
+        data: {
+          invoiceNumber: invoiceNumber || null,
+          purchaseDate,
+          vendorId: vendorId ? Number(vendorId) : null,
+          notes: entryNotes || null,
+          items,
+        },
+      });
+      const total = items.length;
+      toast({ title: `Purchase recorded — ${total} product${total > 1 ? "s" : ""} added` });
+      invalidate(); setDialog(false);
+    } catch (e: any) {
+      toast({ title: e?.data?.error || "Error saving purchase", variant: "destructive" });
+    }
+  }
+
+  async function handleDeleteEntry() {
+    if (!deleteId) return;
+    try {
+      await deletePurchase.mutateAsync({ id: deleteId });
+      toast({ title: "Purchase entry deleted" });
+      invalidate(); setDeleteId(null);
+    } catch { toast({ title: "Error deleting entry", variant: "destructive" }); }
+  }
+
+  // Filter entries by search
+  const filtered = (purchases ?? []).filter((e) => {
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      (e.invoiceNumber ?? "").toLowerCase().includes(q) ||
+      (e.vendor?.name ?? "").toLowerCase().includes(q) ||
+      (e.addedBy?.name ?? "").toLowerCase().includes(q) ||
+      e.products.some(
+        (p) =>
+          (p.name ?? "").toLowerCase().includes(q) ||
+          (p.brand ?? "").toLowerCase().includes(q) ||
+          (p.model ?? "").toLowerCase().includes(q) ||
+          (p.serialNumber ?? "").toLowerCase().includes(q) ||
+          (p.macAddress ?? "").toLowerCase().includes(q)
+      )
+    );
+  });
+
+  const totalProducts = (purchases ?? []).reduce((s, e) => s + e.products.length, 0);
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Products</h1>
+          <p className="text-muted-foreground text-sm">
+            {(purchases ?? []).length} purchase entries · {totalProducts} total products
+          </p>
+        </div>
+        {canEdit && (
+          <Button onClick={openDialog}>
+            <Plus className="h-4 w-4 mr-2" /> New Purchase
+          </Button>
+        )}
+      </div>
+
+      {/* Search */}
+      <div className="relative w-72">
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search by invoice, vendor, product..."
+          className="pl-9"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {/* Purchase entries */}
+      <div className="space-y-2">
+        {isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-lg" />
+          ))
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground border rounded-lg">
+            <Layers className="h-8 w-8 mx-auto mb-2 opacity-30" />
+            <p>{search ? "No entries match your search" : "No purchase entries yet"}</p>
+            {!search && canEdit && (
+              <Button variant="outline" className="mt-3" onClick={openDialog}>
+                <Plus className="h-4 w-4 mr-2" /> Add First Purchase
+              </Button>
+            )}
+          </div>
+        ) : (
+          filtered.map((entry) => (
+            <PurchaseRow
+              key={entry.id}
+              entry={entry}
+              cats={cats}
+              canEdit={canEdit}
+              onDeleteEntry={setDeleteId}
+            />
+          ))
+        )}
+      </div>
+
+      {/* ── Add Purchase Dialog ── */}
+      <Dialog open={dialog} onOpenChange={(open) => !open && setDialog(false)}>
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{dialog === "create" ? "Add Product" : "Edit Product"}</DialogTitle>
+            <DialogTitle>New Purchase Entry</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
 
-            {/* Name */}
-            <div className="space-y-1">
-              <Label>Product Name</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. ZTE F660 GPON ONU"
-              />
-            </div>
-
-            {/* Condition */}
-            <div className="space-y-1">
-              <Label>Condition</Label>
-              <div className="flex gap-2">
-                {(["new", "used"] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setForm({ ...form, condition: c })}
-                    className={`flex-1 py-2 rounded-md text-sm font-medium border transition-colors ${
-                      form.condition === c
-                        ? c === "new"
-                          ? "bg-emerald-50 border-emerald-400 text-emerald-700"
-                          : "bg-orange-50 border-orange-400 text-orange-700"
-                        : "border-border text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {c === "new" ? "✓ New" : "↩ Used"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Type + Category + Sub-category */}
-            <div className="space-y-1">
-              <Label>Product Type</Label>
-              <Select value={form.productType} onValueChange={(v: any) => setForm((f) => ({ ...f, productType: v, categoryId: "", subCategoryId: "" }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="equipment">Equipment</SelectItem>
-                  <SelectItem value="fiber">Fiber</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Invoice header */}
+            <div className="grid grid-cols-3 gap-3 p-3 bg-muted/30 rounded-lg">
               <div className="space-y-1">
-                <Label>Category</Label>
-                <Select
-                  value={form.categoryId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v, subCategoryId: "" }))}
-                  disabled={filteredTopLevel.length === 0}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={filteredTopLevel.length === 0 ? "No categories" : "Select..."} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredTopLevel.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label>Sub-category</Label>
-                <Select
-                  value={form.subCategoryId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, subCategoryId: v }))}
-                  disabled={subOptions.length === 0}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={!form.categoryId ? "Pick category first" : subOptions.length === 0 ? "None" : "Select..."} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {subOptions.map((s) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Vendor */}
-            <div className="space-y-1">
-              <Label>Vendor <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Select value={form.vendorId} onValueChange={(v) => setForm({ ...form, vendorId: v })}>
-                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">None</SelectItem>
-                  {(vendors ?? []).map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Quantity — only for create */}
-            {dialog === "create" && (
-              <div className="space-y-1">
-                <Label className="flex items-center gap-1">
-                  <Hash className="h-3.5 w-3.5" /> Quantity
+                <Label className="text-xs flex items-center gap-1">
+                  <FileText className="h-3 w-3" /> Invoice Number
                 </Label>
                 <Input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={form.quantity}
-                  onChange={(e) => handleQuantityChange(Number(e.target.value))}
-                  className="w-28"
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  placeholder="INV-001 (optional)"
+                  className="h-8 text-xs"
                 />
               </div>
-            )}
-
-            {/* Serial / MAC toggle */}
-            <div className="flex items-center gap-2 py-1">
-              <Checkbox
-                id="has-serial"
-                checked={form.hasSerialMac}
-                onCheckedChange={(v) => handleSerialToggle(!!v)}
-              />
-              <label htmlFor="has-serial" className="text-sm font-medium cursor-pointer select-none">
-                This product has Serial Number / MAC Address
-              </label>
-            </div>
-
-            {/* Serial / MAC rows */}
-            {form.hasSerialMac && (
-              <div className="space-y-2">
-                {form.serialRows.map((row, idx) => (
-                  <div key={idx} className="grid grid-cols-2 gap-2 items-center">
-                    {form.quantity > 1 && (
-                      <div className="col-span-2 text-xs text-muted-foreground font-medium">
-                        Item {idx + 1}
-                      </div>
-                    )}
-                    <div className="space-y-1">
-                      <Label className="text-xs">Serial Number</Label>
-                      <Input
-                        value={row.serial}
-                        onChange={(e) => {
-                          const rows = [...form.serialRows];
-                          rows[idx] = { ...rows[idx], serial: e.target.value };
-                          setForm({ ...form, serialRows: rows });
-                        }}
-                        placeholder="S/N..."
-                        className="h-8 text-xs font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">MAC Address</Label>
-                      <Input
-                        value={row.mac}
-                        onChange={(e) => {
-                          const rows = [...form.serialRows];
-                          rows[idx] = { ...rows[idx], mac: e.target.value };
-                          setForm({ ...form, serialRows: rows });
-                        }}
-                        placeholder="XX:XX:XX:XX:XX:XX"
-                        className="h-8 text-xs font-mono"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Prices */}
-            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Purchase Price (৳)</Label>
-                <Input type="number" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} />
+                <Label className="text-xs flex items-center gap-1">
+                  <CalendarDays className="h-3 w-3" /> Purchase Date *
+                </Label>
+                <Input
+                  type="date"
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
               </div>
               <div className="space-y-1">
-                <Label>Sale Price (৳)</Label>
-                <Input type="number" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: e.target.value })} />
-              </div>
-            </div>
-
-            {/* Status — edit only */}
-            {dialog === "edit" && (
-              <div className="space-y-1">
-                <Label>Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label className="text-xs flex items-center gap-1">
+                  <Building2 className="h-3 w-3" /> Vendor
+                </Label>
+                <Select value={vendorId} onValueChange={setVendorId}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="None" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="in_stock">In Stock</SelectItem>
-                    <SelectItem value="assigned">Assigned</SelectItem>
-                    <SelectItem value="sold">Sold</SelectItem>
-                    <SelectItem value="damaged">Damaged</SelectItem>
+                    <SelectItem value="">None</SelectItem>
+                    {(vendors ?? []).map((v) => (
+                      <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-            )}
+            </div>
 
-            {/* Notes */}
+            {/* Product rows */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Products</Label>
+                <Button type="button" variant="outline" size="sm" onClick={addProductRow}>
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add Product
+                </Button>
+              </div>
+
+              {productRows.map((row, i) => (
+                <ProductRowEditor
+                  key={i}
+                  row={row}
+                  index={i}
+                  cats={cats}
+                  onChange={(r) => updateProductRow(i, r)}
+                  onRemove={() => removeProductRow(i)}
+                  isOnly={productRows.length === 1}
+                />
+              ))}
+            </div>
+
+            {/* Entry notes */}
             <div className="space-y-1">
-              <Label>Notes <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} />
+              <Label className="text-xs">Purchase Notes (optional)</Label>
+              <Textarea value={entryNotes} onChange={(e) => setEntryNotes(e.target.value)} rows={2} placeholder="e.g. Received from warehouse, all items checked..." />
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving
-                ? "Saving..."
-                : dialog === "create"
-                  ? form.quantity > 1
-                    ? `Add ${form.quantity} Products`
-                    : "Add Product"
-                  : "Save Changes"}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={createPurchase.isPending}>
+              {createPurchase.isPending ? "Saving..." : `Save Purchase (${productRows.reduce((s, r) => s + r.quantity, 0)} products)`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -609,12 +732,14 @@ export default function Products() {
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Product?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently remove the product from inventory.</AlertDialogDescription>
+            <AlertDialogTitle>Delete Purchase Entry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The purchase entry will be deleted. Products in inventory will remain.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={handleDeleteEntry} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
