@@ -26,6 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
+  ChevronDown, ChevronRight,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -240,6 +241,16 @@ export default function Assignments() {
   const [form, setForm] = useState<FormState>(makeForm());
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
   const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  function toggleGroup(key: string) {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   const canCreate = user?.role !== "viewer";
   const canDelete = user?.role === "super_admin" || user?.role === "admin";
@@ -357,11 +368,46 @@ export default function Assignments() {
       (a.product?.name ?? "").toLowerCase().includes(q) ||
       recipientName.toLowerCase().includes(q) ||
       (a.employee?.name ?? "").toLowerCase().includes(q) ||
-      (a.walkinPhone ?? "").includes(q);
+      (a.walkinPhone ?? "").includes(q) ||
+      (a.product?.serialNumber ?? "").toLowerCase().includes(q) ||
+      (a.product?.macAddress ?? "").toLowerCase().includes(q);
     const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
     const matchStatus = statusFilter === "all" || a.status === statusFilter;
     return matchSearch && matchSale && matchStatus;
   });
+
+  // Group assignments: same installDate + recipient + employee → one accordion card
+  const groupMap = new Map<string, {
+    key: string;
+    installDate: string;
+    recipientName: string;
+    recipientSub: string;
+    employeeName: string;
+    isWalkin: boolean;
+    items: typeof filtered;
+  }>();
+  for (const a of filtered) {
+    const isWalkin = !a.clientId && !!a.walkinName;
+    const recipientKey = isWalkin
+      ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}`
+      : `client:${a.clientId}`;
+    const key = `${a.installDate}|${recipientKey}|${a.employeeId}`;
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        key,
+        installDate: a.installDate ?? "",
+        recipientName: a.client?.name ?? a.walkinName ?? "—",
+        recipientSub: isWalkin ? (a.walkinPhone ?? "") : (a.client?.connectionId ?? ""),
+        employeeName: a.employee?.name ?? "—",
+        isWalkin,
+        items: [],
+      });
+    }
+    groupMap.get(key)!.items.push(a);
+  }
+  const filteredGroups = Array.from(groupMap.values()).sort((a, b) =>
+    b.installDate.localeCompare(a.installDate)
+  );
 
   const totalActive = (assignments ?? []).filter((a) => a.status === "active").length;
   const totalRevenue = (assignments ?? []).reduce((s, a) => s + (a.amount ?? 0), 0);
@@ -409,98 +455,154 @@ export default function Assignments() {
         </Select>
       </div>
 
-      {/* Table */}
-      <div className="bg-card border rounded-lg overflow-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-muted-foreground text-xs bg-muted/30">
-              <th className="text-left px-4 py-3 font-medium">Product</th>
-              <th className="text-left px-4 py-3 font-medium">Recipient</th>
-              <th className="text-left px-4 py-3 font-medium">Assigned By</th>
-              <th className="text-left px-4 py-3 font-medium">Type</th>
-              <th className="text-left px-4 py-3 font-medium">Amount</th>
-              <th className="text-left px-4 py-3 font-medium">Install Date</th>
-              <th className="text-left px-4 py-3 font-medium">Status</th>
-              <th className="text-right px-4 py-3 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">
-                  {Array.from({ length: 8 }).map((_, j) => (
-                    <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>
-                  ))}
-                </tr>
-              ))
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="text-center py-12 text-muted-foreground">
-                  <Link2 className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                  No assignments found
-                </td>
-              </tr>
-            ) : (
-              filtered.map((a) => {
-                const recipientName = a.client?.name ?? a.walkinName ?? "—";
-                const isWalkin = !a.clientId && !!a.walkinName;
-                return (
-                  <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20">
-                    <td className="px-4 py-2.5">
-                      <div className="font-medium">{a.product?.name ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground font-mono">
-                        {a.product?.serialNumber && `S/N: ${a.product.serialNumber}`}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        {isWalkin
-                          ? <User className="h-3 w-3 text-amber-500 shrink-0" />
-                          : <Users className="h-3 w-3 text-blue-500 shrink-0" />}
-                        <div>
-                          <div className="font-medium">{recipientName}</div>
-                          {isWalkin && a.walkinPhone && (
-                            <div className="text-xs text-muted-foreground">{a.walkinPhone}</div>
-                          )}
-                          {!isWalkin && a.client?.connectionId && (
-                            <div className="text-xs text-muted-foreground">{a.client.connectionId}</div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">{a.employee?.name ?? "—"}</td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant={a.saleType === "paid" ? "default" : "secondary"} className="text-xs">
-                        {a.saleType}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {a.amount != null ? fmtCurrency(Number(a.amount)) : "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{a.installDate}</td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">
-                        {a.status}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5 text-right space-x-1">
-                      {canCreate && a.status === "active" && (
-                        <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)}>
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(a.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+      {/* Accordion list */}
+      <div className="space-y-2">
+        {isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="bg-card border rounded-lg px-4 py-3">
+              <Skeleton className="h-5 w-full" />
+            </div>
+          ))
+        ) : filteredGroups.length === 0 ? (
+          <div className="bg-card border rounded-lg text-center py-12 text-muted-foreground">
+            <Link2 className="h-8 w-8 mx-auto mb-2 opacity-30" />
+            No assignments found
+          </div>
+        ) : (
+          filteredGroups.map((group) => {
+            const isOpen = expandedGroups.has(group.key);
+            const isWalkin = group.isWalkin;
+            const allActive = group.items.every((a) => a.status === "active");
+            const allReturned = group.items.every((a) => a.status === "returned");
+            const groupStatus = allActive ? "active" : allReturned ? "returned" : "mixed";
+            const groupTotal = group.items.reduce((s, a) => s + (a.amount ? Number(a.amount) : 0), 0);
+            const freeItems = group.items.filter((a) => a.saleType === "free");
+
+            return (
+              <div key={group.key} className="bg-card border rounded-lg overflow-hidden">
+                {/* ── Collapsed header ── */}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.key)}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+                >
+                  <span className="text-muted-foreground shrink-0">
+                    {isOpen
+                      ? <ChevronDown className="h-4 w-4" />
+                      : <ChevronRight className="h-4 w-4" />}
+                  </span>
+
+                  {/* Date */}
+                  <span className="text-xs text-muted-foreground shrink-0 w-24">{group.installDate}</span>
+
+                  {/* Recipient */}
+                  <span className="flex items-center gap-1.5 min-w-0 shrink-0 w-44">
+                    {isWalkin
+                      ? <User className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      : <Users className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
+                    <span className="font-medium text-sm truncate">{group.recipientName}</span>
+                    {group.recipientSub && (
+                      <span className="text-xs text-muted-foreground truncate">{group.recipientSub}</span>
+                    )}
+                  </span>
+
+                  {/* Products chips */}
+                  <span className="flex-1 flex flex-wrap gap-1 min-w-0">
+                    {group.items.map((a) => (
+                      <span key={a.id}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                          a.saleType === "free"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-muted/60 text-foreground border-border"
+                        }`}>
+                        {a.product?.name ?? "—"}
+                        {a.saleType === "free" && <span className="ml-1 text-[9px] font-bold">FREE</span>}
+                      </span>
+                    ))}
+                  </span>
+
+                  {/* Employee */}
+                  <span className="text-sm text-muted-foreground shrink-0 w-32 text-right truncate">
+                    {group.employeeName}
+                  </span>
+
+                  {/* Total */}
+                  <span className="text-sm font-semibold text-emerald-700 shrink-0 w-20 text-right">
+                    {groupTotal > 0 ? fmtCurrency(groupTotal) : freeItems.length === group.items.length ? "Free" : "—"}
+                  </span>
+
+                  {/* Status */}
+                  <span className="shrink-0">
+                    <Badge
+                      variant={groupStatus === "active" ? "outline" : groupStatus === "returned" ? "secondary" : "default"}
+                      className="text-xs"
+                    >
+                      {groupStatus === "mixed" ? `${group.items.filter(a => a.status === "active").length} active` : groupStatus}
+                    </Badge>
+                  </span>
+                </button>
+
+                {/* ── Expanded rows ── */}
+                {isOpen && (
+                  <div className="border-t bg-muted/10">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b text-muted-foreground text-xs bg-muted/30">
+                          <th className="text-left px-6 py-2 font-medium">Product</th>
+                          <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
+                          <th className="text-left px-4 py-2 font-medium">Type</th>
+                          <th className="text-left px-4 py-2 font-medium">Amount</th>
+                          <th className="text-left px-4 py-2 font-medium">Status</th>
+                          <th className="text-right px-4 py-2 font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.items.map((a) => (
+                          <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20">
+                            <td className="px-6 py-2.5">
+                              <div className="font-medium">{a.product?.name ?? "—"}</div>
+                              <div className="text-xs text-muted-foreground">{a.product?.subCategory}</div>
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                              {a.product?.serialNumber && <div>S/N: {a.product.serialNumber}</div>}
+                              {a.product?.macAddress && <div>MAC: {a.product.macAddress}</div>}
+                              {!a.product?.serialNumber && !a.product?.macAddress && "—"}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Badge variant={a.saleType === "paid" ? "default" : "secondary"} className="text-xs">
+                                {a.saleType}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {a.amount != null ? fmtCurrency(Number(a.amount)) : <span className="text-muted-foreground">—</span>}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">
+                                {a.status}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-2.5 text-right space-x-1">
+                              {canCreate && a.status === "active" && (
+                                <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)}>
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              {canDelete && (
+                                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(a.id)}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* ── Assign Dialog ── */}
