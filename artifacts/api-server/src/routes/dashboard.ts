@@ -33,8 +33,22 @@ router.get("/dashboard/stats", async (_req, res) => {
     .select({
       paidAssignments: sql<number>`count(*) filter (where ${assignmentsTable.saleType} = 'paid')`,
       freeAssignments: sql<number>`count(*) filter (where ${assignmentsTable.saleType} = 'free')`,
+      totalRevenue: sql<number>`coalesce(sum(${assignmentsTable.amount}::numeric) filter (where ${assignmentsTable.saleType} = 'paid'), 0)`,
+      walkinAssignments: sql<number>`count(*) filter (where ${assignmentsTable.clientId} is null and ${assignmentsTable.walkinName} is not null)`,
     })
     .from(assignmentsTable);
+
+  // Low stock: products with status = in_stock, grouped by subCategory
+  const lowStockRows = await db
+    .select({
+      subCategory: productsTable.subCategory,
+      count: sql<number>`count(*)`,
+    })
+    .from(productsTable)
+    .where(eq(productsTable.status, "in_stock"))
+    .groupBy(productsTable.subCategory)
+    .orderBy(sql`count(*) asc`)
+    .limit(5);
 
   res.json({
     totalProducts: Number(productStats?.totalProducts ?? 0),
@@ -47,6 +61,9 @@ router.get("/dashboard/stats", async (_req, res) => {
     totalEmployees: Number(employeeStats?.totalEmployees ?? 0),
     paidAssignments: Number(assignmentStats?.paidAssignments ?? 0),
     freeAssignments: Number(assignmentStats?.freeAssignments ?? 0),
+    totalRevenue: Number(assignmentStats?.totalRevenue ?? 0),
+    walkinAssignments: Number(assignmentStats?.walkinAssignments ?? 0),
+    lowStock: lowStockRows.map((r) => ({ subCategory: r.subCategory ?? "Uncategorized", count: Number(r.count) })),
   });
 });
 
