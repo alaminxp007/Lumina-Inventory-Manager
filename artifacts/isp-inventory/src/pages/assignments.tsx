@@ -95,12 +95,25 @@ function ProductSelector({
   selectedIds: Set<number>;
   onToggle: (id: number) => void;
 }) {
+  const [typeFilter, setTypeFilter] = useState<"all" | "equipment" | "fiber">("all");
   const [catFilter, setCatFilter] = useState("all");
   const [subCatFilter, setSubCatFilter] = useState("all");
   const [search, setSearch] = useState("");
 
+  function handleTypeChange(t: "all" | "equipment" | "fiber") {
+    setTypeFilter(t);
+    setCatFilter("all");
+    setSubCatFilter("all");
+  }
+
   const inStock = products.filter((p) => p.status === "in_stock");
-  const topCats = categories.filter((c) => c.parentId == null);
+
+  // top-level cats, optionally restricted by type
+  const allTopCats = categories.filter((c) => c.parentId == null);
+  const topCats = typeFilter === "all"
+    ? allTopCats
+    : allTopCats.filter((c) => c.productType === typeFilter);
+
   const subCatMap: Record<number, any[]> = {};
   categories.filter((c) => c.parentId != null).forEach((c) => {
     if (!subCatMap[c.parentId!]) subCatMap[c.parentId!] = [];
@@ -109,11 +122,19 @@ function ProductSelector({
   const selectedTopCat = topCats.find((c) => String(c.id) === catFilter);
   const subCats = selectedTopCat ? (subCatMap[selectedTopCat.id] ?? []) : [];
 
+  // ids of top-level cats that match the active type filter
+  const allowedTopCatIds = new Set(topCats.map((c) => c.id));
+
   const filtered = inStock.filter((p) => {
+    // type filter: restrict by productType of the product's top-level category
+    if (typeFilter !== "all") {
+      const topCat = allTopCats.find((c) => c.id === p.categoryId);
+      const productType = topCat?.productType ?? p.productType;
+      if (productType !== typeFilter) return false;
+    }
     if (catFilter && catFilter !== "all") {
       const cat = categories.find((c) => String(c.id) === catFilter);
       if (cat && p.subCategory !== cat.name && p.category !== cat.name.toLowerCase()) {
-        // Check if the product's categoryId matches
         if (String(p.categoryId) !== catFilter) return false;
       }
     }
@@ -136,6 +157,31 @@ function ProductSelector({
 
   return (
     <div className="space-y-2">
+      {/* Type toggle */}
+      <div className="flex gap-1.5">
+        {(["all", "equipment", "fiber"] as const).map((t) => {
+          const labels = { all: "All Types", equipment: "Product / Equipment", fiber: "Fiber" };
+          const active = typeFilter === t;
+          const colors = {
+            all: active ? "bg-gray-100 border-gray-400 text-gray-700" : "",
+            equipment: active ? "bg-blue-50 border-blue-400 text-blue-700" : "",
+            fiber: active ? "bg-orange-50 border-orange-400 text-orange-700" : "",
+          };
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => handleTypeChange(t)}
+              className={`px-3 py-1 rounded-md border text-xs font-medium transition-colors ${
+                active ? colors[t] : "border-border text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {labels[t]}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[140px]">
