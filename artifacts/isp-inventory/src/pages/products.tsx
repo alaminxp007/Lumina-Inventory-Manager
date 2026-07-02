@@ -330,7 +330,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
   // Invoice-level state
   const [invoiceNumber, setInvoiceNumber] = useState(entry.invoiceNumber ?? "");
   const [purchaseDate, setPurchaseDate] = useState(entry.purchaseDate ?? "");
-  const [vendorId, setVendorId] = useState(entry.vendorId ? String(entry.vendorId) : "");
+  const [vendorId, setVendorId] = useState(entry.vendorId ? String(entry.vendorId) : "none");
   const [entryNotes, setEntryNotes] = useState(entry.notes ?? "");
 
   // Per-product editable state
@@ -376,7 +376,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
         body: JSON.stringify({
           invoiceNumber: invoiceNumber || null,
           purchaseDate,
-          vendorId: vendorId ? Number(vendorId) : null,
+          vendorId: vendorId && vendorId !== "none" ? Number(vendorId) : null,
           notes: entryNotes || null,
         }),
       });
@@ -1184,7 +1184,7 @@ export default function Products() {
   // Form state
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [vendorId, setVendorId] = useState("");
+  const [vendorId, setVendorId] = useState("none");
   const [entryNotes, setEntryNotes] = useState("");
   const [productRows, setProductRows] = useState<ProductRow[]>([makeProductRow()]);
 
@@ -1227,7 +1227,7 @@ export default function Products() {
 
   function openDialog() {
     setInvoiceNumber(""); setPurchaseDate(new Date().toISOString().slice(0, 10));
-    setVendorId(""); setEntryNotes(""); setProductRows([makeProductRow()]);
+    setVendorId("none"); setEntryNotes(""); setProductRows([makeProductRow()]);
     setDialog(true);
   }
 
@@ -1314,7 +1314,7 @@ export default function Products() {
         data: {
           invoiceNumber: invoiceNumber || null,
           purchaseDate,
-          vendorId: vendorId ? Number(vendorId) : null,
+          vendorId: vendorId && vendorId !== "none" ? Number(vendorId) : null,
           notes: entryNotes || null,
           items,
         },
@@ -1448,7 +1448,7 @@ export default function Products() {
                 <Select value={vendorId} onValueChange={setVendorId}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="None" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
                     {(vendors ?? []).map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>)}
                   </SelectContent>
                 </Select>

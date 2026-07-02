@@ -44,7 +44,7 @@ async function createBulkAssignment(data: {
   installDate: string;
   notes?: string | null;
 }) {
-  const token = localStorage.getItem("auth_token");
+  const token = localStorage.getItem("isp_token");
   const res = await fetch("/api/assignments/bulk", {
     method: "POST",
     headers: {
@@ -95,8 +95,8 @@ function ProductSelector({
   selectedIds: Set<number>;
   onToggle: (id: number) => void;
 }) {
-  const [catFilter, setCatFilter] = useState("");
-  const [subCatFilter, setSubCatFilter] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
+  const [subCatFilter, setSubCatFilter] = useState("all");
   const [search, setSearch] = useState("");
 
   const inStock = products.filter((p) => p.status === "in_stock");
@@ -110,14 +110,14 @@ function ProductSelector({
   const subCats = selectedTopCat ? (subCatMap[selectedTopCat.id] ?? []) : [];
 
   const filtered = inStock.filter((p) => {
-    if (catFilter) {
+    if (catFilter && catFilter !== "all") {
       const cat = categories.find((c) => String(c.id) === catFilter);
       if (cat && p.subCategory !== cat.name && p.category !== cat.name.toLowerCase()) {
         // Check if the product's categoryId matches
         if (String(p.categoryId) !== catFilter) return false;
       }
     }
-    if (subCatFilter) {
+    if (subCatFilter && subCatFilter !== "all") {
       if (String(p.subCategoryId) !== subCatFilter) return false;
     }
     if (search) {
@@ -143,13 +143,13 @@ function ProductSelector({
           <Input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search serial, name, MAC..." className="pl-7 h-8 text-xs" />
         </div>
-        <Select value={catFilter} onValueChange={(v) => { setCatFilter(v); setSubCatFilter(""); }}>
+        <Select value={catFilter} onValueChange={(v) => { setCatFilter(v); setSubCatFilter("all"); }}>
           <SelectTrigger className="h-8 text-xs w-36">
             <Filter className="h-3 w-3 mr-1 text-muted-foreground" />
             <SelectValue placeholder="Category" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Categories</SelectItem>
+            <SelectItem value="all">All Categories</SelectItem>
             {topCats.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -159,7 +159,7 @@ function ProductSelector({
               <SelectValue placeholder="Sub-category" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All Sub-cats</SelectItem>
+              <SelectItem value="all">All Sub-cats</SelectItem>
               {subCats.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
             </SelectContent>
           </Select>

@@ -318,6 +318,23 @@ router.patch("/assignments/:id", async (req, res) => {
 
 router.delete("/assignments/:id", async (req, res) => {
   const id = Number(req.params.id);
+
+  // Restore product status before deleting
+  const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
+  if (assignment && assignment.status !== "returned") {
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
+    if (product) {
+      if (isFiberProduct(product) && assignment.metersAssigned != null) {
+        const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
+        await db.update(productsTable)
+          .set({ usedMeters: String(restored), status: "in_stock" })
+          .where(eq(productsTable.id, product.id));
+      } else {
+        await db.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, product.id));
+      }
+    }
+  }
+
   await db.delete(assignmentsTable).where(eq(assignmentsTable.id, id));
   res.status(204).send();
 });
