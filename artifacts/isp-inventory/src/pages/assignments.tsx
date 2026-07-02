@@ -302,9 +302,25 @@ export default function Assignments() {
     (products ?? []).filter((p) => selectedProductIds.has(p.id)),
     [products, selectedProductIds]
   );
+
+  // Helper: effective price for a product (fiber = per-meter rate × meters entered)
+  function effectivePrice(p: any): number {
+    const isFiber = p.unit === "meter" || p.category === "fiber";
+    if (isFiber) {
+      const meters = Number(fiberMeters[p.id] ?? 0);
+      const length = Number(p.lengthMeters ?? 0);
+      if (length > 0 && meters > 0) {
+        const perMeter = (p.salePrice ?? 0) / length;
+        return Math.round(perMeter * meters * 100) / 100;
+      }
+      return 0;
+    }
+    return p.salePrice ?? 0;
+  }
+
   const paidProducts = selectedProducts.filter((p) => !freeProductIds.has(p.id));
-  const totalSalePrice = selectedProducts.reduce((s, p) => s + (p.salePrice ?? 0), 0);
-  const paidTotal = paidProducts.reduce((s, p) => s + (p.salePrice ?? 0), 0);
+  const totalSalePrice = selectedProducts.reduce((s, p) => s + effectivePrice(p), 0);
+  const paidTotal = paidProducts.reduce((s, p) => s + effectivePrice(p), 0);
   const freeCount = freeProductIds.size;
 
   async function handleSave() {
@@ -338,10 +354,11 @@ export default function Assignments() {
 
     const items = selectedProducts.map((p) => {
       const isFiber = p.unit === "meter" || p.category === "fiber";
+      const isFree = freeProductIds.has(p.id);
       return {
         productId: p.id,
-        saleType: freeProductIds.has(p.id) ? ("free" as const) : ("paid" as const),
-        amount: freeProductIds.has(p.id) ? null : (p.salePrice ?? null),
+        saleType: isFree ? ("free" as const) : ("paid" as const),
+        amount: isFree ? null : effectivePrice(p),
         ...(isFiber ? { metersAssigned: Number(fiberMeters[p.id]) } : {}),
       };
     });
@@ -721,6 +738,9 @@ export default function Assignments() {
                     const remaining = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
                     const metersVal = fiberMeters[p.id] ?? "";
                     const metersNum = Number(metersVal);
+                    const length = Number(p.lengthMeters ?? 0);
+                    const perMeter = length > 0 ? (p.salePrice ?? 0) / length : 0;
+                    const fiberTotal = metersNum > 0 ? Math.round(perMeter * metersNum * 100) / 100 : 0;
                     const metersError = isFiber && metersVal !== "" && (metersNum <= 0 || metersNum > remaining);
                     return (
                       <div key={p.id} className={`px-3 py-2 text-xs transition-colors ${isFree ? "bg-emerald-50" : ""}`}>
@@ -731,11 +751,18 @@ export default function Assignments() {
                             {p.serialNumber && <span className="text-muted-foreground font-mono ml-1.5">({p.serialNumber})</span>}
                             {p.subCategory && <span className="text-muted-foreground ml-1.5">· {p.subCategory}</span>}
                             {isFiber && (
-                              <span className="ml-1.5 text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">FIBER · {remaining}m বাকি</span>
+                              <span className="ml-1.5 text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">
+                                FIBER · {remaining}m বাকি · {fmtCurrency(Math.round(perMeter * 100) / 100)}/m
+                              </span>
                             )}
                           </div>
                           <span className={`font-semibold shrink-0 ${isFree ? "line-through text-muted-foreground" : "text-emerald-700"}`}>
-                            {fmtCurrency(p.salePrice ?? 0)}
+                            {isFiber && metersNum > 0
+                              ? fmtCurrency(fiberTotal)
+                              : isFiber
+                                ? <span className="text-muted-foreground font-normal italic">মিটার দিন</span>
+                                : fmtCurrency(p.salePrice ?? 0)
+                            }
                           </span>
                           {isFree && (
                             <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px] tracking-wide">
@@ -763,9 +790,9 @@ export default function Assignments() {
 
                         {/* Fiber meters input */}
                         {isFiber && (
-                          <div className="mt-2 flex items-center gap-2">
+                          <div className="mt-2 flex items-center gap-2 flex-wrap">
                             <label className="text-muted-foreground shrink-0 font-medium">কত মিটার assign করবেন? *</label>
-                            <div className="relative flex-1 max-w-[180px]">
+                            <div className="relative w-[140px]">
                               <Input
                                 type="number"
                                 min={1}
@@ -778,8 +805,10 @@ export default function Assignments() {
                               />
                               <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">m</span>
                             </div>
-                            {metersVal !== "" && !metersError && (
-                              <span className="text-green-600 font-medium text-[10px]">✓ {metersNum}m</span>
+                            {metersVal !== "" && !metersError && metersNum > 0 && (
+                              <span className="text-blue-700 font-semibold text-[11px] bg-blue-50 border border-blue-200 rounded px-2 py-0.5">
+                                {metersNum}m × {fmtCurrency(Math.round(perMeter * 100) / 100)} = <span className="text-emerald-700">{fmtCurrency(fiberTotal)}</span>
+                              </span>
                             )}
                             {metersError && (
                               <span className="text-destructive text-[10px]">
