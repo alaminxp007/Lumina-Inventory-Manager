@@ -486,6 +486,7 @@ export default function Assignments() {
         installDate: a.installDate ?? "",
         recipientName: a.client?.name ?? a.walkinName ?? "—",
         recipientSub: isWalkin ? (a.walkinPhone ?? "") : (a.client?.connectionId ?? ""),
+        recipientAddress: isWalkin ? ((a as any).walkinAddress ?? "") : "",
         employeeName: a.employee?.name ?? "—",
         isWalkin,
         items: [],
@@ -584,14 +585,19 @@ export default function Assignments() {
                   <span className="text-xs text-muted-foreground shrink-0 w-24">{group.installDate}</span>
 
                   {/* Recipient */}
-                  <span className="flex items-center gap-1.5 min-w-0 shrink-0 w-44">
+                  <span className="flex items-center gap-1.5 min-w-0 shrink-0 w-52">
                     {isWalkin
                       ? <User className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                       : <Users className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
-                    <span className="font-medium text-sm truncate">{group.recipientName}</span>
-                    {group.recipientSub && (
-                      <span className="text-xs text-muted-foreground truncate">{group.recipientSub}</span>
-                    )}
+                    <span className="min-w-0">
+                      <span className="font-medium text-sm block truncate">{group.recipientName}</span>
+                      {group.recipientSub && (
+                        <span className="text-xs text-muted-foreground block truncate">{group.recipientSub}</span>
+                      )}
+                      {group.recipientAddress && (
+                        <span className="text-xs text-muted-foreground block truncate">{group.recipientAddress}</span>
+                      )}
+                    </span>
                   </span>
 
                   {/* Products chips */}
@@ -638,6 +644,7 @@ export default function Assignments() {
                         <tr className="border-b text-muted-foreground text-xs bg-muted/30">
                           <th className="text-left px-6 py-2 font-medium">Product</th>
                           <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
+                          <th className="text-left px-4 py-2 font-medium">Qty / Meters</th>
                           <th className="text-left px-4 py-2 font-medium">Type</th>
                           <th className="text-left px-4 py-2 font-medium">Amount</th>
                           <th className="text-left px-4 py-2 font-medium">Status</th>
@@ -655,6 +662,11 @@ export default function Assignments() {
                               {a.product?.serialNumber && <div>S/N: {a.product.serialNumber}</div>}
                               {a.product?.macAddress && <div>MAC: {a.product.macAddress}</div>}
                               {!a.product?.serialNumber && !a.product?.macAddress && "—"}
+                            </td>
+                            <td className="px-4 py-2.5 text-sm">
+                              {a.metersAssigned != null
+                                ? <span className="font-medium text-blue-700">{Number(a.metersAssigned)}m</span>
+                                : <span className="text-muted-foreground">1</span>}
                             </td>
                             <td className="px-4 py-2.5">
                               <Badge variant={a.saleType === "paid" ? "default" : "secondary"} className="text-xs">
