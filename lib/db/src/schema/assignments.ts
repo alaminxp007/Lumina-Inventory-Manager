@@ -16,6 +16,7 @@ export const assignmentsTable = pgTable("assignments", {
   amount: numeric("amount", { precision: 12, scale: 2 }),
   installDate: date("install_date", { mode: "string" }).notNull(),
   status: text("status", { enum: ["active", "returned"] }).notNull().default("active"),
+  metersAssigned: numeric("meters_assigned", { precision: 10, scale: 2 }),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

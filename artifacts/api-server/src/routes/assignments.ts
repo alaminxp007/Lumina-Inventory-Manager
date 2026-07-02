@@ -1,9 +1,13 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { assignmentsTable, productsTable, clientsTable, employeesTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 
 const router = Router();
+
+function isFiberProduct(p: { unit: string; category: string }) {
+  return p.unit === "meter" || p.category === "fiber";
+}
 
 function formatRow(row: any) {
   const a = row.assignments;
@@ -25,6 +29,9 @@ function formatRow(row: any) {
       macAddress: p.macAddress,
       purchasePrice: Number(p.purchasePrice),
       salePrice: Number(p.salePrice),
+      unit: p.unit,
+      lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
+      usedMeters: p.usedMeters != null ? Number(p.usedMeters) : null,
       notes: p.notes,
       vendorId: p.vendorId,
       createdAt: p.createdAt?.toISOString(),
@@ -56,6 +63,7 @@ function formatRow(row: any) {
     amount: a.amount ? Number(a.amount) : null,
     installDate: a.installDate,
     status: a.status,
+    metersAssigned: a.metersAssigned != null ? Number(a.metersAssigned) : null,
     notes: a.notes,
     createdAt: a.createdAt?.toISOString(),
   };
@@ -81,9 +89,9 @@ router.get("/assignments", async (req, res) => {
   res.json(rows.map(formatRow));
 });
 
-// POST /assignments — single assignment (kept for backwards compat)
+// POST /assignments — single assignment (backwards compat)
 router.post("/assignments", async (req, res) => {
-  const { productId, clientId, walkinName, walkinPhone, employeeId, saleType, amount, installDate, notes } = req.body;
+  const { productId, clientId, walkinName, walkinPhone, employeeId, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
     return res.status(400).json({ error: "productId, employeeId, and installDate are required" });
@@ -92,10 +100,26 @@ router.post("/assignments", async (req, res) => {
     return res.status(400).json({ error: "Either clientId or walkinName is required" });
   }
 
-  // Verify product is in_stock
   const [product] = await db.select().from(productsTable).where(eq(productsTable.id, Number(productId)));
   if (!product) return res.status(404).json({ error: "Product not found" });
   if (product.status !== "in_stock") return res.status(409).json({ error: "Product is not in stock" });
+
+  const fiber = isFiberProduct(product);
+  let resolvedMeters: number | null = null;
+
+  if (fiber) {
+    const meters = Number(metersAssigned);
+    if (!metersAssigned || isNaN(meters) || meters <= 0) {
+      return res.status(400).json({ error: "metersAssigned is required and must be > 0 for fiber products" });
+    }
+    const lengthM = Number(product.lengthMeters ?? 0);
+    const usedM = Number(product.usedMeters ?? 0);
+    const remaining = lengthM - usedM;
+    if (meters > remaining) {
+      return res.status(409).json({ error: `Only ${remaining}m remaining on this drum (requested ${meters}m)` });
+    }
+    resolvedMeters = meters;
+  }
 
   const [assignment] = await db
     .insert(assignmentsTable)
@@ -108,11 +132,20 @@ router.post("/assignments", async (req, res) => {
       saleType: saleType ?? "paid",
       amount: amount != null ? String(amount) : null,
       installDate,
+      metersAssigned: resolvedMeters != null ? String(resolvedMeters) : null,
       notes: notes ?? null,
     })
     .returning();
 
-  await db.update(productsTable).set({ status: "assigned" }).where(eq(productsTable.id, Number(productId)));
+  if (fiber && resolvedMeters != null) {
+    const newUsed = Number(product.usedMeters ?? 0) + resolvedMeters;
+    const depleted = newUsed >= Number(product.lengthMeters ?? 0);
+    await db.update(productsTable)
+      .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
+      .where(eq(productsTable.id, Number(productId)));
+  } else {
+    await db.update(productsTable).set({ status: "assigned" }).where(eq(productsTable.id, Number(productId)));
+  }
 
   const rows = await db
     .select()
@@ -128,7 +161,7 @@ router.post("/assignments", async (req, res) => {
 // POST /assignments/bulk — assign multiple products with per-product pricing
 router.post("/assignments/bulk", async (req, res) => {
   const { items, clientId, walkinName, walkinPhone, employeeId, installDate, notes } = req.body as {
-    items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null }>;
+    items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
@@ -149,24 +182,39 @@ router.post("/assignments/bulk", async (req, res) => {
 
   const productIds = items.map((i) => i.productId);
 
-  // Verify all products are in_stock
   const products = await db
     .select()
     .from(productsTable)
     .where(inArray(productsTable.id, productIds));
 
-  const notInStock = products.filter((p) => p.status !== "in_stock");
-  if (notInStock.length > 0) {
-    return res.status(409).json({
-      error: "Some products are not in stock",
-      products: notInStock.map((p) => ({ id: p.id, name: p.name, status: p.status })),
-    });
-  }
   if (products.length !== productIds.length) {
     return res.status(404).json({ error: "Some products not found" });
   }
 
-  // Create one assignment per product with individual pricing
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  // Validate all products
+  for (const item of items) {
+    const product = productMap.get(item.productId)!;
+    if (product.status !== "in_stock") {
+      return res.status(409).json({
+        error: `Product "${product.name}" is not in stock`,
+        products: [{ id: product.id, name: product.name, status: product.status }],
+      });
+    }
+    if (isFiberProduct(product)) {
+      const meters = Number(item.metersAssigned);
+      if (!item.metersAssigned || isNaN(meters) || meters <= 0) {
+        return res.status(400).json({ error: `metersAssigned is required for fiber product "${product.name}"` });
+      }
+      const remaining = Number(product.lengthMeters ?? 0) - Number(product.usedMeters ?? 0);
+      if (meters > remaining) {
+        return res.status(409).json({ error: `Only ${remaining}m remaining on drum "${product.name}" (requested ${meters}m)` });
+      }
+    }
+  }
+
+  // Insert assignments
   const insertedAssignments = await db
     .insert(assignmentsTable)
     .values(
@@ -179,16 +227,28 @@ router.post("/assignments/bulk", async (req, res) => {
         saleType: item.saleType,
         amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
         installDate,
+        metersAssigned: item.metersAssigned != null ? String(item.metersAssigned) : null,
         notes: notes ?? null,
       }))
     )
     .returning();
 
-  // Update all products to "assigned"
-  await db
-    .update(productsTable)
-    .set({ status: "assigned" })
-    .where(inArray(productsTable.id, productIds));
+  // Update products — fiber: update usedMeters; equipment: set assigned
+  for (const item of items) {
+    const product = productMap.get(item.productId)!;
+    if (isFiberProduct(product)) {
+      const addMeters = Number(item.metersAssigned);
+      const newUsed = Number(product.usedMeters ?? 0) + addMeters;
+      const depleted = newUsed >= Number(product.lengthMeters ?? 0);
+      await db.update(productsTable)
+        .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
+        .where(eq(productsTable.id, product.id));
+    } else {
+      await db.update(productsTable)
+        .set({ status: "assigned" })
+        .where(eq(productsTable.id, product.id));
+    }
+  }
 
   // Return all created assignments with joins
   const rows = await db
@@ -231,7 +291,16 @@ router.patch("/assignments/:id", async (req, res) => {
   if (updates.status === "returned") {
     const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
     if (assignment) {
-      await db.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, assignment.productId));
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
+      if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
+        // Restore usedMeters for fiber return
+        const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
+        await db.update(productsTable)
+          .set({ usedMeters: String(restored), status: "in_stock" })
+          .where(eq(productsTable.id, product.id));
+      } else if (product) {
+        await db.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, assignment.productId));
+      }
     }
   }
 

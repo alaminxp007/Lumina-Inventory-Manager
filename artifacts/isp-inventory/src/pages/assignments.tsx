@@ -241,6 +241,7 @@ export default function Assignments() {
   const [form, setForm] = useState<FormState>(makeForm());
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
   const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
+  const [fiberMeters, setFiberMeters] = useState<Record<number, string>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   function toggleGroup(key: string) {
@@ -269,6 +270,7 @@ export default function Assignments() {
     setForm(makeForm());
     setSelectedProductIds(new Set());
     setFreeProductIds(new Set());
+    setFiberMeters({});
     setDialog(true);
   }
 
@@ -278,6 +280,7 @@ export default function Assignments() {
       if (next.has(id)) {
         next.delete(id);
         setFreeProductIds((f) => { const fn = new Set(f); fn.delete(id); return fn; });
+        setFiberMeters((m) => { const nm = { ...m }; delete nm[id]; return nm; });
       } else {
         next.add(id);
       }
@@ -318,11 +321,30 @@ export default function Assignments() {
       toast({ title: "Walk-in customer এর নাম দিন", variant: "destructive" }); return;
     }
 
-    const items = selectedProducts.map((p) => ({
-      productId: p.id,
-      saleType: freeProductIds.has(p.id) ? ("free" as const) : ("paid" as const),
-      amount: freeProductIds.has(p.id) ? null : (p.salePrice ?? null),
-    }));
+    // Validate fiber meters
+    for (const p of selectedProducts) {
+      const isFiber = p.unit === "meter" || p.category === "fiber";
+      if (isFiber) {
+        const meters = Number(fiberMeters[p.id] ?? 0);
+        const remaining = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
+        if (!meters || meters <= 0) {
+          toast({ title: `"${p.name}" এর জন্য কত মিটার assign করবেন তা লিখুন`, variant: "destructive" }); return;
+        }
+        if (meters > remaining) {
+          toast({ title: `"${p.name}" এ মাত্র ${remaining}m বাকি আছে, ${meters}m দেওয়া সম্ভব নয়`, variant: "destructive" }); return;
+        }
+      }
+    }
+
+    const items = selectedProducts.map((p) => {
+      const isFiber = p.unit === "meter" || p.category === "fiber";
+      return {
+        productId: p.id,
+        saleType: freeProductIds.has(p.id) ? ("free" as const) : ("paid" as const),
+        amount: freeProductIds.has(p.id) ? null : (p.salePrice ?? null),
+        ...(isFiber ? { metersAssigned: Number(fiberMeters[p.id]) } : {}),
+      };
+    });
 
     try {
       await bulkCreate.mutateAsync({
@@ -688,47 +710,84 @@ export default function Assignments() {
               />
             </div>
 
-            {/* Selected products — per-product free toggle */}
+            {/* Selected products — per-product free toggle + fiber meters */}
             {selectedProductIds.size > 0 && (
               <div className="space-y-1">
                 <Label className="text-xs">Selected Products — Pricing</Label>
                 <div className="border rounded-lg divide-y">
                   {selectedProducts.map((p) => {
                     const isFree = freeProductIds.has(p.id);
+                    const isFiber = p.unit === "meter" || p.category === "fiber";
+                    const remaining = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
+                    const metersVal = fiberMeters[p.id] ?? "";
+                    const metersNum = Number(metersVal);
+                    const metersError = isFiber && metersVal !== "" && (metersNum <= 0 || metersNum > remaining);
                     return (
-                      <div key={p.id} className={`flex items-center gap-2 px-3 py-2 text-xs transition-colors ${
-                        isFree ? "bg-emerald-50" : ""
-                      }`}>
-                        <div className="flex-1 min-w-0">
-                          <span className="font-medium">{p.name}</span>
-                          {p.serialNumber && <span className="text-muted-foreground font-mono ml-1.5">({p.serialNumber})</span>}
-                          {p.subCategory && <span className="text-muted-foreground ml-1.5">· {p.subCategory}</span>}
-                        </div>
-                        <span className={`font-semibold shrink-0 ${isFree ? "line-through text-muted-foreground" : "text-emerald-700"}`}>
-                          {fmtCurrency(p.salePrice ?? 0)}
-                        </span>
-                        {isFree && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px] tracking-wide">
-                            FREE
+                      <div key={p.id} className={`px-3 py-2 text-xs transition-colors ${isFree ? "bg-emerald-50" : ""}`}>
+                        {/* Top row: name + price + free toggle + remove */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <span className="font-medium">{p.name}</span>
+                            {p.serialNumber && <span className="text-muted-foreground font-mono ml-1.5">({p.serialNumber})</span>}
+                            {p.subCategory && <span className="text-muted-foreground ml-1.5">· {p.subCategory}</span>}
+                            {isFiber && (
+                              <span className="ml-1.5 text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">FIBER · {remaining}m বাকি</span>
+                            )}
+                          </div>
+                          <span className={`font-semibold shrink-0 ${isFree ? "line-through text-muted-foreground" : "text-emerald-700"}`}>
+                            {fmtCurrency(p.salePrice ?? 0)}
                           </span>
+                          {isFree && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px] tracking-wide">
+                              FREE
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleFree(p.id)}
+                            title={isFree ? "Mark as Paid" : "Mark as Free"}
+                            className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
+                              isFree
+                                ? "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200"
+                                : "bg-muted/40 border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-700"
+                            }`}
+                          >
+                            <Gift className="h-3 w-3" />
+                            {isFree ? "Paid করুন" : "Free করুন"}
+                          </button>
+                          <button type="button" onClick={() => toggleProduct(p.id)}
+                            className="shrink-0 text-muted-foreground hover:text-destructive">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Fiber meters input */}
+                        {isFiber && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <label className="text-muted-foreground shrink-0 font-medium">কত মিটার assign করবেন? *</label>
+                            <div className="relative flex-1 max-w-[180px]">
+                              <Input
+                                type="number"
+                                min={1}
+                                max={remaining}
+                                step={0.5}
+                                value={metersVal}
+                                onChange={(e) => setFiberMeters((m) => ({ ...m, [p.id]: e.target.value }))}
+                                placeholder={`max ${remaining}m`}
+                                className={`h-7 pr-8 text-xs ${metersError ? "border-destructive" : ""}`}
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">m</span>
+                            </div>
+                            {metersVal !== "" && !metersError && (
+                              <span className="text-green-600 font-medium text-[10px]">✓ {metersNum}m</span>
+                            )}
+                            {metersError && (
+                              <span className="text-destructive text-[10px]">
+                                {metersNum <= 0 ? "0 এর বেশি হতে হবে" : `সর্বোচ্চ ${remaining}m`}
+                              </span>
+                            )}
+                          </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => toggleFree(p.id)}
-                          title={isFree ? "Mark as Paid" : "Mark as Free"}
-                          className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
-                            isFree
-                              ? "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200"
-                              : "bg-muted/40 border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-700"
-                          }`}
-                        >
-                          <Gift className="h-3 w-3" />
-                          {isFree ? "Paid করুন" : "Free করুন"}
-                        </button>
-                        <button type="button" onClick={() => toggleProduct(p.id)}
-                          className="shrink-0 text-muted-foreground hover:text-destructive">
-                          <X className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                     );
                   })}
