@@ -2,6 +2,14 @@
 
 A full-stack ISP (Internet Service Provider) Inventory Management System for tracking hardware, clients, vendors, employees, and product assignments.
 
+## Fresh import — agent prompt
+
+GitHub থেকে import করার পর agent-কে এটুকু বললেই সব হয়ে যাবে:
+
+```
+Get this project running on Replit. The post-merge script already ran (pnpm install, db push, category seed, employee seed). Just start the API server workflow and the frontend workflow, verify both are running without errors, and take a screenshot to confirm the login page loads.
+```
+
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
