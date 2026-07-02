@@ -6,13 +6,15 @@ import {
   Box,
   Users,
   Building2,
-  HardDrive,
   Link2,
   Search,
   LogOut,
   Menu,
   ChevronDown,
-  Layers
+  ChevronRight,
+  Layers,
+  Settings,
+  HardDrive,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,15 +28,88 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: Activity },
-  { href: "/products", label: "Inventory", icon: Box },
-  { href: "/categories", label: "Categories", icon: Layers },
+const MAIN_NAV = [
+  { href: "/dashboard",   label: "Dashboard",   icon: Activity },
+  { href: "/products",    label: "Inventory",   icon: Box },
   { href: "/assignments", label: "Assignments", icon: Link2 },
-  { href: "/clients", label: "Clients", icon: Users },
-  { href: "/vendors", label: "Vendors", icon: Building2 },
-  { href: "/employees", label: "Team", icon: HardDrive },
+  { href: "/clients",     label: "Clients",     icon: Users },
 ];
+
+const SETTINGS_NAV = [
+  { href: "/vendors",    label: "Vendors",    icon: Building2 },
+  { href: "/categories", label: "Categories", icon: Layers },
+  { href: "/employees",  label: "Team",       icon: HardDrive },
+];
+
+const SETTINGS_ROUTES = SETTINGS_NAV.map((i) => i.href);
+
+function NavLinks({ onClick }: { onClick?: () => void }) {
+  const [location] = useLocation();
+
+  const isSettingsActive = SETTINGS_ROUTES.some((r) => location.startsWith(r));
+  const [settingsOpen, setSettingsOpen] = useState(isSettingsActive);
+
+  return (
+    <>
+      {/* Main items */}
+      {MAIN_NAV.map((item) => {
+        const Icon = item.icon;
+        const isActive = location.startsWith(item.href);
+        return (
+          <Link key={item.href} href={item.href} onClick={onClick}>
+            <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+              isActive
+                ? "bg-primary text-primary-foreground font-medium"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{item.label}</span>
+            </div>
+          </Link>
+        );
+      })}
+
+      {/* Settings group */}
+      <div className="pt-1">
+        <button
+          onClick={() => setSettingsOpen((v) => !v)}
+          className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+            isSettingsActive
+              ? "text-primary font-medium bg-primary/5"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <Settings className="h-4 w-4 shrink-0" />
+          <span className="flex-1 text-left">Settings</span>
+          {settingsOpen
+            ? <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            : <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
+        </button>
+
+        {settingsOpen && (
+          <div className="mt-0.5 ml-3 pl-3 border-l border-border space-y-0.5">
+            {SETTINGS_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = location.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href} onClick={onClick}>
+                  <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm ${
+                    isActive
+                      ? "bg-primary text-primary-foreground font-medium"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}>
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
@@ -48,30 +123,9 @@ export function Layout({ children }: { children: ReactNode }) {
     }
   };
 
-  const NavLinks = ({ onClick }: { onClick?: () => void }) => (
-    <>
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive = location.startsWith(item.href);
-        return (
-          <Link key={item.href} href={item.href} onClick={onClick}>
-            <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-              isActive 
-                ? "bg-primary text-primary-foreground font-medium" 
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}>
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </div>
-          </Link>
-        );
-      })}
-    </>
-  );
-
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
-      {/* Sidebar - Desktop */}
+      {/* Sidebar — Desktop */}
       <aside className="hidden md:flex w-64 flex-col border-r bg-card">
         <div className="h-16 flex items-center px-6 border-b border-border">
           <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
@@ -97,6 +151,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* Header */}
         <header className="h-16 flex items-center justify-between px-4 md:px-6 border-b bg-card">
           <div className="flex items-center gap-4">
+            {/* Mobile menu */}
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
@@ -118,9 +173,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
             <form onSubmit={handleSearch} className="hidden sm:flex relative w-96">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                type="search" 
-                placeholder="Search products, clients, mac addresses..." 
+              <Input
+                type="search"
+                placeholder="Search products, clients, mac addresses..."
                 className="pl-9 bg-muted/50 border-none focus-visible:ring-1"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
