@@ -40,6 +40,7 @@ async function createBulkAssignment(data: {
   clientId?: number | null;
   walkinName?: string;
   walkinPhone?: string;
+  walkinAddress?: string;
   employeeId: number;
   installDate: string;
   notes?: string | null;
@@ -70,6 +71,7 @@ type FormState = {
   clientId: string;
   walkinName: string;
   walkinPhone: string;
+  walkinAddress: string;
   employeeId: string;
   installDate: string;
   notes: string;
@@ -78,7 +80,7 @@ type FormState = {
 function makeForm(): FormState {
   return {
     recipientType: "client",
-    clientId: "", walkinName: "", walkinPhone: "",
+    clientId: "", walkinName: "", walkinPhone: "", walkinAddress: "",
     employeeId: "",
     installDate: new Date().toISOString().split("T")[0],
     notes: "",
@@ -415,6 +417,7 @@ export default function Assignments() {
         clientId: form.recipientType === "client" ? Number(form.clientId) : null,
         walkinName: form.recipientType === "walkin" ? form.walkinName.trim() : undefined,
         walkinPhone: form.recipientType === "walkin" ? form.walkinPhone.trim() || undefined : undefined,
+        walkinAddress: form.recipientType === "walkin" ? form.walkinAddress.trim() || undefined : undefined,
         employeeId: Number(form.employeeId),
         installDate: form.installDate,
         notes: form.notes || null,
@@ -705,7 +708,7 @@ export default function Assignments() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setForm((f) => ({ ...f, recipientType: "client", walkinName: "", walkinPhone: "" }))}
+                  onClick={() => setForm((f) => ({ ...f, recipientType: "client", walkinName: "", walkinPhone: "", walkinAddress: "" }))}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
                     form.recipientType === "client"
                       ? "bg-blue-50 border-blue-400 text-blue-700"
@@ -746,18 +749,26 @@ export default function Assignments() {
                 </Select>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">নাম (Name) *</Label>
-                  <Input value={form.walkinName}
-                    onChange={(e) => setForm((f) => ({ ...f, walkinName: e.target.value }))}
-                    placeholder="Customer এর নাম" className="h-9" />
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">নাম (Name) *</Label>
+                    <Input value={form.walkinName}
+                      onChange={(e) => setForm((f) => ({ ...f, walkinName: e.target.value }))}
+                      placeholder="Customer এর নাম" className="h-9" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">ফোন (Phone)</Label>
+                    <Input value={form.walkinPhone}
+                      onChange={(e) => setForm((f) => ({ ...f, walkinPhone: e.target.value }))}
+                      placeholder="01XXXXXXXXX" className="h-9" />
+                  </div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">ফোন (Phone)</Label>
-                  <Input value={form.walkinPhone}
-                    onChange={(e) => setForm((f) => ({ ...f, walkinPhone: e.target.value }))}
-                    placeholder="01XXXXXXXXX" className="h-9" />
+                  <Label className="text-xs">ঠিকানা (Address)</Label>
+                  <Input value={form.walkinAddress}
+                    onChange={(e) => setForm((f) => ({ ...f, walkinAddress: e.target.value }))}
+                    placeholder="বাড়ি / রাস্তা / এলাকা" className="h-9" />
                 </div>
               </div>
             )}

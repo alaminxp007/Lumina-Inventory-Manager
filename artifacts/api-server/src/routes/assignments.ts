@@ -49,6 +49,7 @@ function formatRow(row: any) {
     } : undefined,
     walkinName: a.walkinName ?? null,
     walkinPhone: a.walkinPhone ?? null,
+    walkinAddress: a.walkinAddress ?? null,
     employeeId: a.employeeId,
     employee: e ? {
       id: e.id,
@@ -160,11 +161,12 @@ router.post("/assignments", async (req, res) => {
 
 // POST /assignments/bulk — assign multiple products with per-product pricing
 router.post("/assignments/bulk", async (req, res) => {
-  const { items, clientId, walkinName, walkinPhone, employeeId, installDate, notes } = req.body as {
+  const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, installDate, notes } = req.body as {
     items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
+    walkinAddress?: string;
     employeeId: number;
     installDate: string;
     notes?: string | null;
@@ -223,6 +225,7 @@ router.post("/assignments/bulk", async (req, res) => {
         clientId: clientId ? Number(clientId) : null,
         walkinName: walkinName || null,
         walkinPhone: walkinPhone || null,
+        walkinAddress: walkinAddress || null,
         employeeId: Number(employeeId),
         saleType: item.saleType,
         amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),

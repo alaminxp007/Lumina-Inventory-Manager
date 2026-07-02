@@ -11,6 +11,7 @@ export const assignmentsTable = pgTable("assignments", {
   clientId: integer("client_id").references(() => clientsTable.id),
   walkinName: text("walkin_name"),
   walkinPhone: text("walkin_phone"),
+  walkinAddress: text("walkin_address"),
   employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
   saleType: text("sale_type", { enum: ["paid", "free"] }).notNull().default("paid"),
   amount: numeric("amount", { precision: 12, scale: 2 }),
