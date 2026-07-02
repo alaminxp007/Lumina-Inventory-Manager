@@ -121,9 +121,9 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
 
   return (
     <div className="border rounded-lg overflow-hidden">
-      <button
+      <div
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center gap-3 px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+        className="w-full flex items-center gap-3 px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left cursor-pointer"
       >
         {expanded
           ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -177,7 +177,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
             </button>
           </>
         )}
-      </button>
+      </div>
 
       {expanded && (
         <div>
@@ -1391,7 +1391,7 @@ export default function Products() {
           </div>
         ) : (
           filtered.map((entry) => (
-            <PurchaseRow key={entry.id} entry={entry} cats={cats} canEdit={canEdit} onDeleteEntry={setDeleteId} />
+            <PurchaseRow key={entry.id} entry={entry} cats={cats} vendors={vendors ?? []} canEdit={canEdit} onDeleteEntry={setDeleteId} onEditSaved={() => qc.invalidateQueries()} />
           ))
         )}
       </div>
