@@ -2,6 +2,12 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
+@media print {
+  body > * { display: none !important; }
+  #invoice-print-root { display: block !important; }
+  #invoice-print-root { position: fixed; inset: 0; background: white; z-index: 99999; }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

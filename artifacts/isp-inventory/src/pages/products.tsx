@@ -28,7 +28,7 @@ import {
   ChevronDown, ChevronRight, Plus, Trash2,
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
-  BarChart2, Pencil, Check, Loader2,
+  BarChart2, Pencil, Check, Loader2, Printer,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -100,6 +100,220 @@ function computeFormDuplicates(rows: ProductRow[]) {
   return { dupSerials, dupMACs };
 }
 
+// ─── Invoice Modal ────────────────────────────────────────────────────────────
+
+function InvoiceModal({ entry, cats, onClose }: {
+  entry: PurchaseEntry;
+  cats: any[];
+  onClose: () => void;
+}) {
+  function getCatName(id: number | null | undefined) {
+    if (!id) return null;
+    return cats.find((c) => c.id === id)?.name ?? null;
+  }
+
+  const totalBuy  = entry.products.reduce((s, p) => s + (p.purchasePrice ?? 0), 0);
+  const totalSell = entry.products.reduce((s, p) => s + (p.salePrice      ?? 0), 0);
+  const profit    = totalSell - totalBuy;
+
+  function handlePrint() {
+    window.print();
+  }
+
+  // Group products by name+brand+model for the summary line
+  const grouped = new Map<string, { name: string; brand: string | null; model: string | null; count: number }>();
+  for (const p of entry.products) {
+    const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
+    if (!grouped.has(key)) grouped.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, count: 0 });
+    grouped.get(key)!.count++;
+  }
+
+  return (
+    <>
+      {/* Print-only root — visible only when window.print() is called */}
+      <div id="invoice-print-root" className="hidden p-8 font-sans text-sm text-black bg-white">
+        {/* Header */}
+        <div className="flex justify-between items-start mb-6 border-b pb-4">
+          <div>
+            <h1 className="text-2xl font-bold">Lumina Inventory</h1>
+            <p className="text-gray-500 text-xs mt-0.5">ISP Inventory Management System</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xl font-bold text-gray-800">
+              {entry.invoiceNumber ? `INV-${entry.invoiceNumber}` : "PURCHASE RECORD"}
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">Date: {fmtDate(entry.purchaseDate)}</p>
+            {entry.vendor && <p className="text-xs text-gray-500">Vendor: {entry.vendor.name}</p>}
+            {entry.addedBy && <p className="text-xs text-gray-500">Added by: {entry.addedBy.name}</p>}
+          </div>
+        </div>
+
+        {/* Products table */}
+        <table className="w-full text-xs border-collapse mb-6">
+          <thead>
+            <tr className="bg-gray-100 text-left">
+              <th className="border border-gray-300 px-3 py-2">#</th>
+              <th className="border border-gray-300 px-3 py-2">Product</th>
+              <th className="border border-gray-300 px-3 py-2">Category</th>
+              <th className="border border-gray-300 px-3 py-2">Condition</th>
+              <th className="border border-gray-300 px-3 py-2">Serial / MAC</th>
+              <th className="border border-gray-300 px-3 py-2 text-right">Buy Price</th>
+              <th className="border border-gray-300 px-3 py-2 text-right">Sell Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entry.products.map((p, i) => (
+              <tr key={p.id} className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                <td className="border border-gray-300 px-3 py-1.5 text-gray-500">{i + 1}</td>
+                <td className="border border-gray-300 px-3 py-1.5">
+                  <span className="font-medium">{p.name}</span>
+                  {(p.brand || p.model) && (
+                    <span className="text-gray-500"> · {[p.brand, p.model].filter(Boolean).join(" / ")}</span>
+                  )}
+                </td>
+                <td className="border border-gray-300 px-3 py-1.5 text-gray-600">
+                  {[getCatName(p.categoryId), getCatName(p.subCategoryId)].filter(Boolean).join(" › ") || p.category}
+                </td>
+                <td className="border border-gray-300 px-3 py-1.5 capitalize">{p.condition ?? "new"}</td>
+                <td className="border border-gray-300 px-3 py-1.5 font-mono text-[10px]">
+                  {p.serialNumber ?? "—"}
+                  {p.macAddress && <div className="text-gray-500">{p.macAddress}</div>}
+                </td>
+                <td className="border border-gray-300 px-3 py-1.5 text-right">{fmtCurrency(p.purchasePrice ?? 0)}</td>
+                <td className="border border-gray-300 px-3 py-1.5 text-right">{fmtCurrency(p.salePrice ?? 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="bg-gray-100 font-semibold">
+              <td colSpan={5} className="border border-gray-300 px-3 py-2 text-right">Total ({entry.products.length} items)</td>
+              <td className="border border-gray-300 px-3 py-2 text-right">{fmtCurrency(totalBuy)}</td>
+              <td className="border border-gray-300 px-3 py-2 text-right">{fmtCurrency(totalSell)}</td>
+            </tr>
+            <tr className="bg-gray-50">
+              <td colSpan={6} className="border border-gray-300 px-3 py-2 text-right text-gray-600">Profit / Margin</td>
+              <td className={`border border-gray-300 px-3 py-2 text-right font-bold ${profit >= 0 ? "text-green-700" : "text-red-600"}`}>
+                {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+
+        {entry.notes && (
+          <p className="text-xs text-gray-500 border-t pt-3">Notes: {entry.notes}</p>
+        )}
+        <p className="text-[10px] text-gray-400 mt-8 text-center border-t pt-3">
+          Generated by Lumina Inventory Manager · {new Date().toLocaleString("en-BD")}
+        </p>
+      </div>
+
+      {/* Screen preview dialog */}
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              {entry.invoiceNumber ? `Invoice — INV-${entry.invoiceNumber}` : "Purchase Record"}
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* Preview body */}
+          <div className="border rounded-lg p-6 bg-white text-sm font-sans text-black space-y-4">
+            {/* Invoice header */}
+            <div className="flex justify-between items-start border-b pb-4">
+              <div>
+                <h2 className="text-xl font-bold">Lumina Inventory</h2>
+                <p className="text-gray-500 text-xs mt-0.5">ISP Inventory Management System</p>
+              </div>
+              <div className="text-right">
+                <p className="font-bold text-gray-800 text-lg">
+                  {entry.invoiceNumber ? `INV-${entry.invoiceNumber}` : "PURCHASE RECORD"}
+                </p>
+                <p className="text-xs text-gray-500">Date: {fmtDate(entry.purchaseDate)}</p>
+                {entry.vendor && <p className="text-xs text-gray-500">Vendor: {entry.vendor.name}</p>}
+                {entry.addedBy && <p className="text-xs text-gray-500">Added by: {entry.addedBy.name}</p>}
+              </div>
+            </div>
+
+            {/* Summary pills */}
+            <div className="flex flex-wrap gap-2 text-xs">
+              {Array.from(grouped.values()).map((g, i) => (
+                <span key={i} className="inline-flex items-center gap-1 bg-gray-100 border rounded px-2 py-0.5 font-medium">
+                  {g.name}
+                  {(g.brand || g.model) && <span className="text-gray-500 font-normal">({[g.brand, g.model].filter(Boolean).join(" · ")})</span>}
+                  <span className="text-blue-600 font-bold ml-1">{g.count} pcs</span>
+                </span>
+              ))}
+            </div>
+
+            {/* Products table */}
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-gray-50 text-left">
+                  <th className="border border-gray-200 px-3 py-2 font-medium">#</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium">Product</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium">Category</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium">Cond.</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium">Serial / MAC</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium text-right">Buy</th>
+                  <th className="border border-gray-200 px-3 py-2 font-medium text-right">Sell</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entry.products.map((p, i) => (
+                  <tr key={p.id} className={i % 2 === 0 ? "" : "bg-gray-50"}>
+                    <td className="border border-gray-200 px-3 py-1.5 text-gray-400">{i + 1}</td>
+                    <td className="border border-gray-200 px-3 py-1.5">
+                      <span className="font-medium">{p.name}</span>
+                      {(p.brand || p.model) && (
+                        <span className="text-gray-500 ml-1 text-[11px]">{[p.brand, p.model].filter(Boolean).join(" / ")}</span>
+                      )}
+                    </td>
+                    <td className="border border-gray-200 px-3 py-1.5 text-gray-500">
+                      {[getCatName(p.categoryId), getCatName(p.subCategoryId)].filter(Boolean).join(" › ") || p.category}
+                    </td>
+                    <td className="border border-gray-200 px-3 py-1.5 capitalize text-gray-600">{p.condition ?? "new"}</td>
+                    <td className="border border-gray-200 px-3 py-1.5 font-mono text-[10px]">
+                      {p.serialNumber ?? <span className="text-gray-400">—</span>}
+                      {p.macAddress && <div className="text-gray-400">{p.macAddress}</div>}
+                    </td>
+                    <td className="border border-gray-200 px-3 py-1.5 text-right">{fmtCurrency(p.purchasePrice ?? 0)}</td>
+                    <td className="border border-gray-200 px-3 py-1.5 text-right">{fmtCurrency(p.salePrice ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-semibold text-xs">
+                  <td colSpan={5} className="border border-gray-200 px-3 py-2 text-right text-gray-600">Total ({entry.products.length} items)</td>
+                  <td className="border border-gray-200 px-3 py-2 text-right">{fmtCurrency(totalBuy)}</td>
+                  <td className="border border-gray-200 px-3 py-2 text-right">{fmtCurrency(totalSell)}</td>
+                </tr>
+                <tr className="text-xs">
+                  <td colSpan={6} className="border border-gray-200 px-3 py-2 text-right text-gray-500">Profit</td>
+                  <td className={`border border-gray-200 px-3 py-2 text-right font-bold ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                    {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+
+            {entry.notes && (
+              <p className="text-xs text-gray-500 border-t pt-3">📝 Notes: {entry.notes}</p>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button onClick={handlePrint}>
+              <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 // ─── Purchase Entry collapsible row ──────────────────────────────────────────
 
 function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved }: {
@@ -109,6 +323,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
 }) {
   const [expanded, setExpanded] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
 
   function getCatName(id: number | null | undefined) {
     if (!id) return null;
@@ -158,6 +373,14 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
             {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
           </span>
         </div>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); setInvoiceOpen(true); }}
+          className="p-1 rounded hover:bg-violet-100 text-violet-600 shrink-0"
+          title="Generate invoice"
+        >
+          <Printer className="h-3.5 w-3.5" />
+        </button>
 
         {canEdit && (
           <>
@@ -309,6 +532,14 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
           cats={cats}
           onClose={() => setEditOpen(false)}
           onSaved={() => { setEditOpen(false); onEditSaved(); }}
+        />
+      )}
+
+      {invoiceOpen && (
+        <InvoiceModal
+          entry={entry}
+          cats={cats}
+          onClose={() => setInvoiceOpen(false)}
         />
       )}
     </div>
