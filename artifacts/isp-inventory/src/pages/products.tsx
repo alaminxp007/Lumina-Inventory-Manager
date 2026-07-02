@@ -28,6 +28,7 @@ import {
   ChevronDown, ChevronRight, Plus, Trash2,
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
+  BarChart2,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -528,6 +529,124 @@ function PriceSummary({ rows }: { rows: ProductRow[] }) {
   );
 }
 
+// ─── Product Summary ─────────────────────────────────────────────────────────
+
+type ProductSummaryItem = {
+  name: string;
+  brand: string | null;
+  model: string | null;
+  total: number;
+  in_stock: number;
+  assigned: number;
+  sold: number;
+  damaged: number;
+};
+
+function ProductSummaryPanel({ products }: { products: any[] }) {
+  const [open, setOpen] = useState(true);
+
+  const summary = useMemo(() => {
+    const map = new Map<string, ProductSummaryItem>();
+    for (const p of products) {
+      const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, total: 0, in_stock: 0, assigned: 0, sold: 0, damaged: 0 });
+      }
+      const item = map.get(key)!;
+      item.total++;
+      const st = (p.status ?? "in_stock") as "in_stock" | "assigned" | "sold" | "damaged";
+      if (st === "in_stock" || st === "assigned" || st === "sold" || st === "damaged") {
+        item[st]++;
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [products]);
+
+  if (summary.length === 0) return null;
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-2 px-4 py-2.5 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+      >
+        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+        <BarChart2 className="h-4 w-4 text-muted-foreground shrink-0" />
+        <span className="font-semibold text-sm">Product Summary</span>
+        <span className="text-xs text-muted-foreground ml-1">— {summary.length} types · {products.length} pcs total</span>
+      </button>
+
+      {open && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-t border-b bg-muted/10 text-muted-foreground">
+                <th className="text-left px-4 py-2 font-medium">Product</th>
+                <th className="text-center px-3 py-2 font-medium">Total (pcs)</th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> In Stock
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> Assigned
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> Sold
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> Damaged
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.map((item, i) => (
+                <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
+                  <td className="px-4 py-2">
+                    <div className="font-medium">{item.name}</div>
+                    {(item.brand || item.model) && (
+                      <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center font-bold text-sm">{item.total}</td>
+                  <td className="px-3 py-2 text-center">
+                    {item.in_stock > 0 ? <span className="font-medium text-green-700">{item.in_stock}</span> : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.assigned > 0 ? <span className="font-medium text-blue-700">{item.assigned}</span> : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.sold > 0 ? <span className="font-medium text-amber-700">{item.sold}</span> : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.damaged > 0 ? <span className="font-medium text-red-700">{item.damaged}</span> : <span className="text-muted-foreground">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t bg-muted/20 font-semibold">
+                <td className="px-4 py-2 text-muted-foreground text-xs">{summary.length} product types</td>
+                <td className="px-3 py-2 text-center text-sm">{products.length}</td>
+                <td className="px-3 py-2 text-center text-green-700">{summary.reduce((s, i) => s + i.in_stock, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-blue-700">{summary.reduce((s, i) => s + i.assigned, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-amber-700">{summary.reduce((s, i) => s + i.sold, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-red-700">{summary.reduce((s, i) => s + i.damaged, 0) || "—"}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Products() {
@@ -737,6 +856,11 @@ export default function Products() {
         <Input placeholder="Search by invoice, vendor, product, serial..." className="pl-9"
           value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
+
+      {/* Product Summary */}
+      {existingProducts && existingProducts.length > 0 && (
+        <ProductSummaryPanel products={existingProducts} />
+      )}
 
       {/* Purchase entries list */}
       <div className="space-y-2">
