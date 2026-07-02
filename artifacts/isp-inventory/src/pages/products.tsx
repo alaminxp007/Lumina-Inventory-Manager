@@ -28,7 +28,7 @@ import {
   ChevronDown, ChevronRight, Plus, Trash2,
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
-  BarChart2,
+  BarChart2, Pencil, Check, Loader2,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -580,6 +580,93 @@ function PriceSummary({ rows }: { rows: ProductRow[] }) {
   );
 }
 
+// ─── Fiber Drum Usage Editor ──────────────────────────────────────────────────
+
+function FiberDrumEditor({ drums, onSaved }: {
+  drums: any[];
+  onSaved: () => void;
+}) {
+  const [inputs, setInputs] = useState<Record<number, string>>(() =>
+    Object.fromEntries(drums.map((d) => [d.id, String(d.usedMeters ?? 0)]))
+  );
+  const [saving, setSaving] = useState<Record<number, boolean>>({});
+  const { toast } = useToast();
+
+  async function saveDrum(id: number) {
+    const used = Number(inputs[id]);
+    if (isNaN(used) || used < 0) { toast({ title: "Invalid value", variant: "destructive" }); return; }
+    const drum = drums.find((d) => d.id === id)!;
+    const total = Number(drum.lengthMeters ?? 0);
+    if (used > total) { toast({ title: `Cannot exceed total length (${total} m)`, variant: "destructive" }); return; }
+
+    setSaving((s) => ({ ...s, [id]: true }));
+    try {
+      const token = localStorage.getItem("isp_token");
+      const res = await fetch(`/api/products/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ usedMeters: used }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      toast({ title: `Usage updated — ${used} m used, ${total - used} m remaining` });
+      onSaved();
+    } catch {
+      toast({ title: "Failed to update usage", variant: "destructive" });
+    } finally {
+      setSaving((s) => ({ ...s, [id]: false }));
+    }
+  }
+
+  return (
+    <div className="border-t bg-blue-50/40 px-4 py-3 space-y-2">
+      <div className="text-xs font-semibold text-blue-700 mb-2">Update Usage per Drum/Coil</div>
+      {drums.map((drum, i) => {
+        const total = Number(drum.lengthMeters ?? 0);
+        const used = Number(inputs[drum.id] ?? 0);
+        const remaining = total - used;
+        const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+        return (
+          <div key={drum.id} className="bg-white border rounded-lg px-3 py-2 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-muted-foreground">Drum {i + 1}</span>
+              <span className="text-muted-foreground">Total: <strong className="text-foreground">{total} m</strong></span>
+            </div>
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${pct >= 90 ? "bg-red-500" : pct >= 60 ? "bg-amber-500" : "bg-blue-500"}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-muted-foreground shrink-0">Used (m):</label>
+              <Input
+                type="number" min={0} max={total} step={0.1}
+                value={inputs[drum.id] ?? "0"}
+                onChange={(e) => setInputs((v) => ({ ...v, [drum.id]: e.target.value }))}
+                className="h-7 text-xs w-28"
+              />
+              <span className={`text-xs font-medium shrink-0 ${remaining < 0 ? "text-red-600" : remaining < total * 0.2 ? "text-amber-600" : "text-green-600"}`}>
+                Remaining: {Math.max(0, total - used)} m
+              </span>
+              <button
+                onClick={() => saveDrum(drum.id)}
+                disabled={saving[drum.id]}
+                className="ml-auto flex items-center gap-1 px-2 py-1 rounded text-xs bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {saving[drum.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                Save
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── Product Summary ─────────────────────────────────────────────────────────
 
 type ProductSummaryItem = {
@@ -589,19 +676,17 @@ type ProductSummaryItem = {
   isFiber: boolean;
   total: number;
   totalMeters: number;
+  usedMeters: number;
   in_stock: number;
   assigned: number;
   sold: number;
   damaged: number;
+  drums: any[];
 };
 
-function fmtQty(item: ProductSummaryItem) {
-  if (item.isFiber) return item.totalMeters > 0 ? `${item.totalMeters} m` : `${item.total} drum`;
-  return `${item.total} pcs`;
-}
-
-function ProductSummaryPanel({ products }: { products: any[] }) {
+function ProductSummaryPanel({ products, onRefresh }: { products: any[]; onRefresh: () => void }) {
   const [open, setOpen] = useState(true);
+  const [expandedFiber, setExpandedFiber] = useState<string | null>(null);
 
   const summary = useMemo(() => {
     const map = new Map<string, ProductSummaryItem>();
@@ -609,23 +694,28 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
       const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
       const isFiber = p.unit === "meter" || p.category === "fiber";
       if (!map.has(key)) {
-        map.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, isFiber, total: 0, totalMeters: 0, in_stock: 0, assigned: 0, sold: 0, damaged: 0 });
+        map.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, isFiber, total: 0, totalMeters: 0, usedMeters: 0, in_stock: 0, assigned: 0, sold: 0, damaged: 0, drums: [] });
       }
       const item = map.get(key)!;
       item.total++;
-      if (isFiber && p.lengthMeters) item.totalMeters += Number(p.lengthMeters);
-      const st = (p.status ?? "in_stock") as "in_stock" | "assigned" | "sold" | "damaged";
-      if (st === "in_stock" || st === "assigned" || st === "sold" || st === "damaged") {
-        item[st]++;
+      if (isFiber) {
+        item.totalMeters += Number(p.lengthMeters ?? 0);
+        item.usedMeters += Number(p.usedMeters ?? 0);
+        item.drums.push(p);
       }
+      const st = (p.status ?? "in_stock") as "in_stock" | "assigned" | "sold" | "damaged";
+      if (st === "in_stock" || st === "assigned" || st === "sold" || st === "damaged") item[st]++;
     }
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
   }, [products]);
 
   if (summary.length === 0) return null;
 
+  const eqItems = summary.filter((s) => !s.isFiber);
+  const fiberItems = summary.filter((s) => s.isFiber);
+
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-lg overflow-hidden space-y-0">
       <button
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center gap-2 px-4 py-2.5 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
@@ -633,80 +723,101 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <BarChart2 className="h-4 w-4 text-muted-foreground shrink-0" />
         <span className="font-semibold text-sm">Product Summary</span>
-        <span className="text-xs text-muted-foreground ml-1">— {summary.length} types · {products.length} items total</span>
+        <span className="text-xs text-muted-foreground ml-1">— {summary.length} types · {products.length} items</span>
       </button>
 
       {open && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-t border-b bg-muted/10 text-muted-foreground">
-                <th className="text-left px-4 py-2 font-medium">Product</th>
-                <th className="text-center px-3 py-2 font-medium">Total</th>
-                <th className="text-center px-3 py-2 font-medium">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> In Stock
-                  </span>
-                </th>
-                <th className="text-center px-3 py-2 font-medium">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> Assigned
-                  </span>
-                </th>
-                <th className="text-center px-3 py-2 font-medium">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> Sold
-                  </span>
-                </th>
-                <th className="text-center px-3 py-2 font-medium">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> Damaged
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary.map((item, i) => (
-                <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
-                  <td className="px-4 py-2">
-                    <div className="font-medium flex items-center gap-1.5">
-                      {item.name}
-                      {item.isFiber && (
-                        <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">FIBER</span>
-                      )}
+        <>
+          {/* ── Equipment table ── */}
+          {eqItems.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-t border-b bg-muted/10 text-muted-foreground">
+                    <th className="text-left px-4 py-2 font-medium">Equipment</th>
+                    <th className="text-center px-3 py-2 font-medium">Total (pcs)</th>
+                    <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" />In Stock</span></th>
+                    <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />Assigned</span></th>
+                    <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />Sold</span></th>
+                    <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" />Damaged</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {eqItems.map((item, i) => (
+                    <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
+                      <td className="px-4 py-2">
+                        <div className="font-medium">{item.name}</div>
+                        {(item.brand || item.model) && <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>}
+                      </td>
+                      <td className="px-3 py-2 text-center font-bold">{item.total}</td>
+                      <td className="px-3 py-2 text-center">{item.in_stock > 0 ? <span className="font-medium text-green-700">{item.in_stock}</span> : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2 text-center">{item.assigned > 0 ? <span className="font-medium text-blue-700">{item.assigned}</span> : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2 text-center">{item.sold > 0 ? <span className="font-medium text-amber-700">{item.sold}</span> : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2 text-center">{item.damaged > 0 ? <span className="font-medium text-red-700">{item.damaged}</span> : <span className="text-muted-foreground">—</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* ── Fiber section ── */}
+          {fiberItems.length > 0 && (
+            <div className="border-t">
+              <div className="px-4 py-2 bg-blue-50/50 text-xs font-semibold text-blue-700 border-b">🪡 Fiber Stock</div>
+              {fiberItems.map((item, i) => {
+                const key = [item.name, item.brand ?? "", item.model ?? ""].join("|").toLowerCase();
+                const remaining = item.totalMeters - item.usedMeters;
+                const pct = item.totalMeters > 0 ? Math.min(100, (item.usedMeters / item.totalMeters) * 100) : 0;
+                const isExpanded = expandedFiber === key;
+                return (
+                  <div key={i} className="border-b last:border-0">
+                    <div className="px-4 py-3 hover:bg-muted/10">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-sm flex items-center gap-1.5">
+                            {item.name}
+                            <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">FIBER</span>
+                            <span className="text-[10px] text-muted-foreground">({item.total} drum{item.total !== 1 ? "s" : ""})</span>
+                          </div>
+                          {(item.brand || item.model) && <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>}
+                          <div className="mt-2 space-y-1">
+                            <div className="flex items-center gap-3 text-xs">
+                              <span className="text-muted-foreground">Total: <strong className="text-foreground">{item.totalMeters} m</strong></span>
+                              <span className="text-orange-600">Used: <strong>{item.usedMeters} m</strong></span>
+                              <span className={remaining <= 0 ? "text-red-600 font-bold" : remaining < item.totalMeters * 0.2 ? "text-amber-600 font-semibold" : "text-green-600 font-semibold"}>
+                                Remaining: {Math.max(0, remaining)} m
+                              </span>
+                            </div>
+                            <div className="h-2 bg-muted rounded-full overflow-hidden w-full max-w-xs">
+                              <div
+                                className={`h-full rounded-full transition-all ${pct >= 90 ? "bg-red-500" : pct >= 60 ? "bg-amber-500" : "bg-blue-500"}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => setExpandedFiber(isExpanded ? null : key)}
+                          className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 border border-blue-200 rounded px-2 py-1 shrink-0 bg-blue-50 hover:bg-blue-100"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          {isExpanded ? "Close" : "Update Usage"}
+                        </button>
+                      </div>
                     </div>
-                    {(item.brand || item.model) && (
-                      <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>
+                    {isExpanded && (
+                      <FiberDrumEditor
+                        drums={item.drums}
+                        onSaved={() => { onRefresh(); setExpandedFiber(null); }}
+                      />
                     )}
-                  </td>
-                  <td className="px-3 py-2 text-center font-bold text-sm">{fmtQty(item)}</td>
-                  <td className="px-3 py-2 text-center">
-                    {item.in_stock > 0 ? <span className="font-medium text-green-700">{item.isFiber ? "✓" : item.in_stock}</span> : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {item.assigned > 0 ? <span className="font-medium text-blue-700">{item.isFiber ? "✓" : item.assigned}</span> : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {item.sold > 0 ? <span className="font-medium text-amber-700">{item.isFiber ? "✓" : item.sold}</span> : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {item.damaged > 0 ? <span className="font-medium text-red-700">{item.isFiber ? "✓" : item.damaged}</span> : <span className="text-muted-foreground">—</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t bg-muted/20 font-semibold">
-                <td className="px-4 py-2 text-muted-foreground text-xs">{summary.length} product types</td>
-                <td className="px-3 py-2 text-center text-sm">{products.length} items</td>
-                <td className="px-3 py-2 text-center text-green-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.in_stock, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-blue-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.assigned, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-amber-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.sold, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-red-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.damaged, 0) || "—"}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -939,7 +1050,10 @@ export default function Products() {
 
       {/* Product Summary */}
       {existingProducts && existingProducts.length > 0 && (
-        <ProductSummaryPanel products={existingProducts} />
+        <ProductSummaryPanel
+          products={existingProducts}
+          onRefresh={() => qc.invalidateQueries({ queryKey: ["/api/products"] })}
+        />
       )}
 
       {/* Purchase entries list */}

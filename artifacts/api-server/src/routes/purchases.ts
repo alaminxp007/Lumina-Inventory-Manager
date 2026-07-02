@@ -33,6 +33,7 @@ function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
       status: p.status,
       unit: p.unit ?? "pcs",
       lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
+      usedMeters: Number(p.usedMeters ?? 0),
       notes: p.notes,
     })),
   };

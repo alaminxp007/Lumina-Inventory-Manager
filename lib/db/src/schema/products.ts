@@ -23,6 +23,7 @@ export const productsTable = pgTable("products", {
   status: text("status", { enum: ["in_stock", "assigned", "sold", "damaged"] }).notNull().default("in_stock"),
   unit: text("unit", { enum: ["pcs", "meter"] }).notNull().default("pcs"),
   lengthMeters: numeric("length_meters", { precision: 10, scale: 2 }),
+  usedMeters: numeric("used_meters", { precision: 10, scale: 2 }).notNull().default("0"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

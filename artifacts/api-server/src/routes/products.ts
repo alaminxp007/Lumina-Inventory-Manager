@@ -26,6 +26,7 @@ function formatProduct(p: any, vendor?: any) {
     status: p.status,
     unit: p.unit ?? "pcs",
     lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
+    usedMeters: Number(p.usedMeters ?? 0),
     notes: p.notes,
     createdAt: p.createdAt?.toISOString(),
   };
@@ -157,11 +158,11 @@ router.patch("/products/:id", async (req, res) => {
   const allowed = [
     "name", "brand", "model", "category", "subCategory", "categoryId", "subCategoryId",
     "condition", "vendorId", "serialNumber", "macAddress",
-    "purchasePrice", "salePrice", "status", "notes",
+    "purchasePrice", "salePrice", "status", "unit", "lengthMeters", "usedMeters", "notes",
   ];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
-      if (key === "purchasePrice" || key === "salePrice") {
+      if (key === "purchasePrice" || key === "salePrice" || key === "usedMeters" || key === "lengthMeters") {
         updates[key] = String(req.body[key]);
       } else {
         updates[key] = req.body[key];
