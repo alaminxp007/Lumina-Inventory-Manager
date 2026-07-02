@@ -28,7 +28,7 @@ import {
   ChevronDown, ChevronRight, Plus, Trash2,
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
-  BarChart2, Pencil, Check, Loader2, Printer,
+  BarChart2, Pencil, Check, Loader2, Printer, Wand2,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -74,6 +74,21 @@ function makeProductRow(): ProductRow {
 
 function makeEntries(n: number): SerialEntry[] {
   return Array.from({ length: n }, () => ({ serial: "", mac: "" }));
+}
+
+// ─── Invoice number auto-generate ────────────────────────────────────────────
+
+function generateNextInvoiceNumber(purchases: PurchaseEntry[]): string {
+  let max = 0;
+  for (const p of purchases) {
+    if (!p.invoiceNumber) continue;
+    const match = p.invoiceNumber.match(/(\d+)$/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > max) max = n;
+    }
+  }
+  return String(max + 1).padStart(3, "0");
 }
 
 // ─── Duplicate detection helpers ─────────────────────────────────────────────
@@ -557,6 +572,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
 }) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
+  const { data: allPurchases } = useListPurchases();
 
   // Invoice-level state
   const [invoiceNumber, setInvoiceNumber] = useState(entry.invoiceNumber ?? "");
@@ -665,12 +681,22 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Invoice Number</Label>
-                <Input
-                  value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
-                  placeholder="e.g. INV-001"
-                  className="h-8 text-xs"
-                />
+                <div className="flex gap-1">
+                  <Input
+                    value={invoiceNumber}
+                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                    placeholder="e.g. INV-001"
+                    className="h-8 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceNumber(generateNextInvoiceNumber(allPurchases ?? []))}
+                    className="h-8 px-2 rounded border border-input bg-background hover:bg-violet-50 hover:border-violet-400 hover:text-violet-700 text-muted-foreground transition-colors shrink-0"
+                    title="Auto-generate next invoice number"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Purchase Date</Label>
@@ -1667,8 +1693,18 @@ export default function Products() {
             <div className="grid grid-cols-3 gap-3 p-3 bg-muted/30 rounded-lg">
               <div className="space-y-1">
                 <Label className="text-xs flex items-center gap-1"><FileText className="h-3 w-3" /> Invoice Number</Label>
-                <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)}
-                  placeholder="INV-001 (optional)" className="h-8 text-xs" />
+                <div className="flex gap-1">
+                  <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)}
+                    placeholder="INV-001 (optional)" className="h-8 text-xs" />
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceNumber(generateNextInvoiceNumber(purchases ?? []))}
+                    className="h-8 px-2 rounded border border-input bg-background hover:bg-violet-50 hover:border-violet-400 hover:text-violet-700 text-muted-foreground transition-colors shrink-0"
+                    title="Auto-generate next invoice number"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs flex items-center gap-1"><CalendarDays className="h-3 w-3" /> Purchase Date *</Label>
