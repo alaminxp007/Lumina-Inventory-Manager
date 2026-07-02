@@ -166,6 +166,35 @@ function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
       </button>
 
       {expanded && (
+        <div>
+          {/* ── Per-invoice product summary ── */}
+          {(() => {
+            const grouped = new Map<string, { name: string; brand: string | null; model: string | null; count: number }>();
+            for (const p of entry.products) {
+              const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
+              if (!grouped.has(key)) grouped.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, count: 0 });
+              grouped.get(key)!.count++;
+            }
+            const rows = Array.from(grouped.values()).sort((a, b) => b.count - a.count);
+            return (
+              <div className="flex flex-wrap gap-2 px-4 py-2 bg-muted/10 border-t border-b text-xs">
+                <span className="text-muted-foreground font-medium shrink-0">Products:</span>
+                {rows.map((r, i) => (
+                  <span key={i} className="inline-flex items-center gap-1 bg-background border rounded px-2 py-0.5 font-medium">
+                    {r.name}
+                    {(r.brand || r.model) && (
+                      <span className="text-muted-foreground font-normal">({[r.brand, r.model].filter(Boolean).join(" · ")})</span>
+                    )}
+                    <span className="text-primary font-bold ml-1">{r.count} pcs</span>
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {expanded && (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
