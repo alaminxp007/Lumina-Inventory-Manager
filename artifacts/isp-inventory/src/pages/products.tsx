@@ -102,10 +102,13 @@ function computeFormDuplicates(rows: ProductRow[]) {
 
 // ─── Purchase Entry collapsible row ──────────────────────────────────────────
 
-function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
-  entry: PurchaseEntry; cats: any[]; canEdit: boolean; onDeleteEntry: (id: number) => void;
+function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved }: {
+  entry: PurchaseEntry; cats: any[]; vendors: any[]; canEdit: boolean;
+  onDeleteEntry: (id: number) => void;
+  onEditSaved: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   function getCatName(id: number | null | undefined) {
     if (!id) return null;
@@ -157,13 +160,22 @@ function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
         </div>
 
         {canEdit && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
-            className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0"
-            title="Delete purchase entry"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <>
+            <button
+              onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}
+              className="p-1 rounded hover:bg-blue-100 text-blue-600 shrink-0"
+              title="Edit purchase entry"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
+              className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0"
+              title="Delete purchase entry"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </>
         )}
       </button>
 
@@ -289,7 +301,304 @@ function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
           )}
         </div>
       )}
+
+      {editOpen && (
+        <EditPurchaseDialog
+          entry={entry}
+          vendors={vendors}
+          cats={cats}
+          onClose={() => setEditOpen(false)}
+          onSaved={() => { setEditOpen(false); onEditSaved(); }}
+        />
+      )}
     </div>
+  );
+}
+
+// ─── Edit Purchase Dialog ─────────────────────────────────────────────────────
+
+function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
+  entry: PurchaseEntry;
+  vendors: any[];
+  cats: any[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+
+  // Invoice-level state
+  const [invoiceNumber, setInvoiceNumber] = useState(entry.invoiceNumber ?? "");
+  const [purchaseDate, setPurchaseDate] = useState(entry.purchaseDate ?? "");
+  const [vendorId, setVendorId] = useState(entry.vendorId ? String(entry.vendorId) : "");
+  const [entryNotes, setEntryNotes] = useState(entry.notes ?? "");
+
+  // Per-product editable state
+  type EditedProduct = {
+    name: string; brand: string; model: string;
+    purchasePrice: string; salePrice: string;
+    condition: string; lengthMeters: string; notes: string;
+  };
+  const [products, setProducts] = useState<Record<number, EditedProduct>>(() => {
+    const init: Record<number, EditedProduct> = {};
+    for (const p of entry.products) {
+      init[p.id] = {
+        name: p.name ?? "",
+        brand: (p as any).brand ?? "",
+        model: (p as any).model ?? "",
+        purchasePrice: String(p.purchasePrice ?? 0),
+        salePrice: String(p.salePrice ?? 0),
+        condition: (p as any).condition ?? "new",
+        lengthMeters: String((p as any).lengthMeters ?? ""),
+        notes: (p as any).notes ?? "",
+      };
+    }
+    return init;
+  });
+
+  function setProductField(id: number, field: keyof EditedProduct, value: string) {
+    setProducts((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    const token = localStorage.getItem("isp_token");
+    const headers = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+
+    try {
+      // 1. Patch the purchase entry header
+      const entryRes = await fetch(`/api/purchases/${entry.id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          invoiceNumber: invoiceNumber || null,
+          purchaseDate,
+          vendorId: vendorId ? Number(vendorId) : null,
+          notes: entryNotes || null,
+        }),
+      });
+      if (!entryRes.ok) throw new Error("Failed to update invoice");
+
+      // 2. Patch each product
+      await Promise.all(
+        entry.products.map(async (p) => {
+          const ep = products[p.id];
+          if (!ep) return;
+          const res = await fetch(`/api/products/${p.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({
+              name: ep.name,
+              brand: ep.brand || null,
+              model: ep.model || null,
+              purchasePrice: Number(ep.purchasePrice) || 0,
+              salePrice: Number(ep.salePrice) || 0,
+              condition: ep.condition,
+              ...(ep.lengthMeters !== "" ? { lengthMeters: Number(ep.lengthMeters) } : {}),
+              notes: ep.notes || null,
+            }),
+          });
+          if (!res.ok) throw new Error(`Failed to update product ${p.id}`);
+        })
+      );
+
+      toast({ title: "Purchase entry updated successfully" });
+      onSaved();
+    } catch (err: any) {
+      toast({ title: err.message ?? "Failed to save", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-4 w-4" />
+            Edit Purchase Entry
+            {entry.invoiceNumber && (
+              <span className="text-muted-foreground font-normal text-sm">— INV-{entry.invoiceNumber}</span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          {/* ── Invoice header fields ── */}
+          <div className="border rounded-lg p-4 space-y-3 bg-muted/5">
+            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Invoice Details</div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Invoice Number</Label>
+                <Input
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  placeholder="e.g. INV-001"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Purchase Date</Label>
+                <Input
+                  type="date"
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Vendor</Label>
+                <Select value={vendorId} onValueChange={setVendorId}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {vendors.map((v) => (
+                      <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Notes</Label>
+              <Textarea
+                value={entryNotes}
+                onChange={(e) => setEntryNotes(e.target.value)}
+                placeholder="Optional notes..."
+                className="text-xs min-h-[50px] resize-none"
+              />
+            </div>
+          </div>
+
+          {/* ── Products ── */}
+          <div className="border rounded-lg overflow-hidden">
+            <div className="px-4 py-2 bg-muted/10 border-b text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              Products ({entry.products.length})
+            </div>
+            <div className="divide-y">
+              {entry.products.map((p) => {
+                const ep = products[p.id];
+                if (!ep) return null;
+                const isFiber = (p as any).unit === "meter" || (p as any).category === "fiber";
+                const perMeter = isFiber && Number(ep.lengthMeters) > 0 && Number(ep.purchasePrice) > 0
+                  ? (Number(ep.purchasePrice) / Number(ep.lengthMeters)).toFixed(2)
+                  : null;
+
+                return (
+                  <div key={p.id} className="p-3 space-y-2 hover:bg-muted/5">
+                    {/* Name / Brand / Model */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Product Name</Label>
+                        <Input value={ep.name} onChange={(e) => setProductField(p.id, "name", e.target.value)} className="h-7 text-xs" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Brand</Label>
+                        <Input value={ep.brand} onChange={(e) => setProductField(p.id, "brand", e.target.value)} className="h-7 text-xs" placeholder="—" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Model</Label>
+                        <Input value={ep.model} onChange={(e) => setProductField(p.id, "model", e.target.value)} className="h-7 text-xs" placeholder="—" />
+                      </div>
+                    </div>
+                    {/* Prices + condition + fiber length */}
+                    <div className="flex flex-wrap items-end gap-2">
+                      {isFiber && (
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                            <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1">FIBER</span>
+                            Length (m)
+                          </Label>
+                          <Input
+                            type="number" min={0} step={0.1}
+                            value={ep.lengthMeters}
+                            onChange={(e) => setProductField(p.id, "lengthMeters", e.target.value)}
+                            className="h-7 text-xs w-24"
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Buy Price (৳)</Label>
+                        <Input
+                          type="number" min={0}
+                          value={ep.purchasePrice}
+                          onChange={(e) => setProductField(p.id, "purchasePrice", e.target.value)}
+                          className="h-7 text-xs w-28"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Sell Price (৳)</Label>
+                        <Input
+                          type="number" min={0}
+                          value={ep.salePrice}
+                          onChange={(e) => setProductField(p.id, "salePrice", e.target.value)}
+                          className="h-7 text-xs w-28"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Condition</Label>
+                        <div className="flex gap-1">
+                          {(["new", "used"] as const).map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setProductField(p.id, "condition", c)}
+                              className={`h-7 px-2 text-xs rounded border transition-colors ${
+                                ep.condition === c
+                                  ? c === "new"
+                                    ? "bg-emerald-100 text-emerald-700 border-emerald-300 font-medium"
+                                    : "bg-orange-100 text-orange-700 border-orange-300 font-medium"
+                                  : "bg-background text-muted-foreground border-input hover:bg-muted/30"
+                              }`}
+                            >
+                              {c === "new" ? "✓ New" : "↺ Used"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {perMeter && (
+                        <div className="text-[10px] text-blue-600 font-medium self-end pb-1.5">
+                          ≈ {perMeter} ৳/m
+                        </div>
+                      )}
+                      <div className="ml-auto text-[10px] text-right self-end pb-1.5 space-y-0.5">
+                        {Number(ep.purchasePrice) > 0 && Number(ep.salePrice) > 0 && (
+                          <div className={Number(ep.salePrice) >= Number(ep.purchasePrice) ? "text-emerald-600 font-medium" : "text-red-500 font-medium"}>
+                            {Number(ep.salePrice) >= Number(ep.purchasePrice) ? "+" : ""}{fmtCurrency(Number(ep.salePrice) - Number(ep.purchasePrice))} profit
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {/* Notes */}
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">Notes (optional)</Label>
+                      <Input
+                        value={ep.notes}
+                        onChange={(e) => setProductField(p.id, "notes", e.target.value)}
+                        placeholder="—"
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving} className="gap-2">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

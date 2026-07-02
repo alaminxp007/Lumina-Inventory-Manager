@@ -214,6 +214,43 @@ router.post("/purchases", async (req, res) => {
   res.status(201).json(formatEntry(entry, vendor, addedBy, insertedProducts));
 });
 
+// PATCH /purchases/:id — update invoice header fields
+router.patch("/purchases/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: "Invalid id" });
+
+  const allowed = ["invoiceNumber", "purchaseDate", "vendorId", "notes"];
+  const updates: Record<string, any> = {};
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) {
+      updates[key] = req.body[key] === "" ? null : req.body[key];
+    }
+  }
+
+  const [updated] = await db
+    .update(purchaseEntriesTable)
+    .set(updates)
+    .where(eq(purchaseEntriesTable.id, id))
+    .returning();
+
+  if (!updated) return res.status(404).json({ error: "Purchase entry not found" });
+
+  const products = await db
+    .select({ products: productsTable, vendors: vendorsTable })
+    .from(productsTable)
+    .leftJoin(vendorsTable, eq(productsTable.vendorId, vendorsTable.id))
+    .where(eq(productsTable.purchaseEntryId, id));
+
+  const vendor = updated.vendorId
+    ? await db.select().from(vendorsTable).where(eq(vendorsTable.id, updated.vendorId)).then((r) => r[0])
+    : null;
+  const addedBy = updated.addedById
+    ? await db.select().from(employeesTable).where(eq(employeesTable.id, updated.addedById)).then((r) => r[0])
+    : null;
+
+  res.json(formatEntry(updated, vendor, addedBy, products.map((r) => r.products)));
+});
+
 // DELETE /purchases/:id — deletes entry; products get purchaseEntryId set to null (via onDelete: set null)
 router.delete("/purchases/:id", async (req, res) => {
   const id = Number(req.params.id);
