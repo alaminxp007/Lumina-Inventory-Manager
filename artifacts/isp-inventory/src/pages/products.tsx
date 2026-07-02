@@ -459,13 +459,23 @@ function ProductRowEditor({
 
       {/* Row subtotal */}
       {(buyTotal > 0 || sellTotal > 0) && (
-        <div className="flex gap-4 text-[10px] text-muted-foreground bg-muted/30 rounded px-2 py-1">
+        <div className="flex gap-4 text-[10px] text-muted-foreground bg-muted/30 rounded px-2 py-1 flex-wrap">
           <span>Buy: <strong className="text-foreground">{fmtCurrency(buyTotal)}</strong></span>
           <span>Sell: <strong className="text-foreground">{fmtCurrency(sellTotal)}</strong></span>
-          {sellTotal > 0 && (
+          {row.productType === "fiber" && Number(row.lengthMeters) > 0 && Number(row.purchasePrice) > 0 && (
+            <span className="text-blue-600 font-medium">
+              ≈ <strong>{(Number(row.purchasePrice) / Number(row.lengthMeters)).toFixed(2)} ৳/m</strong>
+            </span>
+          )}
+          {sellTotal > 0 && row.productType !== "fiber" && (
             <span className={sellTotal - buyTotal >= 0 ? "text-emerald-600" : "text-red-500"}>
               Profit: <strong>{fmtCurrency(sellTotal - buyTotal)}</strong>
               {buyTotal > 0 && ` (${Math.round(((sellTotal - buyTotal) / buyTotal) * 100)}%)`}
+            </span>
+          )}
+          {sellTotal > 0 && row.productType === "fiber" && Number(row.salePrice) > 0 && Number(row.lengthMeters) > 0 && (
+            <span className="text-purple-600 font-medium">
+              Sell: <strong>{(Number(row.salePrice) / Number(row.lengthMeters)).toFixed(2)} ৳/m</strong>
             </span>
           )}
         </div>
