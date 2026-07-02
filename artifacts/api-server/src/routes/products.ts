@@ -24,6 +24,8 @@ function formatProduct(p: any, vendor?: any) {
     purchasePrice: Number(p.purchasePrice),
     salePrice: Number(p.salePrice),
     status: p.status,
+    unit: p.unit ?? "pcs",
+    lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
     notes: p.notes,
     createdAt: p.createdAt?.toISOString(),
   };
@@ -54,7 +56,7 @@ router.post("/products", async (req, res) => {
   const {
     name, category, subCategory, categoryId, subCategoryId,
     vendorId, serialNumber, macAddress,
-    purchasePrice, salePrice, condition, notes,
+    purchasePrice, salePrice, condition, unit, lengthMeters, notes,
   } = req.body;
 
   const [product] = await db
@@ -71,6 +73,8 @@ router.post("/products", async (req, res) => {
       macAddress: macAddress || null,
       purchasePrice: String(purchasePrice ?? 0),
       salePrice: String(salePrice ?? 0),
+      unit: (unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
+      lengthMeters: lengthMeters != null ? String(lengthMeters) : null,
       notes: notes ?? null,
     })
     .returning();

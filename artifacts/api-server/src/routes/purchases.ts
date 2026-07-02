@@ -31,6 +31,8 @@ function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
       purchasePrice: Number(p.purchasePrice),
       salePrice: Number(p.salePrice),
       status: p.status,
+      unit: p.unit ?? "pcs",
+      lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
       notes: p.notes,
     })),
   };
@@ -100,6 +102,8 @@ router.post("/purchases", async (req, res) => {
       macAddress?: string | null;
       purchasePrice?: number;
       salePrice?: number;
+      unit?: string;
+      lengthMeters?: number | null;
       notes?: string | null;
     }>;
   };
@@ -190,6 +194,8 @@ router.post("/purchases", async (req, res) => {
         macAddress: item.macAddress || null,
         purchasePrice: String(item.purchasePrice ?? 0),
         salePrice: String(item.salePrice ?? 0),
+        unit: (item.unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
+        lengthMeters: item.lengthMeters != null ? String(item.lengthMeters) : null,
         notes: item.notes ?? null,
       }))
     )

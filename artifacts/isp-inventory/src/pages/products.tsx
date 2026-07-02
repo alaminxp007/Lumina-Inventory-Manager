@@ -58,6 +58,7 @@ type ProductRow = {
   hasSerialMac: boolean; quantity: number;
   serialEntries: SerialEntry[];
   purchasePrice: string; salePrice: string; notes: string;
+  lengthMeters: string;
 };
 
 function makeProductRow(): ProductRow {
@@ -67,6 +68,7 @@ function makeProductRow(): ProductRow {
     condition: "new", hasSerialMac: false, quantity: 1,
     serialEntries: [{ serial: "", mac: "" }],
     purchasePrice: "", salePrice: "", notes: "",
+    lengthMeters: "",
   };
 }
 
@@ -169,11 +171,17 @@ function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
         <div>
           {/* ── Per-invoice product summary ── */}
           {(() => {
-            const grouped = new Map<string, { name: string; brand: string | null; model: string | null; count: number }>();
+            const grouped = new Map<string, {
+              name: string; brand: string | null; model: string | null;
+              count: number; totalMeters: number; isFiber: boolean;
+            }>();
             for (const p of entry.products) {
               const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
-              if (!grouped.has(key)) grouped.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, count: 0 });
-              grouped.get(key)!.count++;
+              const isFiber = (p as any).unit === "meter" || p.category === "fiber";
+              if (!grouped.has(key)) grouped.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, count: 0, totalMeters: 0, isFiber });
+              const g = grouped.get(key)!;
+              g.count++;
+              if (isFiber && (p as any).lengthMeters) g.totalMeters += Number((p as any).lengthMeters);
             }
             const rows = Array.from(grouped.values()).sort((a, b) => b.count - a.count);
             return (
@@ -185,7 +193,10 @@ function PurchaseRow({ entry, cats, canEdit, onDeleteEntry }: {
                     {(r.brand || r.model) && (
                       <span className="text-muted-foreground font-normal">({[r.brand, r.model].filter(Boolean).join(" · ")})</span>
                     )}
-                    <span className="text-primary font-bold ml-1">{r.count} pcs</span>
+                    {r.isFiber
+                      ? <span className="text-blue-600 font-bold ml-1">{r.totalMeters > 0 ? `${r.totalMeters} m` : `${r.count} drum`}</span>
+                      : <span className="text-primary font-bold ml-1">{r.count} pcs</span>
+                    }
                   </span>
                 ))}
               </div>
@@ -418,13 +429,22 @@ function ProductRowEditor({
         </div>
       </div>
 
-      {/* Quantity + Prices */}
+      {/* Quantity / Length + Prices */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="space-y-1">
-          <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Quantity</Label>
-          <Input type="number" min={1} max={100} value={row.quantity}
-            onChange={(e) => handleQty(Number(e.target.value))} className="h-8 text-xs" />
-        </div>
+        {row.productType === "fiber" ? (
+          <div className="space-y-1">
+            <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Length (meters)</Label>
+            <Input type="number" min={1} value={row.lengthMeters}
+              onChange={(e) => set({ lengthMeters: e.target.value })}
+              placeholder="e.g. 500" className="h-8 text-xs" />
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Quantity (pcs)</Label>
+            <Input type="number" min={1} max={100} value={row.quantity}
+              onChange={(e) => handleQty(Number(e.target.value))} className="h-8 text-xs" />
+          </div>
+        )}
         <div className="space-y-1">
           <Label className="text-xs">Buy Price (৳)</Label>
           <Input type="number" value={row.purchasePrice}
@@ -451,7 +471,8 @@ function ProductRowEditor({
         </div>
       )}
 
-      {/* Serial/MAC toggle */}
+      {/* Serial/MAC toggle — equipment only */}
+      {row.productType !== "fiber" && (
       <div className="flex items-center gap-2">
         <Checkbox id={`has-serial-${index}`} checked={row.hasSerialMac}
           onCheckedChange={(v) => handleSerialToggle(!!v)} />
@@ -459,6 +480,7 @@ function ProductRowEditor({
           Has Serial Number / MAC Address
         </label>
       </div>
+      )}
 
       {/* Serial/MAC entries with duplicate highlighting */}
       {row.hasSerialMac && (
@@ -564,12 +586,19 @@ type ProductSummaryItem = {
   name: string;
   brand: string | null;
   model: string | null;
+  isFiber: boolean;
   total: number;
+  totalMeters: number;
   in_stock: number;
   assigned: number;
   sold: number;
   damaged: number;
 };
+
+function fmtQty(item: ProductSummaryItem) {
+  if (item.isFiber) return item.totalMeters > 0 ? `${item.totalMeters} m` : `${item.total} drum`;
+  return `${item.total} pcs`;
+}
 
 function ProductSummaryPanel({ products }: { products: any[] }) {
   const [open, setOpen] = useState(true);
@@ -578,11 +607,13 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
     const map = new Map<string, ProductSummaryItem>();
     for (const p of products) {
       const key = [p.name, p.brand ?? "", p.model ?? ""].join("|").toLowerCase();
+      const isFiber = p.unit === "meter" || p.category === "fiber";
       if (!map.has(key)) {
-        map.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, total: 0, in_stock: 0, assigned: 0, sold: 0, damaged: 0 });
+        map.set(key, { name: p.name, brand: p.brand ?? null, model: p.model ?? null, isFiber, total: 0, totalMeters: 0, in_stock: 0, assigned: 0, sold: 0, damaged: 0 });
       }
       const item = map.get(key)!;
       item.total++;
+      if (isFiber && p.lengthMeters) item.totalMeters += Number(p.lengthMeters);
       const st = (p.status ?? "in_stock") as "in_stock" | "assigned" | "sold" | "damaged";
       if (st === "in_stock" || st === "assigned" || st === "sold" || st === "damaged") {
         item[st]++;
@@ -602,7 +633,7 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <BarChart2 className="h-4 w-4 text-muted-foreground shrink-0" />
         <span className="font-semibold text-sm">Product Summary</span>
-        <span className="text-xs text-muted-foreground ml-1">— {summary.length} types · {products.length} pcs total</span>
+        <span className="text-xs text-muted-foreground ml-1">— {summary.length} types · {products.length} items total</span>
       </button>
 
       {open && (
@@ -611,7 +642,7 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
             <thead>
               <tr className="border-t border-b bg-muted/10 text-muted-foreground">
                 <th className="text-left px-4 py-2 font-medium">Product</th>
-                <th className="text-center px-3 py-2 font-medium">Total (pcs)</th>
+                <th className="text-center px-3 py-2 font-medium">Total</th>
                 <th className="text-center px-3 py-2 font-medium">
                   <span className="inline-flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> In Stock
@@ -638,23 +669,28 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
               {summary.map((item, i) => (
                 <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
                   <td className="px-4 py-2">
-                    <div className="font-medium">{item.name}</div>
+                    <div className="font-medium flex items-center gap-1.5">
+                      {item.name}
+                      {item.isFiber && (
+                        <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1 font-medium">FIBER</span>
+                      )}
+                    </div>
                     {(item.brand || item.model) && (
                       <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-center font-bold text-sm">{item.total}</td>
+                  <td className="px-3 py-2 text-center font-bold text-sm">{fmtQty(item)}</td>
                   <td className="px-3 py-2 text-center">
-                    {item.in_stock > 0 ? <span className="font-medium text-green-700">{item.in_stock}</span> : <span className="text-muted-foreground">—</span>}
+                    {item.in_stock > 0 ? <span className="font-medium text-green-700">{item.isFiber ? "✓" : item.in_stock}</span> : <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="px-3 py-2 text-center">
-                    {item.assigned > 0 ? <span className="font-medium text-blue-700">{item.assigned}</span> : <span className="text-muted-foreground">—</span>}
+                    {item.assigned > 0 ? <span className="font-medium text-blue-700">{item.isFiber ? "✓" : item.assigned}</span> : <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="px-3 py-2 text-center">
-                    {item.sold > 0 ? <span className="font-medium text-amber-700">{item.sold}</span> : <span className="text-muted-foreground">—</span>}
+                    {item.sold > 0 ? <span className="font-medium text-amber-700">{item.isFiber ? "✓" : item.sold}</span> : <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="px-3 py-2 text-center">
-                    {item.damaged > 0 ? <span className="font-medium text-red-700">{item.damaged}</span> : <span className="text-muted-foreground">—</span>}
+                    {item.damaged > 0 ? <span className="font-medium text-red-700">{item.isFiber ? "✓" : item.damaged}</span> : <span className="text-muted-foreground">—</span>}
                   </td>
                 </tr>
               ))}
@@ -662,11 +698,11 @@ function ProductSummaryPanel({ products }: { products: any[] }) {
             <tfoot>
               <tr className="border-t bg-muted/20 font-semibold">
                 <td className="px-4 py-2 text-muted-foreground text-xs">{summary.length} product types</td>
-                <td className="px-3 py-2 text-center text-sm">{products.length}</td>
-                <td className="px-3 py-2 text-center text-green-700">{summary.reduce((s, i) => s + i.in_stock, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-blue-700">{summary.reduce((s, i) => s + i.assigned, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-amber-700">{summary.reduce((s, i) => s + i.sold, 0) || "—"}</td>
-                <td className="px-3 py-2 text-center text-red-700">{summary.reduce((s, i) => s + i.damaged, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-sm">{products.length} items</td>
+                <td className="px-3 py-2 text-center text-green-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.in_stock, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-blue-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.assigned, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-amber-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.sold, 0) || "—"}</td>
+                <td className="px-3 py-2 text-center text-red-700">{summary.filter(i => !i.isFiber).reduce((s, i) => s + i.damaged, 0) || "—"}</td>
               </tr>
             </tfoot>
           </table>
@@ -765,7 +801,22 @@ export default function Products() {
       const selectedSub = cats.find((c) => String(c.id) === row.subCategoryId);
       const subCategoryText = selectedSub?.name ?? selectedCat?.name ?? row.productType;
 
-      if (row.hasSerialMac && row.quantity > 1) {
+      if (row.productType === "fiber") {
+        // Fiber: single row with meter unit and length
+        items.push({
+          name: row.name, brand: row.brand || null, model: row.model || null,
+          category: row.productType, subCategory: subCategoryText,
+          categoryId: row.categoryId ? Number(row.categoryId) : null,
+          subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
+          condition: row.condition,
+          serialNumber: null, macAddress: null,
+          purchasePrice: Number(row.purchasePrice) || 0,
+          salePrice: Number(row.salePrice) || 0,
+          unit: "meter",
+          lengthMeters: Number(row.lengthMeters) || null,
+          notes: row.notes || null,
+        });
+      } else if (row.hasSerialMac && row.quantity > 1) {
         for (const se of row.serialEntries) {
           items.push({
             name: row.name, brand: row.brand || null, model: row.model || null,
@@ -775,7 +826,7 @@ export default function Products() {
             condition: row.condition,
             serialNumber: se.serial || null, macAddress: se.mac || null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
           });
         }
       } else if (!row.hasSerialMac && row.quantity > 1) {
@@ -787,7 +838,7 @@ export default function Products() {
             subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
             condition: row.condition, serialNumber: null, macAddress: null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
           });
         }
       } else {
@@ -801,7 +852,7 @@ export default function Products() {
           serialNumber: row.hasSerialMac ? (se.serial || null) : null,
           macAddress: row.hasSerialMac ? (se.mac || null) : null,
           purchasePrice: Number(row.purchasePrice) || 0,
-          salePrice: Number(row.salePrice) || 0, notes: row.notes || null,
+          salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
         });
       }
     }
