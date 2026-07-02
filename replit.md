@@ -10,6 +10,16 @@ GitHub থেকে import করার পর agent-কে এটুকু ব�
 Get this project running on Replit. The post-merge script already ran (pnpm install, db push, category seed, employee seed). Just start the API server workflow and the frontend workflow, verify both are running without errors, and take a screenshot to confirm the login page loads.
 ```
 
+## Fresh GitHub Import — First-time Setup
+
+After importing this repo to a new Replit account, run this **once** in the Shell:
+
+```bash
+bash scripts/setup.sh
+```
+
+This installs dependencies, pushes the DB schema, and seeds default accounts. After it finishes, start the workflows from the Run button.
+
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
