@@ -1488,7 +1488,7 @@ export default function Products() {
     setDialog(true);
   }
 
-  function addProductRow() { setProductRows((r) => [...r, makeProductRow()]); }
+  function addProductRow() { setProductRows((r) => [makeProductRow(), ...r]); }
   function removeProductRow(i: number) { setProductRows((r) => r.filter((_, idx) => idx !== i)); }
   function updateProductRow(i: number, row: ProductRow) {
     setProductRows((r) => r.map((x, idx) => (idx === i ? row : x)));
