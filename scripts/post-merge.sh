@@ -7,3 +7,4 @@ pnpm --filter db push
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-categories.sql"
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-employees.sql"
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-vendors.sql"
+psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-products.sql"
