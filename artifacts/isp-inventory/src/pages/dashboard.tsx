@@ -40,7 +40,7 @@ function KpiCard({
   loading?: boolean;
 }) {
   return (
-    <div className={cn("rounded-xl p-5 flex flex-col justify-between gap-4 shadow-sm min-h-[120px] relative overflow-hidden", gradient)}>
+    <div className={cn("rounded-xl p-4 flex flex-col justify-between gap-2 shadow-sm relative overflow-hidden", gradient)}>
       {/* faint large icon watermark */}
       <Icon className="absolute -right-3 -bottom-3 h-24 w-24 text-white/10 pointer-events-none" />
 
