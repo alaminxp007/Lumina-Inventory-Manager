@@ -46,13 +46,15 @@ router.get("/dashboard/stats", async (_req, res) => {
     .select({
       subCategory: productsTable.subCategory,
       parentCategory: parentCat.name,
+      unit: productsTable.unit,
       count: sql<number>`count(*)`,
+      remainingMeters: sql<number>`coalesce(sum(coalesce(${productsTable.lengthMeters}::numeric, 0) - coalesce(${productsTable.usedMeters}::numeric, 0)), 0)`,
     })
     .from(productsTable)
     .leftJoin(subCat, eq(productsTable.subCategoryId, subCat.id))
     .leftJoin(parentCat, eq(subCat.parentId, parentCat.id))
     .where(eq(productsTable.status, "in_stock"))
-    .groupBy(productsTable.subCategory, parentCat.name)
+    .groupBy(productsTable.subCategory, parentCat.name, productsTable.unit)
     .orderBy(sql`count(*) asc`)
     .limit(5);
 
@@ -69,7 +71,13 @@ router.get("/dashboard/stats", async (_req, res) => {
     freeAssignments: Number(assignmentStats?.freeAssignments ?? 0),
     totalRevenue: Number(assignmentStats?.totalRevenue ?? 0),
     walkinAssignments: Number(assignmentStats?.walkinAssignments ?? 0),
-    lowStock: lowStockRows.map((r) => ({ subCategory: r.subCategory ?? "Uncategorized", parentCategory: r.parentCategory ?? "", count: Number(r.count) })),
+    lowStock: lowStockRows.map((r) => ({
+      subCategory: r.subCategory ?? "Uncategorized",
+      parentCategory: r.parentCategory ?? "",
+      count: Number(r.count),
+      unit: r.unit ?? "pcs",
+      remainingMeters: Number(r.remainingMeters ?? 0),
+    })),
   });
 });
 

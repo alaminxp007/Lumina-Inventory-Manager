@@ -118,7 +118,7 @@ export default function Dashboard() {
   const statsAny        = stats as any;
   const totalRevenue    = statsAny?.totalRevenue    ?? 0;
   const walkinCount     = statsAny?.walkinAssignments ?? 0;
-  const lowStock: { subCategory: string; parentCategory: string; count: number }[] =
+  const lowStock: { subCategory: string; parentCategory: string; count: number; unit: string; remainingMeters: number }[] =
     statsAny?.lowStock ?? [];
 
   const loading = stats === undefined;
@@ -314,23 +314,28 @@ export default function Dashboard() {
                 <h2 className="text-sm font-semibold">Low Stock</h2>
               </div>
               <div className="space-y-2">
-                {lowStock.map((item) => (
-                  <div key={item.subCategory} className="flex items-center justify-between py-0.5">
-                    <span className="text-xs text-muted-foreground truncate pr-2">
-                      {item.parentCategory
-                        ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}</>
-                        : item.subCategory}
-                    </span>
-                    <span className={cn(
-                      "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
-                      item.count <= 2
-                        ? "bg-red-100 text-red-700"
-                        : "bg-amber-100 text-amber-700",
-                    )}>
-                      {item.count} left
-                    </span>
-                  </div>
-                ))}
+                {lowStock.map((item) => {
+                  const isFiber = item.unit === "meter";
+                  const displayLabel = isFiber
+                    ? `${item.remainingMeters}m`
+                    : `${item.count}`;
+                  const isLow = isFiber ? item.remainingMeters <= 100 : item.count <= 2;
+                  return (
+                    <div key={item.subCategory} className="flex items-center justify-between py-0.5">
+                      <span className="text-xs text-muted-foreground truncate pr-2">
+                        {item.parentCategory
+                          ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}</>
+                          : item.subCategory}
+                      </span>
+                      <span className={cn(
+                        "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
+                        isLow ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700",
+                      )}>
+                        {displayLabel} left
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
