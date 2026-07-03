@@ -1,3 +1,4 @@
+import { type ElementType } from "react";
 import { Link } from "wouter";
 import {
   useGetDashboardStats,
@@ -6,197 +7,326 @@ import {
   useGetProductStatusBreakdown,
 } from "@workspace/api-client-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  Package, Users, UserCheck, Boxes, AlertTriangle,
-  CheckCircle, ArrowRightLeft, Gift, TrendingUp,
-  User, ShoppingCart, Warehouse,
+  Package, Users, ArrowRightLeft, TrendingUp,
+  User, AlertTriangle, ShoppingCart, Boxes,
+  UserCheck, Gift, Wifi,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
-const STATUS_COLORS: Record<string, string> = {
-  in_stock: "#22c55e",
-  assigned: "#3b82f6",
-  sold: "#f59e0b",
-  damaged: "#ef4444",
-};
-
+/* ─── helpers ──────────────────────────────────────────────── */
 function fmtCurrency(n: number) {
   return "৳" + n.toLocaleString();
 }
 
-function StatCard({
-  label, value, icon: Icon, color, sub,
+function todayLabel() {
+  return new Date().toLocaleDateString("en-GB", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric",
+  });
+}
+
+/* ─── KPI Card ─────────────────────────────────────────────── */
+function KpiCard({
+  label, value, sub, icon: Icon, iconBg, iconColor, loading,
 }: {
   label: string;
   value?: string | number;
-  icon: any;
-  color: string;
   sub?: string;
+  icon: ElementType;
+  iconBg: string;
+  iconColor: string;
+  loading?: boolean;
 }) {
   return (
-    <div className="bg-card border rounded-lg p-4 flex items-center gap-4">
-      <div className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
-        <Icon className="h-5 w-5 text-white" />
+    <div className="bg-card border rounded-xl p-5 flex flex-col gap-3 shadow-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">
+          {label}
+        </span>
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", iconBg)}>
+          <Icon className={cn("h-4 w-4", iconColor)} />
+        </div>
       </div>
-      <div className="min-w-0">
-        {value === undefined ? (
-          <Skeleton className="h-7 w-16 mb-1" />
+      <div>
+        {loading ? (
+          <Skeleton className="h-9 w-24 mb-1" />
         ) : (
-          <p className="text-2xl font-bold truncate">{value}</p>
+          <p className="text-3xl font-bold tracking-tight">{value ?? "—"}</p>
         )}
-        <p className="text-xs text-muted-foreground">{label}</p>
-        {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
       </div>
     </div>
   );
 }
 
+/* ─── Status bar row ───────────────────────────────────────── */
+const STATUS_META: Record<string, { label: string; barClass: string; textClass: string }> = {
+  in_stock:  { label: "In Stock",  barClass: "bg-emerald-500", textClass: "text-emerald-600" },
+  assigned:  { label: "Assigned",  barClass: "bg-blue-500",    textClass: "text-blue-600"    },
+  sold:      { label: "Sold",      barClass: "bg-amber-400",   textClass: "text-amber-600"   },
+  damaged:   { label: "Damaged",   barClass: "bg-red-400",     textClass: "text-red-600"     },
+};
+
+function StatusBar({ status, count, total }: { status: string; count: number; total: number }) {
+  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+  const meta = STATUS_META[status] ?? { label: status, barClass: "bg-gray-400", textClass: "text-gray-600" };
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-xs font-medium text-foreground">{meta.label}</span>
+        <span className={cn("text-xs font-semibold tabular-nums", meta.textClass)}>
+          {count} <span className="font-normal text-muted-foreground">({pct}%)</span>
+        </span>
+      </div>
+      <div className="h-2 bg-muted rounded-full overflow-hidden">
+        <div
+          className={cn("h-full rounded-full transition-all duration-500", meta.barClass)}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─── Custom tooltip for bar chart ────────────────────────── */
+function ChartTooltip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-card border rounded-lg px-3 py-2 shadow-lg text-xs">
+      <p className="font-semibold text-foreground mb-1.5">{label}</p>
+      {payload.map((p: any) => (
+        <div key={p.dataKey} className="flex items-center gap-2">
+          <span className="inline-block h-2 w-2 rounded-full" style={{ background: p.fill }} />
+          <span className="text-muted-foreground capitalize">{p.name}:</span>
+          <span className="font-medium">{p.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ─── Page ─────────────────────────────────────────────────── */
 export default function Dashboard() {
-  const { data: stats } = useGetDashboardStats();
-  const { data: monthly } = useGetMonthlyInstalls();
-  const { data: recentAssignments } = useGetRecentAssignments();
-  const { data: statusBreakdown } = useGetProductStatusBreakdown();
+  const { data: stats }            = useGetDashboardStats();
+  const { data: monthly }          = useGetMonthlyInstalls();
+  const { data: recentAssignments }= useGetRecentAssignments();
+  const { data: statusBreakdown }  = useGetProductStatusBreakdown();
 
-  const pieData = (statusBreakdown ?? []).map((s) => ({
-    name: s.status.replace("_", " "),
-    value: s.count,
-    fill: STATUS_COLORS[s.status] ?? "#6b7280",
-  }));
+  const statsAny        = stats as any;
+  const totalRevenue    = statsAny?.totalRevenue    ?? 0;
+  const walkinCount     = statsAny?.walkinAssignments ?? 0;
+  const lowStock: { subCategory: string; parentCategory: string; count: number }[] =
+    statsAny?.lowStock ?? [];
 
-  const statsAny = stats as any;
-  const totalRevenue: number = statsAny?.totalRevenue ?? 0;
-  const walkinAssignments: number = statsAny?.walkinAssignments ?? 0;
-  const lowStock: { subCategory: string; parentCategory: string; count: number }[] = statsAny?.lowStock ?? [];
+  const loading = stats === undefined;
+
+  const statusTotal = (statusBreakdown ?? []).reduce((s, r) => s + r.count, 0);
+
+  /* last 6 months only — avoids the sparse-chart problem */
+  const chartData = (monthly ?? []).slice(-6);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground text-sm">System overview and activity</p>
+    <div className="space-y-6 max-w-[1400px]">
+
+      {/* ── Header ─────────────────────────────────────────── */}
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">System overview and activity</p>
+        </div>
+        <span className="hidden sm:block text-xs text-muted-foreground mt-1">{todayLabel()}</span>
       </div>
 
-      {/* Revenue highlight */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="sm:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 rounded-lg p-5 text-white">
-          <div className="flex items-center gap-2 mb-3 opacity-80">
-            <TrendingUp className="h-4 w-4" />
-            <span className="text-sm font-medium">Total Revenue</span>
-          </div>
-          {totalRevenue === undefined ? (
-            <Skeleton className="h-9 w-28 bg-white/20" />
-          ) : (
-            <p className="text-3xl font-bold">{fmtCurrency(totalRevenue)}</p>
-          )}
-          <p className="text-xs opacity-70 mt-1">From paid assignments</p>
-        </div>
+      {/* ── Revenue hero + 3 KPI cards ─────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
-        <div className="bg-card border rounded-lg p-5 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0">
-            <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
+        {/* Revenue — gradient hero */}
+        <div className="sm:col-span-2 lg:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-5 text-white shadow-sm flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-widest opacity-80">
+              Total Revenue
+            </span>
+            <div className="h-8 w-8 rounded-lg bg-white/20 flex items-center justify-center">
+              <TrendingUp className="h-4 w-4 text-white" />
+            </div>
           </div>
           <div>
-            {stats === undefined ? <Skeleton className="h-7 w-12 mb-1" /> : (
-              <p className="text-2xl font-bold">{stats.paidAssignments + stats.freeAssignments}</p>
+            {loading ? (
+              <Skeleton className="h-9 w-28 bg-white/20" />
+            ) : (
+              <p className="text-3xl font-bold tracking-tight">{fmtCurrency(totalRevenue)}</p>
             )}
-            <p className="text-xs text-muted-foreground">Total Assignments</p>
-            <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-              {stats ? `${stats.paidAssignments} paid · ${stats.freeAssignments} free` : ""}
+            <p className="text-xs opacity-70 mt-1">
+              {stats ? `${stats.paidAssignments} paid assignment${stats.paidAssignments !== 1 ? "s" : ""}` : ""}
             </p>
           </div>
         </div>
 
-        <div className="bg-card border rounded-lg p-5 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
-            <Warehouse className="h-5 w-5 text-amber-600" />
-          </div>
-          <div>
-            {stats === undefined ? <Skeleton className="h-7 w-12 mb-1" /> : (
-              <p className="text-2xl font-bold">{stats.inStock}</p>
-            )}
-            <p className="text-xs text-muted-foreground">In Stock</p>
-            <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-              {stats ? `${stats.assigned} assigned · ${stats.damaged} damaged` : ""}
-            </p>
-          </div>
-        </div>
+        <KpiCard
+          label="Total Products"
+          value={stats?.totalProducts}
+          sub={stats ? `${stats.inStock} in stock · ${stats.assigned} assigned` : undefined}
+          icon={Package}
+          iconBg="bg-indigo-100"
+          iconColor="text-indigo-600"
+          loading={loading}
+        />
+        <KpiCard
+          label="Active Clients"
+          value={stats?.activeClients}
+          sub={stats ? `${stats.totalClients} total registered` : undefined}
+          icon={Users}
+          iconBg="bg-purple-100"
+          iconColor="text-purple-600"
+          loading={loading}
+        />
+        <KpiCard
+          label="Total Assignments"
+          value={stats ? stats.paidAssignments + stats.freeAssignments : undefined}
+          sub={stats ? `${stats.paidAssignments} paid · ${stats.freeAssignments} free` : undefined}
+          icon={ArrowRightLeft}
+          iconBg="bg-sky-100"
+          iconColor="text-sky-600"
+          loading={loading}
+        />
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard label="Total Products" value={stats?.totalProducts} icon={Package} color="bg-blue-500" />
-        <StatCard label="Total Clients" value={stats?.totalClients} icon={Users} color="bg-purple-500"
-          sub={stats ? `${stats.activeClients} active` : undefined} />
-        <StatCard label="Walk-in Sales" value={walkinAssignments || (stats ? 0 : undefined)} icon={User} color="bg-amber-500"
-          sub="No registered client" />
-        <StatCard label="Free Installs" value={stats?.freeAssignments} icon={Gift} color="bg-pink-500" />
+      {/* ── Secondary KPIs ──────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <KpiCard
+          label="In Stock"
+          value={stats?.inStock}
+          sub={stats?.damaged ? `${stats.damaged} damaged` : "No damaged items"}
+          icon={Boxes}
+          iconBg="bg-emerald-100"
+          iconColor="text-emerald-600"
+          loading={loading}
+        />
+        <KpiCard
+          label="Employees"
+          value={stats ? statsAny?.totalEmployees ?? "—" : undefined}
+          sub="Active staff"
+          icon={UserCheck}
+          iconBg="bg-teal-100"
+          iconColor="text-teal-600"
+          loading={loading}
+        />
+        <KpiCard
+          label="Walk-in Sales"
+          value={loading ? undefined : walkinCount}
+          sub="No registered client"
+          icon={User}
+          iconBg="bg-amber-100"
+          iconColor="text-amber-600"
+          loading={loading}
+        />
+        <KpiCard
+          label="Free Installs"
+          value={stats?.freeAssignments}
+          sub="Complimentary assignments"
+          icon={Gift}
+          iconBg="bg-pink-100"
+          iconColor="text-pink-600"
+          loading={loading}
+        />
       </div>
 
-      {/* Charts Row */}
+      {/* ── Charts row ─────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Monthly Installs */}
-        <div className="lg:col-span-2 bg-card border rounded-lg p-4">
-          <h2 className="text-sm font-semibold mb-4">Monthly Installs (Last 12 Months)</h2>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={monthly ?? []} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+
+        {/* Monthly Installs bar chart */}
+        <div className="lg:col-span-2 bg-card border rounded-xl p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-sm font-semibold">Monthly Installs</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Last 6 months — paid vs free</p>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-blue-500" />Paid
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" />Free
+              </span>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={chartData} margin={{ top: 0, right: 4, left: -24, bottom: 0 }} barGap={3}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" }}
-                cursor={{ fill: "hsl(var(--muted))" }}
+              <XAxis
+                dataKey="month"
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                tickLine={false} axisLine={false}
               />
-              <Bar dataKey="paid" name="Paid" fill="#3b82f6" radius={[3, 3, 0, 0]} />
-              <Bar dataKey="free" name="Free" fill="#22c55e" radius={[3, 3, 0, 0]} />
+              <YAxis
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                tickLine={false} axisLine={false}
+                allowDecimals={false}
+              />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))", radius: 4 }} />
+              <Bar dataKey="paid" name="Paid" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="free" name="Free" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ResponsiveContainer>
-          <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-blue-500" /> Paid</span>
-            <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-green-500" /> Free</span>
-          </div>
         </div>
 
-        {/* Right column: Pie + Low Stock */}
+        {/* Right column */}
         <div className="space-y-4">
-          {/* Product Status Pie */}
-          <div className="bg-card border rounded-lg p-4">
-            <h2 className="text-sm font-semibold mb-2">Product Status</h2>
-            {pieData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={160}>
-                <PieChart>
-                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={35} outerRadius={60} paddingAngle={3}>
-                    {pieData.map((entry, i) => (
-                      <Cell key={i} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" }} />
-                  <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-[11px] capitalize">{v}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+
+          {/* Inventory status — horizontal bars */}
+          <div className="bg-card border rounded-xl p-5 shadow-sm">
+            <h2 className="text-sm font-semibold mb-4">Inventory Status</h2>
+            {statusBreakdown === undefined ? (
+              <div className="space-y-4">
+                {[1,2,3].map(i => <Skeleton key={i} className="h-6 w-full" />)}
+              </div>
             ) : (
-              <div className="h-[160px] flex items-center justify-center text-muted-foreground text-sm">No data</div>
+              <div className="space-y-4">
+                {(statusBreakdown ?? [])
+                  .filter(s => s.count > 0)
+                  .sort((a, b) => {
+                    const order = ["in_stock","assigned","sold","damaged"];
+                    const ai = order.indexOf(a.status); const bi = order.indexOf(b.status);
+                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                  })
+                  .map(s => (
+                    <StatusBar key={s.status} status={s.status} count={s.count} total={statusTotal} />
+                  ))
+                }
+                {statusTotal === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-2">No products yet</p>
+                )}
+                <p className="text-[11px] text-muted-foreground text-right pt-1">{statusTotal} total products</p>
+              </div>
             )}
           </div>
 
           {/* Low stock alert */}
           {lowStock.length > 0 && (
-            <div className="bg-card border rounded-lg p-4">
+            <div className="bg-card border border-amber-200 rounded-xl p-5 shadow-sm">
               <div className="flex items-center gap-2 mb-3">
-                <AlertTriangle className="h-4 w-4 text-amber-500" />
-                <h2 className="text-sm font-semibold">Low Stock Categories</h2>
+                <div className="h-6 w-6 rounded-md bg-amber-100 flex items-center justify-center">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                </div>
+                <h2 className="text-sm font-semibold">Low Stock</h2>
               </div>
               <div className="space-y-2">
                 {lowStock.map((item) => (
-                  <div key={item.subCategory} className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground truncate">
-                      {item.parentCategory ? `${item.parentCategory} › ${item.subCategory}` : item.subCategory}
+                  <div key={item.subCategory} className="flex items-center justify-between py-0.5">
+                    <span className="text-xs text-muted-foreground truncate pr-2">
+                      {item.parentCategory
+                        ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}</>
+                        : item.subCategory}
                     </span>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      item.count <= 2 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
-                    }`}>
+                    <span className={cn(
+                      "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
+                      item.count <= 2
+                        ? "bg-red-100 text-red-700"
+                        : "bg-amber-100 text-amber-700",
+                    )}>
                       {item.count} left
                     </span>
                   </div>
@@ -207,68 +337,123 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Recent Assignments */}
-      <div className="bg-card border rounded-lg">
-        <div className="px-4 py-3 border-b flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Recent Assignments</h2>
+      {/* ── Recent Assignments ──────────────────────────────── */}
+      <div className="bg-card border rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold">Recent Assignments</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Latest 10 product assignments</p>
+          </div>
           <Link href="/assignments">
-            <span className="text-xs text-primary hover:underline cursor-pointer">View all →</span>
+            <span className="text-xs font-medium text-primary hover:underline cursor-pointer flex items-center gap-0.5">
+              View all →
+            </span>
           </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-muted-foreground text-xs bg-muted/20">
-                <th className="text-left px-4 py-2 font-medium">Product</th>
-                <th className="text-left px-4 py-2 font-medium">Recipient</th>
-                <th className="text-left px-4 py-2 font-medium">Assigned By</th>
-                <th className="text-left px-4 py-2 font-medium">Amount</th>
-                <th className="text-left px-4 py-2 font-medium">Date</th>
-                <th className="text-left px-4 py-2 font-medium">Status</th>
+              <tr className="border-b bg-muted/30">
+                <th className="text-left px-5 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Product</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Recipient</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden md:table-cell">Assigned By</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Type</th>
+                <th className="text-right px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Amount</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Date</th>
+                <th className="text-left px-5 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
               </tr>
             </thead>
             <tbody>
               {(recentAssignments ?? []).length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-muted-foreground">
-                    <ShoppingCart className="h-7 w-7 mx-auto mb-2 opacity-30" />
-                    No assignments yet
+                  <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                    <ShoppingCart className="h-8 w-8 mx-auto mb-2 opacity-25" />
+                    <p className="text-sm">No assignments yet</p>
                   </td>
                 </tr>
               ) : (
                 (recentAssignments ?? []).map((a) => {
-                  const aAny = a as any;
-                  const isWalkin = !a.clientId && !!aAny.walkinName;
-                  const recipientName = a.client?.name ?? aAny.walkinName ?? "—";
-                  const recipientSub = isWalkin ? aAny.walkinPhone : a.client?.connectionId;
+                  const aAny      = a as any;
+                  const isWalkin  = !a.clientId && !!aAny.walkinName;
+                  const recipient = a.client?.name ?? aAny.walkinName ?? "—";
+                  const recipSub  = isWalkin ? aAny.walkinPhone : a.client?.connectionId;
+                  const initials  = recipient.slice(0, 2).toUpperCase();
+
                   return (
                     <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20 transition-colors">
-                      <td className="px-4 py-2.5">
-                        <div className="font-medium">{a.product?.name ?? "—"}</div>
-                        <div className="text-xs text-muted-foreground">{a.product?.subCategory}</div>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-1.5">
-                          {isWalkin
-                            ? <User className="h-3 w-3 text-amber-500 shrink-0" />
-                            : <Users className="h-3 w-3 text-blue-500 shrink-0" />}
+
+                      {/* Product */}
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+                            <Wifi className="h-3.5 w-3.5 text-blue-500" />
+                          </div>
                           <div>
-                            <div className="font-medium">{recipientName}</div>
-                            {recipientSub && <div className="text-xs text-muted-foreground">{recipientSub}</div>}
+                            <p className="font-medium text-sm leading-tight">{a.product?.name ?? "—"}</p>
+                            <p className="text-[11px] text-muted-foreground">{a.product?.subCategory}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{a.employee?.name ?? "—"}</td>
-                      <td className="px-4 py-2.5 font-medium">
-                        {a.saleType === "free"
-                          ? <span className="text-emerald-600 text-xs font-semibold">FREE</span>
-                          : a.amount != null ? fmtCurrency(Number(a.amount)) : "—"}
+
+                      {/* Recipient */}
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className={cn(
+                            "h-7 w-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0",
+                            isWalkin ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700",
+                          )}>
+                            {initials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{recipient}</p>
+                            {recipSub && <p className="text-[11px] text-muted-foreground">{recipSub}</p>}
+                          </div>
+                        </div>
                       </td>
-                      <td className="px-4 py-2.5 text-muted-foreground text-xs">{a.installDate}</td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">
+
+                      {/* Assigned by */}
+                      <td className="px-4 py-3 text-sm text-muted-foreground hidden md:table-cell">
+                        {a.employee?.name ?? "—"}
+                      </td>
+
+                      {/* Type */}
+                      <td className="px-4 py-3">
+                        <span className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold",
+                          a.saleType === "paid"
+                            ? "bg-blue-100 text-blue-700"
+                            : "bg-emerald-100 text-emerald-700",
+                        )}>
+                          {a.saleType === "paid" ? "Paid" : "Free"}
+                        </span>
+                      </td>
+
+                      {/* Amount */}
+                      <td className="px-4 py-3 text-right">
+                        {a.saleType === "free" ? (
+                          <span className="text-emerald-600 text-xs font-semibold">—</span>
+                        ) : a.amount != null ? (
+                          <span className="font-semibold text-sm tabular-nums">{fmtCurrency(Number(a.amount))}</span>
+                        ) : "—"}
+                      </td>
+
+                      {/* Date */}
+                      <td className="px-4 py-3 text-xs text-muted-foreground hidden sm:table-cell tabular-nums">
+                        {a.installDate}
+                      </td>
+
+                      {/* Status */}
+                      <td className="px-5 py-3">
+                        <span className={cn(
+                          "inline-flex items-center gap-1.5 text-[11px] font-semibold",
+                          a.status === "active" ? "text-emerald-700" : "text-muted-foreground",
+                        )}>
+                          <span className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            a.status === "active" ? "bg-emerald-500" : "bg-gray-400",
+                          )} />
                           {a.status}
-                        </Badge>
+                        </span>
                       </td>
                     </tr>
                   );
