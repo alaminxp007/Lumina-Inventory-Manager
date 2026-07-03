@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight, Banknote, Clock,
+  ChevronDown, ChevronRight, Banknote, Clock, Pencil,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -344,6 +344,176 @@ function ProductSelector({
   );
 }
 
+// ─── Edit Assignment Dialog ───────────────────────────────────────────────────
+
+function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
+  assignment: Record<string, any>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const updateAssignment = useUpdateAssignment();
+
+  const isWalkin = !a.clientId && !!a.walkinName;
+  // Only allow marking returned if currently active — backend has no reverse handler
+  const canMarkReturned = a.status === "active";
+
+  const [saleType, setSaleType]       = useState<"paid" | "free">(a.saleType ?? "paid");
+  const [amount, setAmount]           = useState(a.amount != null ? String(a.amount) : "");
+  const [installDate, setInstallDate] = useState(a.installDate ?? "");
+  const [notes, setNotes]             = useState(a.notes ?? "");
+  const [walkinName, setWalkinName]   = useState(a.walkinName ?? "");
+  const [walkinPhone, setWalkinPhone] = useState(a.walkinPhone ?? "");
+  const [walkinAddress, setWalkinAddress] = useState(a.walkinAddress ?? "");
+  const [saving, setSaving]           = useState(false);
+  const [amountError, setAmountError] = useState("");
+
+  function validate() {
+    if (saleType === "paid" && (!amount || Number(amount) <= 0)) {
+      setAmountError("Paid assignment-এ amount দিতে হবে");
+      return false;
+    }
+    setAmountError("");
+    return true;
+  }
+
+  async function handleSave() {
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      await updateAssignment.mutateAsync({
+        id: a.id,
+        data: {
+          saleType,
+          amount: saleType === "paid" ? Number(amount) : null,
+          installDate,
+          notes: notes || null,
+          ...(isWalkin ? { walkinName, walkinPhone, walkinAddress } : {}),
+        },
+      });
+      toast({ title: "Assignment আপডেট হয়েছে ✓" });
+      onSaved();
+    } catch {
+      toast({ title: "আপডেট করতে সমস্যা হয়েছে", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-4 w-4" />
+            Edit Assignment
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-1">
+          {/* Product info — read-only */}
+          <div className="rounded-lg border bg-muted/20 px-4 py-3 text-sm space-y-0.5">
+            <p className="font-semibold">{a.product?.name ?? "—"}</p>
+            {(a.product?.brand || a.product?.model) && (
+              <p className="text-xs text-muted-foreground">
+                {[a.product?.brand, a.product?.model].filter(Boolean).join(" · ")}
+              </p>
+            )}
+            {a.product?.serialNumber && (
+              <p className="text-xs font-mono text-muted-foreground">{a.product.serialNumber}</p>
+            )}
+            <div className="pt-1">
+              <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-[10px]">
+                {a.status}
+              </Badge>
+              {!canMarkReturned && (
+                <span className="ml-2 text-[10px] text-muted-foreground">
+                  (returned — status cannot be changed)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Recipient — walkin fields editable */}
+          {isWalkin ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Walk-in Name</Label>
+                  <Input value={walkinName} onChange={(e) => setWalkinName(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Phone</Label>
+                  <Input value={walkinPhone} onChange={(e) => setWalkinPhone(e.target.value)} className="h-8 text-xs" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Address</Label>
+                <Input value={walkinAddress} onChange={(e) => setWalkinAddress(e.target.value)} className="h-8 text-xs" placeholder="Walk-in address" />
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-muted-foreground">
+              Client: <span className="font-medium text-foreground">{a.client?.name ?? "—"}</span>
+            </div>
+          )}
+
+          {/* Sale Type + Amount */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Sale Type</Label>
+              <Select value={saleType} onValueChange={(v) => { setSaleType(v as "paid" | "free"); setAmountError(""); }}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="free">Free</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Amount (৳)</Label>
+              <Input
+                value={amount}
+                onChange={(e) => { setAmount(e.target.value); setAmountError(""); }}
+                disabled={saleType === "free"}
+                placeholder="Required for paid"
+                className={`h-8 text-xs ${amountError ? "border-destructive" : ""}`}
+                type="number"
+                min={0}
+              />
+              {amountError && <p className="text-[10px] text-destructive">{amountError}</p>}
+            </div>
+          </div>
+
+          {/* Install Date */}
+          <div className="space-y-1">
+            <Label className="text-xs">Install Date</Label>
+            <Input type="date" value={installDate} onChange={(e) => setInstallDate(e.target.value)} className="h-8 text-xs" />
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-1">
+            <Label className="text-xs">Notes</Label>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional notes..."
+              className="text-xs resize-none h-20"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Assignments() {
@@ -363,6 +533,7 @@ export default function Assignments() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [editAssignment, setEditAssignment] = useState<any | null>(null);
   const [form, setForm] = useState<FormState>(makeForm());
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
   const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
@@ -871,6 +1042,11 @@ export default function Assignments() {
                               {canCreate && a.status === "active" && (
                                 <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)}>
                                   <RotateCcw className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              {canCreate && (
+                                <Button size="sm" variant="ghost" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50" title="Edit assignment" onClick={() => setEditAssignment(a)}>
+                                  <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                               )}
                               {canDelete && (
@@ -1399,6 +1575,15 @@ export default function Assignments() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ── Edit Assignment Dialog ── */}
+      {editAssignment && (
+        <EditAssignmentDialog
+          assignment={editAssignment}
+          onClose={() => setEditAssignment(null)}
+          onSaved={() => { setEditAssignment(null); invalidate(); }}
+        />
+      )}
 
       {/* Delete Confirm */}
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
