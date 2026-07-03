@@ -1293,42 +1293,78 @@ function EquipmentSummaryPanel({ products }: { products: any[] }) {
   const totalPcs = eqItems.reduce((s, i) => s + i.total, 0);
 
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border border-emerald-200 rounded-lg overflow-hidden">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 px-4 py-2.5 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+        className="w-full flex items-center gap-2 px-4 py-2.5 bg-emerald-50/60 hover:bg-emerald-100/50 transition-colors text-left"
       >
-        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-        <BarChart2 className="h-4 w-4 text-muted-foreground shrink-0" />
-        <span className="font-semibold text-sm">Product Summary</span>
-        <span className="text-xs text-muted-foreground ml-1">— {eqItems.length} types · {totalPcs} pcs</span>
+        {open
+          ? <ChevronDown className="h-4 w-4 text-emerald-600 shrink-0" />
+          : <ChevronRight className="h-4 w-4 text-emerald-600 shrink-0" />}
+        <BarChart2 className="h-4 w-4 text-emerald-600 shrink-0" />
+        <span className="font-semibold text-sm text-emerald-800">Product Summary</span>
+        <span className="text-xs text-emerald-600 ml-1">— {eqItems.length} types · {totalPcs} pcs</span>
       </button>
 
       {open && (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-t border-b bg-muted/10 text-muted-foreground">
+              <tr className="border-t border-b bg-emerald-50/40 text-emerald-800">
                 <th className="text-left px-4 py-2 font-medium">Equipment</th>
                 <th className="text-center px-3 py-2 font-medium">Total (pcs)</th>
-                <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" />In Stock</span></th>
-                <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />Assigned</span></th>
-                <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />Sold</span></th>
-                <th className="text-center px-3 py-2 font-medium"><span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" />Damaged</span></th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />In Stock
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />Assigned
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />Sold
+                  </span>
+                </th>
+                <th className="text-center px-3 py-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />Damaged
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {eqItems.map((item, i) => (
-                <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
-                  <td className="px-4 py-2">
-                    <div className="font-medium">{item.name}</div>
-                    {(item.brand || item.model) && <div className="text-muted-foreground text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>}
+                <tr key={i} className="border-b last:border-0 hover:bg-emerald-50/30">
+                  <td className="px-4 py-2.5">
+                    <div className="font-semibold text-emerald-900">{item.name}</div>
+                    {(item.brand || item.model) && (
+                      <div className="text-emerald-600/70 text-[10px]">{[item.brand, item.model].filter(Boolean).join(" · ")}</div>
+                    )}
                   </td>
-                  <td className="px-3 py-2 text-center font-bold">{item.total}</td>
-                  <td className="px-3 py-2 text-center">{item.in_stock > 0 ? <span className="font-medium text-green-700">{item.in_stock}</span> : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-3 py-2 text-center">{item.assigned > 0 ? <span className="font-medium text-blue-700">{item.assigned}</span> : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-3 py-2 text-center">{item.sold > 0 ? <span className="font-medium text-amber-700">{item.sold}</span> : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-3 py-2 text-center">{item.damaged > 0 ? <span className="font-medium text-red-700">{item.damaged}</span> : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-3 py-2 text-center font-bold text-emerald-800">{item.total}</td>
+                  <td className="px-3 py-2 text-center">
+                    {item.in_stock > 0
+                      ? <span className="inline-flex items-center justify-center min-w-[2rem] font-bold text-green-700 bg-green-100 rounded-full px-2 py-0.5">{item.in_stock}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.assigned > 0
+                      ? <span className="inline-flex items-center justify-center min-w-[2rem] font-bold text-blue-700 bg-blue-100 rounded-full px-2 py-0.5">{item.assigned}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.sold > 0
+                      ? <span className="inline-flex items-center justify-center min-w-[2rem] font-bold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5">{item.sold}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {item.damaged > 0
+                      ? <span className="inline-flex items-center justify-center min-w-[2rem] font-bold text-red-700 bg-red-100 rounded-full px-2 py-0.5">{item.damaged}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
