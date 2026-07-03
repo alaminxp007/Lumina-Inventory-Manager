@@ -11,7 +11,7 @@ import {
   getListProductsQueryKey,
   getListCategoriesQueryKey,
 } from "@workspace/api-client-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight,
+  ChevronDown, ChevronRight, Banknote, Clock,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -61,6 +61,77 @@ async function createBulkAssignment(data: {
   }
   return res.json();
 }
+
+// ─── Payments API ─────────────────────────────────────────────────────────────
+
+type PaymentMethod = "cash" | "bkash" | "nagad" | "bank";
+
+type PaymentRecord = {
+  id: number;
+  clientId: number | null;
+  walkinName: string | null;
+  walkinPhone: string | null;
+  employeeId: number;
+  installDate: string;
+  amount: number;
+  method: PaymentMethod;
+  notes: string | null;
+  createdAt: string;
+};
+
+async function fetchPayments(): Promise<PaymentRecord[]> {
+  const token = localStorage.getItem("isp_token");
+  const res = await fetch("/api/payments", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Failed to fetch payments");
+  return res.json();
+}
+
+async function createPayment(data: {
+  clientId?: number | null;
+  walkinName?: string;
+  walkinPhone?: string;
+  employeeId: number;
+  installDate: string;
+  amount: number;
+  method: PaymentMethod;
+  notes?: string;
+}): Promise<PaymentRecord> {
+  const token = localStorage.getItem("isp_token");
+  const res = await fetch("/api/payments", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(data),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Request failed" }));
+    throw err;
+  }
+  return res.json();
+}
+
+async function deletePayment(id: number) {
+  const token = localStorage.getItem("isp_token");
+  const res = await fetch(`/api/payments/${id}`, {
+    method: "DELETE",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Failed to delete payment");
+}
+
+const METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  bkash: "bKash",
+  nagad: "Nagad",
+  bank: "Bank Transfer",
+};
 
 // ─── Form State ───────────────────────────────────────────────────────────────
 
@@ -292,6 +363,30 @@ export default function Assignments() {
   const [fiberMeters, setFiberMeters] = useState<Record<number, string>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
+  // ── Payment state ──
+  type PayDialogState = {
+    open: boolean;
+    groupKey: string;
+    clientId: number | null;
+    walkinName: string;
+    walkinPhone: string;
+    employeeId: number;
+    installDate: string;
+    due: number;
+    amount: string;
+    method: PaymentMethod;
+    notes: string;
+  };
+  const [payDialog, setPayDialog] = useState<PayDialogState | null>(null);
+
+  const { data: payments, refetch: refetchPayments } = useQuery({
+    queryKey: ["payments"],
+    queryFn: fetchPayments,
+  });
+
+  const payCreate = useMutation({ mutationFn: createPayment });
+  const payDelete = useMutation({ mutationFn: deletePayment });
+
   function toggleGroup(key: string) {
     setExpandedGroups((prev) => {
       const next = new Set(prev);
@@ -312,6 +407,7 @@ export default function Assignments() {
   function invalidate() {
     qc.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
     qc.invalidateQueries({ queryKey: getListProductsQueryKey() });
+    refetchPayments();
   }
 
   function openCreate() {
@@ -449,6 +545,20 @@ export default function Assignments() {
     } catch { toast({ title: "Error deleting assignment", variant: "destructive" }); }
   }
 
+  // Canonical group totals from ALL assignments (not filtered) — so search/filter never skews financial due
+  const canonicalGroupTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of assignments ?? []) {
+      const isWalkin = !a.clientId && !!a.walkinName;
+      const recipientKey = isWalkin
+        ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}`
+        : `client:${a.clientId}`;
+      const key = `${a.installDate}|${recipientKey}|${a.employeeId}`;
+      map.set(key, (map.get(key) ?? 0) + (a.amount ? Number(a.amount) : 0));
+    }
+    return map;
+  }, [assignments]);
+
   const filtered = (assignments ?? []).filter((a) => {
     const q = search.toLowerCase();
     const recipientName = a.client?.name ?? a.walkinName ?? "";
@@ -470,7 +580,12 @@ export default function Assignments() {
     installDate: string;
     recipientName: string;
     recipientSub: string;
+    recipientAddress: string;
     employeeName: string;
+    employeeId: number;
+    clientId: number | null;
+    walkinName: string;
+    walkinPhone: string;
     isWalkin: boolean;
     items: typeof filtered;
   }>();
@@ -488,6 +603,10 @@ export default function Assignments() {
         recipientSub: isWalkin ? (a.walkinPhone ?? "") : (a.client?.connectionId ?? ""),
         recipientAddress: isWalkin ? ((a as any).walkinAddress ?? "") : "",
         employeeName: a.employee?.name ?? "—",
+        employeeId: a.employeeId,
+        clientId: a.clientId ?? null,
+        walkinName: a.walkinName ?? "",
+        walkinPhone: a.walkinPhone ?? "",
         isWalkin,
         items: [],
       });
@@ -497,6 +616,18 @@ export default function Assignments() {
   const filteredGroups = Array.from(groupMap.values()).sort((a, b) =>
     b.installDate.localeCompare(a.installDate)
   );
+
+  // Build payment lookup: groupKey → list of payments
+  // Payment group key matches assignment group key
+  const paymentsByGroup = new Map<string, PaymentRecord[]>();
+  for (const p of payments ?? []) {
+    const recipientKey = p.clientId
+      ? `client:${p.clientId}`
+      : `walkin:${p.walkinName ?? ""}:${p.walkinPhone ?? ""}`;
+    const key = `${p.installDate}|${recipientKey}|${p.employeeId}`;
+    if (!paymentsByGroup.has(key)) paymentsByGroup.set(key, []);
+    paymentsByGroup.get(key)!.push(p);
+  }
 
   const totalActive = (assignments ?? []).filter((a) => a.status === "active").length;
   const totalRevenue = (assignments ?? []).reduce((s, a) => s + (a.amount ?? 0), 0);
@@ -564,16 +695,22 @@ export default function Assignments() {
             const allActive = group.items.every((a) => a.status === "active");
             const allReturned = group.items.every((a) => a.status === "returned");
             const groupStatus = allActive ? "active" : allReturned ? "returned" : "mixed";
-            const groupTotal = group.items.reduce((s, a) => s + (a.amount ? Number(a.amount) : 0), 0);
+            // Use canonical total (all assignments, unfiltered) so filters don't skew due amount
+            const groupTotal = canonicalGroupTotals.get(group.key) ?? 0;
             const freeItems = group.items.filter((a) => a.saleType === "free");
+            const groupPayments = paymentsByGroup.get(group.key) ?? [];
+            const paidAmount = groupPayments.reduce((s, p) => s + p.amount, 0);
+            const dueAmount = Math.max(0, groupTotal - paidAmount);
 
             return (
               <div key={group.key} className="bg-card border rounded-lg overflow-hidden">
                 {/* ── Collapsed header ── */}
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => toggleGroup(group.key)}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+                  onKeyDown={(e) => e.key === "Enter" && toggleGroup(group.key)}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors cursor-pointer select-none"
                 >
                   <span className="text-muted-foreground shrink-0">
                     {isOpen
@@ -616,13 +753,21 @@ export default function Assignments() {
                   </span>
 
                   {/* Employee */}
-                  <span className="text-sm text-muted-foreground shrink-0 w-32 text-right truncate">
+                  <span className="text-sm text-muted-foreground shrink-0 w-28 text-right truncate">
                     {group.employeeName}
                   </span>
 
-                  {/* Total */}
-                  <span className="text-sm font-semibold text-emerald-700 shrink-0 w-20 text-right">
-                    {groupTotal > 0 ? fmtCurrency(groupTotal) : freeItems.length === group.items.length ? "Free" : "—"}
+                  {/* Total / Due */}
+                  <span className="shrink-0 text-right w-36">
+                    <span className="text-sm font-semibold text-emerald-700 block">
+                      {groupTotal > 0 ? fmtCurrency(groupTotal) : freeItems.length === group.items.length ? "Free" : "—"}
+                    </span>
+                    {dueAmount > 0 && (
+                      <span className="text-xs font-medium text-red-600 block">Due: {fmtCurrency(dueAmount)}</span>
+                    )}
+                    {groupTotal > 0 && dueAmount === 0 && paidAmount > 0 && (
+                      <span className="text-xs text-emerald-600 block">✓ Paid</span>
+                    )}
                   </span>
 
                   {/* Status */}
@@ -634,7 +779,34 @@ export default function Assignments() {
                       {groupStatus === "mixed" ? `${group.items.filter(a => a.status === "active").length} active` : groupStatus}
                     </Badge>
                   </span>
-                </button>
+
+                  {/* Pay button — stop propagation so it doesn't toggle accordion */}
+                  {canCreate && groupTotal > 0 && (
+                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        size="sm"
+                        variant={dueAmount > 0 ? "default" : "outline"}
+                        className="h-7 px-2 text-xs gap-1"
+                        onClick={() => setPayDialog({
+                          open: true,
+                          groupKey: group.key,
+                          clientId: group.clientId,
+                          walkinName: group.walkinName,
+                          walkinPhone: group.walkinPhone,
+                          employeeId: group.employeeId,
+                          installDate: group.installDate,
+                          due: dueAmount,
+                          amount: dueAmount > 0 ? String(dueAmount) : "",
+                          method: "cash",
+                          notes: "",
+                        })}
+                      >
+                        <Banknote className="h-3 w-3" />
+                        {dueAmount > 0 ? "Pay" : "Add Payment"}
+                      </Button>
+                    </span>
+                  )}
+                </div>
 
                 {/* ── Expanded rows ── */}
                 {isOpen && (
@@ -697,6 +869,48 @@ export default function Assignments() {
                         ))}
                       </tbody>
                     </table>
+
+                    {/* ── Payment history ── */}
+                    {groupPayments.length > 0 && (
+                      <div className="border-t px-4 py-3 space-y-1.5 bg-muted/5">
+                        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-2">
+                          <Clock className="h-3.5 w-3.5" />
+                          Payment History
+                        </div>
+                        {groupPayments.map((p) => (
+                          <div key={p.id} className="flex items-center gap-3 text-sm">
+                            <span className="text-xs text-muted-foreground w-20 shrink-0">
+                              {new Date(p.createdAt).toLocaleDateString()}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                              {METHOD_LABELS[p.method]}
+                            </span>
+                            <span className="font-semibold text-emerald-700">{fmtCurrency(p.amount)}</span>
+                            {p.notes && <span className="text-xs text-muted-foreground truncate">{p.notes}</span>}
+                            {canDelete && (
+                              <Button size="sm" variant="ghost"
+                                className="ml-auto h-6 w-6 p-0 text-destructive shrink-0"
+                                onClick={() => payDelete.mutate(p.id, {
+                                  onSuccess: () => refetchPayments(),
+                                  onError: () => toast({ title: "Payment মুছতে সমস্যা হয়েছে", variant: "destructive" }),
+                                })}>
+                                <X className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                        <div className="flex justify-between text-xs pt-1.5 border-t mt-1">
+                          <span className="text-muted-foreground">Total paid</span>
+                          <span className="font-semibold text-emerald-700">{fmtCurrency(paidAmount)}</span>
+                        </div>
+                        {dueAmount > 0 && (
+                          <div className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">Remaining due</span>
+                            <span className="font-semibold text-red-600">{fmtCurrency(dueAmount)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -951,6 +1165,120 @@ export default function Assignments() {
               {bulkCreate.isPending
                 ? "Saving..."
                 : `Save (${selectedProductIds.size} product${selectedProductIds.size !== 1 ? "s" : ""})`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Payment Dialog ── */}
+      <Dialog open={!!payDialog?.open} onOpenChange={(open) => !open && setPayDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Banknote className="h-5 w-5 text-emerald-600" />
+              Payment নেওয়া
+            </DialogTitle>
+          </DialogHeader>
+          {payDialog && (
+            <div className="space-y-4">
+              {/* Summary */}
+              <div className="bg-muted/30 rounded-lg px-4 py-3 text-sm space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Recipient</span>
+                  <span className="font-medium">{payDialog.walkinName || `Client #${payDialog.clientId}`}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Remaining due</span>
+                  <span className={`font-semibold ${payDialog.due > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                    {fmtCurrency(payDialog.due)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Amount */}
+              <div className="space-y-1.5">
+                <Label>Amount *</Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    className="pl-8"
+                    value={payDialog.amount}
+                    onChange={(e) => setPayDialog((d) => d ? { ...d, amount: e.target.value } : d)}
+                    placeholder="0"
+                  />
+                </div>
+                {payDialog.due > 0 && (
+                  <div className="flex gap-2 mt-1">
+                    <button type="button" className="text-xs text-blue-600 hover:underline"
+                      onClick={() => setPayDialog((d) => d ? { ...d, amount: String(payDialog.due) } : d)}>
+                      Full due ({fmtCurrency(payDialog.due)})
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Method */}
+              <div className="space-y-1.5">
+                <Label>Payment Method *</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(["cash", "bkash", "nagad", "bank"] as PaymentMethod[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setPayDialog((d) => d ? { ...d, method: m } : d)}
+                      className={`py-2 rounded-lg border text-xs font-medium transition-colors ${
+                        payDialog.method === m
+                          ? "bg-blue-50 border-blue-400 text-blue-700"
+                          : "border-border text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {METHOD_LABELS[m]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Notes */}
+              <div className="space-y-1.5">
+                <Label>Notes (optional)</Label>
+                <Textarea
+                  rows={2}
+                  placeholder="বিশেষ কোনো তথ্য..."
+                  value={payDialog.notes}
+                  onChange={(e) => setPayDialog((d) => d ? { ...d, notes: e.target.value } : d)}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
+            <Button
+              disabled={payCreate.isPending || !payDialog?.amount || Number(payDialog.amount) <= 0}
+              onClick={async () => {
+                if (!payDialog) return;
+                try {
+                  await payCreate.mutateAsync({
+                    clientId: payDialog.clientId,
+                    walkinName: payDialog.walkinName || undefined,
+                    walkinPhone: payDialog.walkinPhone || undefined,
+                    employeeId: payDialog.employeeId,
+                    installDate: payDialog.installDate,
+                    amount: Number(payDialog.amount),
+                    method: payDialog.method,
+                    notes: payDialog.notes || undefined,
+                  });
+                  toast({ title: `${fmtCurrency(Number(payDialog.amount))} payment saved ✓` });
+                  refetchPayments();
+                  setPayDialog(null);
+                } catch (e: any) {
+                  toast({ title: e?.error || "Error saving payment", variant: "destructive" });
+                }
+              }}
+            >
+              {payCreate.isPending ? "Saving..." : "Save Payment"}
             </Button>
           </DialogFooter>
         </DialogContent>

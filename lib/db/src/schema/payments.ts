@@ -1,0 +1,20 @@
+import { pgTable, serial, integer, numeric, text, date, timestamp } from "drizzle-orm/pg-core";
+import { clientsTable } from "./clients";
+import { employeesTable } from "./employees";
+
+export const paymentsTable = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  // Link to group — same keys the frontend uses to group assignments
+  clientId: integer("client_id").references(() => clientsTable.id),
+  walkinName: text("walkin_name"),
+  walkinPhone: text("walkin_phone"),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  installDate: date("install_date", { mode: "string" }).notNull(),
+  // Payment details
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  method: text("method", { enum: ["cash", "bkash", "nagad", "bank"] }).notNull().default("cash"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Payment = typeof paymentsTable.$inferSelect;

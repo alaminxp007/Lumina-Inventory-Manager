@@ -1,0 +1,107 @@
+import { Router, type Request, type Response, type NextFunction } from "express";
+import { db } from "@workspace/db";
+import { paymentsTable, clientsTable, employeesTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { verifyToken } from "./auth";
+
+const router = Router();
+
+// Auth middleware — require valid Bearer token
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  const payload = verifyToken(authHeader.slice(7));
+  if (!payload) {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+  (req as any).user = payload;
+  next();
+}
+
+// GET /payments — list all payments
+router.get("/payments", requireAuth, async (req, res) => {
+  const rows = await db
+    .select()
+    .from(paymentsTable)
+    .orderBy(paymentsTable.createdAt);
+  res.json(rows.map((p) => ({
+    ...p,
+    amount: Number(p.amount),
+  })));
+});
+
+// POST /payments — record a payment for a group
+router.post("/payments", requireAuth, async (req, res) => {
+  const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, method, notes } = req.body as {
+    clientId?: number | null;
+    walkinName?: string;
+    walkinPhone?: string;
+    employeeId: number;
+    installDate: string;
+    amount: number;
+    method: "cash" | "bkash" | "nagad" | "bank";
+    notes?: string;
+  };
+
+  if (!employeeId || !installDate) {
+    return res.status(400).json({ error: "employeeId and installDate are required" });
+  }
+  if (clientId && walkinName) {
+    return res.status(400).json({ error: "Provide either clientId or walkinName, not both" });
+  }
+  if (!clientId && !walkinName) {
+    return res.status(400).json({ error: "Either clientId or walkinName is required" });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(installDate)) {
+    return res.status(400).json({ error: "installDate must be YYYY-MM-DD" });
+  }
+  if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+    return res.status(400).json({ error: "amount must be a positive number" });
+  }
+  if (!["cash", "bkash", "nagad", "bank"].includes(method)) {
+    return res.status(400).json({ error: "method must be cash, bkash, nagad, or bank" });
+  }
+
+  // Verify referenced records exist
+  const [emp] = await db.select({ id: employeesTable.id }).from(employeesTable)
+    .where(eq(employeesTable.id, Number(employeeId))).limit(1);
+  if (!emp) return res.status(400).json({ error: "Employee not found" });
+
+  if (clientId) {
+    const [cli] = await db.select({ id: clientsTable.id }).from(clientsTable)
+      .where(eq(clientsTable.id, Number(clientId))).limit(1);
+    if (!cli) return res.status(400).json({ error: "Client not found" });
+  }
+
+  const [inserted] = await db
+    .insert(paymentsTable)
+    .values({
+      clientId: clientId ? Number(clientId) : null,
+      walkinName: walkinName || null,
+      walkinPhone: walkinPhone || null,
+      employeeId: Number(employeeId),
+      installDate,
+      amount: String(amount),
+      method,
+      notes: notes || null,
+    })
+    .returning();
+
+  res.status(201).json({ ...inserted, amount: Number(inserted.amount) });
+});
+
+// DELETE /payments/:id — remove a payment record (admin/super_admin only)
+router.delete("/payments/:id", requireAuth, async (req, res) => {
+  const user = (req as any).user as { userId: number; role: string };
+  if (!["admin", "super_admin"].includes(user.role)) {
+    return res.status(403).json({ error: "Not authorized" });
+  }
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  await db.delete(paymentsTable).where(eq(paymentsTable.id, id));
+  res.json({ ok: true });
+});
+
+export default router;
