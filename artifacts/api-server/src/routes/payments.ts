@@ -34,14 +34,17 @@ router.get("/payments", requireAuth, async (req, res) => {
 
 // POST /payments — record a payment for a group
 router.post("/payments", requireAuth, async (req, res) => {
-  const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, method, notes } = req.body as {
+  const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, discount, method, accountNumber, transactionId, notes } = req.body as {
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
     employeeId: number;
     installDate: string;
     amount: number;
+    discount?: number;
     method: "cash" | "bkash" | "nagad" | "bank";
+    accountNumber?: string;
+    transactionId?: string;
     notes?: string;
   };
 
@@ -60,8 +63,14 @@ router.post("/payments", requireAuth, async (req, res) => {
   if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
     return res.status(400).json({ error: "amount must be a positive number" });
   }
+  if (discount !== undefined && (isNaN(Number(discount)) || Number(discount) < 0)) {
+    return res.status(400).json({ error: "discount must be a non-negative number" });
+  }
   if (!["cash", "bkash", "nagad", "bank"].includes(method)) {
     return res.status(400).json({ error: "method must be cash, bkash, nagad, or bank" });
+  }
+  if (method !== "cash" && !accountNumber) {
+    return res.status(400).json({ error: "accountNumber is required for non-cash payments" });
   }
 
   // Verify referenced records exist
@@ -84,12 +93,15 @@ router.post("/payments", requireAuth, async (req, res) => {
       employeeId: Number(employeeId),
       installDate,
       amount: String(amount),
+      discount: String(discount ?? 0),
       method,
+      accountNumber: accountNumber || null,
+      transactionId: transactionId || null,
       notes: notes || null,
     })
     .returning();
 
-  res.status(201).json({ ...inserted, amount: Number(inserted.amount) });
+  res.status(201).json({ ...inserted, amount: Number(inserted.amount), discount: Number(inserted.discount) });
 });
 
 // DELETE /payments/:id — remove a payment record (admin/super_admin only)

@@ -12,7 +12,10 @@ export const paymentsTable = pgTable("payments", {
   installDate: date("install_date", { mode: "string" }).notNull(),
   // Payment details
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
   method: text("method", { enum: ["cash", "bkash", "nagad", "bank"] }).notNull().default("cash"),
+  accountNumber: text("account_number"),
+  transactionId: text("transaction_id"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

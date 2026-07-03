@@ -74,7 +74,10 @@ type PaymentRecord = {
   employeeId: number;
   installDate: string;
   amount: number;
+  discount: number;
   method: PaymentMethod;
+  accountNumber: string | null;
+  transactionId: string | null;
   notes: string | null;
   createdAt: string;
 };
@@ -96,7 +99,10 @@ async function createPayment(data: {
   employeeId: number;
   installDate: string;
   amount: number;
+  discount?: number;
   method: PaymentMethod;
+  accountNumber?: string;
+  transactionId?: string;
   notes?: string;
 }): Promise<PaymentRecord> {
   const token = localStorage.getItem("isp_token");
@@ -367,6 +373,7 @@ export default function Assignments() {
   type PayDialogState = {
     open: boolean;
     groupKey: string;
+    recipientName: string;
     clientId: number | null;
     walkinName: string;
     walkinPhone: string;
@@ -374,7 +381,10 @@ export default function Assignments() {
     installDate: string;
     due: number;
     amount: string;
+    discount: string;
     method: PaymentMethod;
+    accountNumber: string;
+    transactionId: string;
     notes: string;
   };
   const [payDialog, setPayDialog] = useState<PayDialogState | null>(null);
@@ -699,7 +709,7 @@ export default function Assignments() {
             const groupTotal = canonicalGroupTotals.get(group.key) ?? 0;
             const freeItems = group.items.filter((a) => a.saleType === "free");
             const groupPayments = paymentsByGroup.get(group.key) ?? [];
-            const paidAmount = groupPayments.reduce((s, p) => s + p.amount, 0);
+            const paidAmount = groupPayments.reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
             const dueAmount = Math.max(0, groupTotal - paidAmount);
 
             return (
@@ -790,6 +800,7 @@ export default function Assignments() {
                         onClick={() => setPayDialog({
                           open: true,
                           groupKey: group.key,
+                          recipientName: group.recipientName,
                           clientId: group.clientId,
                           walkinName: group.walkinName,
                           walkinPhone: group.walkinPhone,
@@ -797,7 +808,10 @@ export default function Assignments() {
                           installDate: group.installDate,
                           due: dueAmount,
                           amount: dueAmount > 0 ? String(dueAmount) : "",
+                          discount: "",
                           method: "cash",
+                          accountNumber: "",
+                          transactionId: "",
                           notes: "",
                         })}
                       >
@@ -878,24 +892,39 @@ export default function Assignments() {
                           Payment History
                         </div>
                         {groupPayments.map((p) => (
-                          <div key={p.id} className="flex items-center gap-3 text-sm">
-                            <span className="text-xs text-muted-foreground w-20 shrink-0">
-                              {new Date(p.createdAt).toLocaleDateString()}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-                              {METHOD_LABELS[p.method]}
-                            </span>
-                            <span className="font-semibold text-emerald-700">{fmtCurrency(p.amount)}</span>
-                            {p.notes && <span className="text-xs text-muted-foreground truncate">{p.notes}</span>}
-                            {canDelete && (
-                              <Button size="sm" variant="ghost"
-                                className="ml-auto h-6 w-6 p-0 text-destructive shrink-0"
-                                onClick={() => payDelete.mutate(p.id, {
-                                  onSuccess: () => refetchPayments(),
-                                  onError: () => toast({ title: "Payment মুছতে সমস্যা হয়েছে", variant: "destructive" }),
-                                })}>
-                                <X className="h-3 w-3" />
-                              </Button>
+                          <div key={p.id} className="space-y-0.5">
+                            <div className="flex items-center gap-3 text-sm">
+                              <span className="text-xs text-muted-foreground w-20 shrink-0">
+                                {new Date(p.createdAt).toLocaleDateString()}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                {METHOD_LABELS[p.method]}
+                              </span>
+                              <span className="font-semibold text-emerald-700">
+                                {fmtCurrency(p.amount)}
+                                {(p.discount ?? 0) > 0 && (
+                                  <span className="ml-1 text-[11px] text-amber-600 font-normal">
+                                    +{fmtCurrency(p.discount)} disc
+                                  </span>
+                                )}
+                              </span>
+                              {p.notes && <span className="text-xs text-muted-foreground truncate">{p.notes}</span>}
+                              {canDelete && (
+                                <Button size="sm" variant="ghost"
+                                  className="ml-auto h-6 w-6 p-0 text-destructive shrink-0"
+                                  onClick={() => payDelete.mutate(p.id, {
+                                    onSuccess: () => refetchPayments(),
+                                    onError: () => toast({ title: "Payment মুছতে সমস্যা হয়েছে", variant: "destructive" }),
+                                  })}>
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
+                            {p.accountNumber && (
+                              <p className="text-[11px] text-muted-foreground pl-[6.5rem]">
+                                Acct: {p.accountNumber}
+                                {p.transactionId && <span className="ml-2">TXN: {p.transactionId}</span>}
+                              </p>
                             )}
                           </div>
                         ))}
@@ -1179,98 +1208,183 @@ export default function Assignments() {
               Payment নেওয়া
             </DialogTitle>
           </DialogHeader>
-          {payDialog && (
-            <div className="space-y-4">
-              {/* Summary */}
-              <div className="bg-muted/30 rounded-lg px-4 py-3 text-sm space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Recipient</span>
-                  <span className="font-medium">{payDialog.walkinName || `Client #${payDialog.clientId}`}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Remaining due</span>
-                  <span className={`font-semibold ${payDialog.due > 0 ? "text-red-600" : "text-emerald-600"}`}>
-                    {fmtCurrency(payDialog.due)}
-                  </span>
-                </div>
-              </div>
+          {payDialog && (() => {
+            const amt = Number(payDialog.amount) || 0;
+            const disc = Number(payDialog.discount) || 0;
+            const totalCredited = amt + disc;
+            const newDue = Math.max(0, payDialog.due - totalCredited);
+            const isFullyPaid = newDue === 0 && totalCredited > 0;
+            const needsAcctFields = payDialog.method !== "cash";
+            const isSuperAdmin = user?.role === "super_admin";
+            const canSave = amt > 0 &&
+              (!needsAcctFields || payDialog.accountNumber.trim().length > 0);
 
-              {/* Amount */}
-              <div className="space-y-1.5">
-                <Label>Amount *</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    className="pl-8"
-                    value={payDialog.amount}
-                    onChange={(e) => setPayDialog((d) => d ? { ...d, amount: e.target.value } : d)}
-                    placeholder="0"
-                  />
+            return (
+              <div className="space-y-4">
+                {/* Recipient & due */}
+                <div className="bg-muted/30 rounded-lg px-4 py-3 text-sm space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Recipient</span>
+                    <span className="font-medium">{payDialog.recipientName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Remaining due</span>
+                    <span className={`font-semibold ${payDialog.due > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                      {fmtCurrency(payDialog.due)}
+                    </span>
+                  </div>
                 </div>
-                {payDialog.due > 0 && (
-                  <div className="flex gap-2 mt-1">
+
+                {/* Amount */}
+                <div className="space-y-1.5">
+                  <Label>Amount *</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
+                    <Input
+                      type="number" min={1} step={1} className="pl-8"
+                      value={payDialog.amount}
+                      onChange={(e) => setPayDialog((d) => d ? { ...d, amount: e.target.value } : d)}
+                      placeholder="0"
+                    />
+                  </div>
+                  {payDialog.due > 0 && (
                     <button type="button" className="text-xs text-blue-600 hover:underline"
                       onClick={() => setPayDialog((d) => d ? { ...d, amount: String(payDialog.due) } : d)}>
                       Full due ({fmtCurrency(payDialog.due)})
                     </button>
+                  )}
+                </div>
+
+                {/* Discount — super_admin only */}
+                {isSuperAdmin && (
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1.5">
+                      Discount
+                      <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">Super Admin</span>
+                    </Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
+                      <Input
+                        type="number" min={0} step={1} className="pl-8"
+                        value={payDialog.discount}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, discount: e.target.value } : d)}
+                        placeholder="0"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Discount + Amount একসাথে due থেকে কাটা হবে</p>
+                  </div>
+                )}
+
+                {/* Payment Method */}
+                <div className="space-y-1.5">
+                  <Label>Payment Method *</Label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(["cash", "bkash", "nagad", "bank"] as PaymentMethod[]).map((m) => (
+                      <button key={m} type="button"
+                        onClick={() => setPayDialog((d) => d ? { ...d, method: m, accountNumber: "", transactionId: "" } : d)}
+                        className={`py-2 rounded-lg border text-xs font-medium transition-colors ${
+                          payDialog.method === m
+                            ? "bg-blue-50 border-blue-400 text-blue-700"
+                            : "border-border text-muted-foreground hover:bg-muted"
+                        }`}>
+                        {METHOD_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Account number + Transaction ID (non-cash only) */}
+                {needsAcctFields && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label>Account Number *</Label>
+                      <Input
+                        placeholder={payDialog.method === "bank" ? "Bank account / routing number" : `${METHOD_LABELS[payDialog.method]} account number`}
+                        value={payDialog.accountNumber}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, accountNumber: e.target.value } : d)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Transaction ID (optional)</Label>
+                      <Input
+                        placeholder="TXN / reference number"
+                        value={payDialog.transactionId}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, transactionId: e.target.value } : d)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Notes */}
+                <div className="space-y-1.5">
+                  <Label>Notes (optional)</Label>
+                  <Textarea rows={2} placeholder="বিশেষ কোনো তথ্য..."
+                    value={payDialog.notes}
+                    onChange={(e) => setPayDialog((d) => d ? { ...d, notes: e.target.value } : d)}
+                  />
+                </div>
+
+                {/* Payment summary */}
+                {(amt > 0 || disc > 0) && (
+                  <div className={`rounded-lg border px-4 py-3 text-sm space-y-1.5 ${isFullyPaid ? "bg-emerald-50 border-emerald-200" : "bg-blue-50 border-blue-200"}`}>
+                    <p className={`text-xs font-semibold mb-1 ${isFullyPaid ? "text-emerald-700" : "text-blue-700"}`}>
+                      Payment Summary
+                    </p>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Cash / Transfer amount</span>
+                      <span className="font-medium">{fmtCurrency(amt)}</span>
+                    </div>
+                    {disc > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-amber-700">Discount</span>
+                        <span className="font-medium text-amber-700">+ {fmtCurrency(disc)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-xs border-t pt-1.5 mt-0.5">
+                      <span className="font-medium">Total credited</span>
+                      <span className="font-semibold">{fmtCurrency(totalCredited)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Due after this payment</span>
+                      <span className={`font-semibold ${isFullyPaid ? "text-emerald-600" : "text-red-600"}`}>
+                        {isFullyPaid ? "✓ Fully Paid" : fmtCurrency(newDue)}
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
-
-              {/* Method */}
-              <div className="space-y-1.5">
-                <Label>Payment Method *</Label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(["cash", "bkash", "nagad", "bank"] as PaymentMethod[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setPayDialog((d) => d ? { ...d, method: m } : d)}
-                      className={`py-2 rounded-lg border text-xs font-medium transition-colors ${
-                        payDialog.method === m
-                          ? "bg-blue-50 border-blue-400 text-blue-700"
-                          : "border-border text-muted-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {METHOD_LABELS[m]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <Label>Notes (optional)</Label>
-                <Textarea
-                  rows={2}
-                  placeholder="বিশেষ কোনো তথ্য..."
-                  value={payDialog.notes}
-                  onChange={(e) => setPayDialog((d) => d ? { ...d, notes: e.target.value } : d)}
-                />
-              </div>
-            </div>
-          )}
+            );
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
             <Button
-              disabled={payCreate.isPending || !payDialog?.amount || Number(payDialog.amount) <= 0}
+              disabled={payCreate.isPending || (() => {
+                if (!payDialog) return true;
+                const amt = Number(payDialog.amount) || 0;
+                if (amt <= 0) return true;
+                if (payDialog.method !== "cash" && !payDialog.accountNumber.trim()) return true;
+                return false;
+              })()}
               onClick={async () => {
                 if (!payDialog) return;
                 try {
+                  const amt = Number(payDialog.amount);
+                  const disc = Number(payDialog.discount) || 0;
                   await payCreate.mutateAsync({
                     clientId: payDialog.clientId,
                     walkinName: payDialog.walkinName || undefined,
                     walkinPhone: payDialog.walkinPhone || undefined,
                     employeeId: payDialog.employeeId,
                     installDate: payDialog.installDate,
-                    amount: Number(payDialog.amount),
+                    amount: amt,
+                    discount: disc > 0 ? disc : undefined,
                     method: payDialog.method,
+                    accountNumber: payDialog.accountNumber.trim() || undefined,
+                    transactionId: payDialog.transactionId.trim() || undefined,
                     notes: payDialog.notes || undefined,
                   });
-                  toast({ title: `${fmtCurrency(Number(payDialog.amount))} payment saved ✓` });
+                  const totalCredited = amt + disc;
+                  toast({ title: `${fmtCurrency(totalCredited)} credited ✓` });
                   refetchPayments();
                   setPayDialog(null);
                 } catch (e: any) {
