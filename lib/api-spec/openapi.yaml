@@ -1458,6 +1458,17 @@ components:
           type: ["string", "null"]
 
     # Dashboard schemas
+    LowStockItem:
+      type: object
+      required: [subCategory, parentCategory, count]
+      properties:
+        subCategory:
+          type: string
+        parentCategory:
+          type: string
+        count:
+          type: integer
+
     DashboardStats:
       type: object
       required: [totalProducts, inStock, assigned, sold, damaged, totalClients, activeClients, totalEmployees, paidAssignments, freeAssignments]
@@ -1482,6 +1493,10 @@ components:
           type: integer
         freeAssignments:
           type: integer
+        lowStock:
+          type: array
+          items:
+            $ref: "#/components/schemas/LowStockItem"
 
     MonthlyInstall:
       type: object

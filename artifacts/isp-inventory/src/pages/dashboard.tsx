@@ -70,7 +70,7 @@ export default function Dashboard() {
   const statsAny = stats as any;
   const totalRevenue: number = statsAny?.totalRevenue ?? 0;
   const walkinAssignments: number = statsAny?.walkinAssignments ?? 0;
-  const lowStock: { subCategory: string; count: number }[] = statsAny?.lowStock ?? [];
+  const lowStock: { subCategory: string; parentCategory: string; count: number }[] = statsAny?.lowStock ?? [];
 
   return (
     <div className="space-y-6">
@@ -191,7 +191,9 @@ export default function Dashboard() {
               <div className="space-y-2">
                 {lowStock.map((item) => (
                   <div key={item.subCategory} className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground truncate">{item.subCategory}</span>
+                    <span className="text-xs text-muted-foreground truncate">
+                      {item.parentCategory ? `${item.parentCategory} › ${item.subCategory}` : item.subCategory}
+                    </span>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                       item.count <= 2 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
                     }`}>

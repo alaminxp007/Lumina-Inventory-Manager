@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { productsTable, clientsTable, employeesTable, assignmentsTable } from "@workspace/db";
+import { productsTable, clientsTable, employeesTable, assignmentsTable, productCategoriesTable } from "@workspace/db";
 import { eq, sql, and, gte } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 const router = Router();
 
@@ -38,15 +39,20 @@ router.get("/dashboard/stats", async (_req, res) => {
     })
     .from(assignmentsTable);
 
-  // Low stock: products with status = in_stock, grouped by subCategory
+  // Low stock: products with status = in_stock, grouped by subCategory + parent category name
+  const subCat = alias(productCategoriesTable, "sub_cat");
+  const parentCat = alias(productCategoriesTable, "parent_cat");
   const lowStockRows = await db
     .select({
       subCategory: productsTable.subCategory,
+      parentCategory: parentCat.name,
       count: sql<number>`count(*)`,
     })
     .from(productsTable)
+    .leftJoin(subCat, eq(productsTable.subCategoryId, subCat.id))
+    .leftJoin(parentCat, eq(subCat.parentId, parentCat.id))
     .where(eq(productsTable.status, "in_stock"))
-    .groupBy(productsTable.subCategory)
+    .groupBy(productsTable.subCategory, parentCat.name)
     .orderBy(sql`count(*) asc`)
     .limit(5);
 
@@ -63,7 +69,7 @@ router.get("/dashboard/stats", async (_req, res) => {
     freeAssignments: Number(assignmentStats?.freeAssignments ?? 0),
     totalRevenue: Number(assignmentStats?.totalRevenue ?? 0),
     walkinAssignments: Number(assignmentStats?.walkinAssignments ?? 0),
-    lowStock: lowStockRows.map((r) => ({ subCategory: r.subCategory ?? "Uncategorized", count: Number(r.count) })),
+    lowStock: lowStockRows.map((r) => ({ subCategory: r.subCategory ?? "Uncategorized", parentCategory: r.parentCategory ?? "", count: Number(r.count) })),
   });
 });
 

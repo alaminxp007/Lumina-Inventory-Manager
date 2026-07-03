@@ -5,6 +5,7 @@
  * ISP Inventory Management System API
  * OpenAPI spec version: 0.1.0
  */
+import type { LowStockItem } from './lowStockItem';
 
 export interface DashboardStats {
   totalProducts: number;
@@ -17,4 +18,5 @@ export interface DashboardStats {
   totalEmployees: number;
   paidAssignments: number;
   freeAssignments: number;
+  lowStock?: LowStockItem[];
 }

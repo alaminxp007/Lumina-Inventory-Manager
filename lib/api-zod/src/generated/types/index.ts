@@ -44,6 +44,7 @@ export * from './listClientsParams';
 export * from './listEmployeesParams';
 export * from './listProductsParams';
 export * from './loginInput';
+export * from './lowStockItem';
 export * from './monthlyInstall';
 export * from './product';
 export * from './productCategory';

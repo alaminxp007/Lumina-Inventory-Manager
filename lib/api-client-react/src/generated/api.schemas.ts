@@ -627,6 +627,12 @@ export interface AssignmentUpdate {
   notes?: string | null;
 }
 
+export interface LowStockItem {
+  subCategory: string;
+  parentCategory: string;
+  count: number;
+}
+
 export interface DashboardStats {
   totalProducts: number;
   inStock: number;
@@ -638,6 +644,7 @@ export interface DashboardStats {
   totalEmployees: number;
   paidAssignments: number;
   freeAssignments: number;
+  lowStock?: LowStockItem[];
 }
 
 export interface MonthlyInstall {

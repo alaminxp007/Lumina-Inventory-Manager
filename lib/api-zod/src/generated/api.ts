@@ -1076,7 +1076,12 @@ export const GetDashboardStatsResponse = zod.object({
   "activeClients": zod.number(),
   "totalEmployees": zod.number(),
   "paidAssignments": zod.number(),
-  "freeAssignments": zod.number()
+  "freeAssignments": zod.number(),
+  "lowStock": zod.array(zod.object({
+  "subCategory": zod.string(),
+  "parentCategory": zod.string(),
+  "count": zod.number()
+})).optional()
 })
 
 
