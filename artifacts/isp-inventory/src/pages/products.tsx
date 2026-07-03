@@ -1646,17 +1646,19 @@ export default function Products() {
           value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
-      {/* Product Summary */}
+      {/* Summary panels — side by side */}
       {existingProducts && existingProducts.length > 0 && (
-        <EquipmentSummaryPanel products={existingProducts} />
-      )}
-
-      {/* Fiber Summary */}
-      {existingProducts && existingProducts.length > 0 && (
-        <FiberSummaryPanel
-          products={existingProducts}
-          onRefresh={() => qc.invalidateQueries({ queryKey: ["/api/products"] })}
-        />
+        <div className="flex gap-4 items-start">
+          <div className="flex-1 min-w-0">
+            <EquipmentSummaryPanel products={existingProducts} />
+          </div>
+          <div className="w-80 shrink-0">
+            <FiberSummaryPanel
+              products={existingProducts}
+              onRefresh={() => qc.invalidateQueries({ queryKey: ["/api/products"] })}
+            />
+          </div>
+        </div>
       )}
 
       {/* Purchase entries list */}
