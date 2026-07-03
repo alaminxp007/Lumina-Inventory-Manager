@@ -40,26 +40,23 @@ function KpiCard({
   loading?: boolean;
 }) {
   return (
-    <div className={cn("rounded-xl p-4 flex flex-col justify-between gap-2 shadow-sm relative overflow-hidden", gradient)}>
-      {/* faint large icon watermark */}
-      <Icon className="absolute -right-3 -bottom-3 h-24 w-24 text-white/10 pointer-events-none" />
-
+    <div className={cn("rounded-xl p-3 flex flex-col justify-between gap-1.5 shadow-sm", gradient)}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-[11px] font-semibold text-white/75 uppercase tracking-widest leading-tight">
           {label}
         </span>
-        <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-          <Icon className="h-5 w-5 text-white" />
+        <div className="h-8 w-8 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+          <Icon className="h-4 w-4 text-white" />
         </div>
       </div>
 
       <div>
         {loading ? (
-          <Skeleton className="h-9 w-24 mb-1 bg-white/20" />
+          <Skeleton className="h-7 w-24 mb-1 bg-white/20" />
         ) : (
-          <p className="text-3xl font-bold tracking-tight text-white">{value ?? "—"}</p>
+          <p className="text-2xl font-bold tracking-tight text-white">{value ?? "—"}</p>
         )}
-        {sub && <p className="text-xs text-white/65 mt-1">{sub}</p>}
+        {sub && <p className="text-xs text-white/65 mt-0.5">{sub}</p>}
       </div>
     </div>
   );
@@ -147,7 +144,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
         {/* Revenue — gradient hero */}
-        <div className="sm:col-span-2 lg:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-5 text-white shadow-sm flex flex-col gap-3">
+        <div className="sm:col-span-2 lg:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-3 text-white shadow-sm flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-widest opacity-80">
               Total Revenue
@@ -158,11 +155,11 @@ export default function Dashboard() {
           </div>
           <div>
             {loading ? (
-              <Skeleton className="h-9 w-28 bg-white/20" />
+              <Skeleton className="h-7 w-28 bg-white/20" />
             ) : (
-              <p className="text-3xl font-bold tracking-tight">{fmtCurrency(totalRevenue)}</p>
+              <p className="text-2xl font-bold tracking-tight">{fmtCurrency(totalRevenue)}</p>
             )}
-            <p className="text-xs opacity-70 mt-1">
+            <p className="text-xs opacity-70 mt-0.5">
               {stats ? `${stats.paidAssignments} paid assignment${stats.paidAssignments !== 1 ? "s" : ""}` : ""}
             </p>
           </div>
