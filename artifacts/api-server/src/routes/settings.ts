@@ -2,6 +2,31 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { appSettingsTable } from "@workspace/db";
 import { inArray } from "drizzle-orm";
+import multer from "multer";
+import path from "path";
+import { fileURLToPath } from "url";
+import { randomBytes } from "crypto";
+import fs from "fs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const UPLOADS_DIR = path.join(__dirname, "../uploads");
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || ".png";
+    cb(null, `logo_${randomBytes(6).toString("hex")}${ext}`);
+  },
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  },
+});
 
 const router = Router();
 
@@ -58,6 +83,30 @@ router.put("/settings", async (req, res) => {
   }
 
   res.json({ ok: true });
+});
+
+// POST /settings/logo/upload — upload a logo image, save URL to settings
+router.post("/settings/logo/upload", (req, res, next) => {
+  upload.single("logo")(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || "Upload failed" });
+    }
+    next();
+  });
+}, async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "No file uploaded" });
+  }
+
+  // Store as a root-relative path — works through Replit's /api proxy in all environments
+  const relativeUrl = `/api/uploads/${req.file.filename}`;
+
+  await db
+    .insert(appSettingsTable)
+    .values({ key: "logo_url", value: relativeUrl })
+    .onConflictDoUpdate({ target: appSettingsTable.key, set: { value: relativeUrl } });
+
+  res.json({ url: relativeUrl });
 });
 
 // POST /settings/telegram/test — send a test notification

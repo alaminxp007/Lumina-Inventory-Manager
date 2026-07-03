@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { Bell, Building2, Loader2, Send, ImageIcon } from "lucide-react";
+import { Bell, Building2, Loader2, Send, ImageIcon, Upload, X } from "lucide-react";
 
 type AppSettings = {
   company_name: string;
@@ -33,6 +33,8 @@ export default function SettingsGeneral() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [companyName, setCompanyName] = useState("Lumina");
   const [logoUrl, setLogoUrl] = useState("");
@@ -70,6 +72,24 @@ export default function SettingsGeneral() {
       toast({ title: "Failed to save", variant: "destructive" });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function uploadLogo(file: File) {
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("logo", file);
+      const res = await fetch(`/api/settings/logo/upload`, { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      setLogoUrl(data.url);
+      toast({ title: "Logo uploaded!" });
+      window.dispatchEvent(new CustomEvent("app-settings-changed"));
+    } catch (e: any) {
+      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -116,28 +136,77 @@ export default function SettingsGeneral() {
             <p className="text-xs text-muted-foreground">Shown in the sidebar and login page.</p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label className="flex items-center gap-1.5">
-              <ImageIcon className="h-3.5 w-3.5" /> Logo URL <span className="text-muted-foreground font-normal">(optional)</span>
+              <ImageIcon className="h-3.5 w-3.5" /> Logo <span className="text-muted-foreground font-normal">(optional)</span>
             </Label>
+
+            {/* Upload button + preview */}
+            <div className="flex items-center gap-3">
+              {logoUrl ? (
+                <div className="relative group">
+                  <img
+                    src={logoUrl}
+                    alt="Logo"
+                    className="h-14 w-14 rounded-xl object-contain border-2 border-border bg-muted/20 p-1"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLogoUrl("")}
+                    className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="h-14 w-14 rounded-xl border-2 border-dashed border-border bg-muted/20 flex items-center justify-center text-muted-foreground">
+                  <ImageIcon className="h-6 w-6" />
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadLogo(file);
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="h-8 text-xs"
+                >
+                  {uploading
+                    ? <><Loader2 className="h-3 w-3 mr-1.5 animate-spin" />Uploading…</>
+                    : <><Upload className="h-3 w-3 mr-1.5" />Upload file</>}
+                </Button>
+                <span className="text-[11px] text-muted-foreground">PNG, JPG, SVG · max 2 MB</span>
+              </div>
+            </div>
+
+            {/* OR paste URL */}
+            <div className="flex items-center gap-2 pt-1">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-[10px] text-muted-foreground uppercase tracking-wide">or paste URL</span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
             <Input
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
               placeholder="https://example.com/logo.png"
               type="url"
+              className="text-xs h-8"
             />
-            {logoUrl && (
-              <div className="mt-2 flex items-center gap-3">
-                <img
-                  src={logoUrl}
-                  alt="Logo preview"
-                  className="h-10 w-10 rounded-lg object-contain border bg-muted/30"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                />
-                <span className="text-xs text-muted-foreground">Preview</span>
-              </div>
-            )}
-            <p className="text-xs text-muted-foreground">Paste a public image URL. Shown in the sidebar instead of the default icon.</p>
+            <p className="text-xs text-muted-foreground">Shown in the sidebar instead of the default icon.</p>
           </div>
         </div>
 
