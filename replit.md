@@ -22,8 +22,9 @@ This installs dependencies, pushes the DB schema, and seeds default accounts. Af
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
-- `pnpm --filter @workspace/isp-inventory run dev` — run the frontend (port 3000)
+- `PORT=8080 pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `PORT=3000 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev` — run the frontend (port 3000)
+- In practice, use the configured workflows — they inject the required env vars automatically.
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
