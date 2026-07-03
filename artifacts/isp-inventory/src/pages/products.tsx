@@ -337,6 +337,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
   onEditSaved: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [grouped, setGrouped] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
 
@@ -457,83 +458,227 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
 
       {expanded && (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-t border-b bg-muted/10 text-muted-foreground">
-                <th className="text-left px-4 py-2 font-medium">Product / Brand / Model</th>
-                <th className="text-left px-4 py-2 font-medium">Type / Category</th>
-                <th className="text-left px-4 py-2 font-medium">Condition</th>
-                <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
-                <th className="text-right px-4 py-2 font-medium">Buy</th>
-                <th className="text-right px-4 py-2 font-medium">Sell</th>
-                <th className="text-right px-4 py-2 font-medium">Profit</th>
-                <th className="text-left px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entry.products.map((p) => {
-                const pProfit = (p.salePrice ?? 0) - (p.purchasePrice ?? 0);
-                return (
-                  <tr key={p.id} className="border-b last:border-0 hover:bg-muted/10">
-                    <td className="px-4 py-2.5">
-                      <div className="font-medium text-sm">{p.name}</div>
-                      {(p.brand || p.model) && (
-                        <div className="text-muted-foreground">{[p.brand, p.model].filter(Boolean).join(" · ")}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex flex-wrap gap-1">
-                        <Badge variant="outline" className="capitalize text-[10px] px-1.5">{p.category}</Badge>
-                        {getCatName(p.categoryId) && (
-                          <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(p.categoryId)}</Badge>
+          {/* View toggle */}
+          <div className="flex items-center justify-end gap-2 px-4 py-1.5 border-t bg-muted/5">
+            <span className="text-[11px] text-muted-foreground">View:</span>
+            <button
+              onClick={() => setGrouped(true)}
+              className={`text-[11px] px-2 py-0.5 rounded font-medium transition-colors ${grouped ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Grouped
+            </button>
+            <button
+              onClick={() => setGrouped(false)}
+              className={`text-[11px] px-2 py-0.5 rounded font-medium transition-colors ${!grouped ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Individual
+            </button>
+          </div>
+
+          {grouped ? (
+            /* ── Grouped view ── */
+            (() => {
+              type GroupKey = string;
+              type Group = {
+                name: string; brand: string | null; model: string | null;
+                category: string; categoryId: number | null; subCategoryId: number | null;
+                condition: string; purchasePrice: number; salePrice: number;
+                statuses: Record<string, number>; qty: number;
+                serials: string[];
+              };
+              const groups = new Map<GroupKey, Group>();
+              for (const p of entry.products) {
+                const key = [
+                  p.name, p.brand ?? "", p.model ?? "",
+                  p.condition ?? "", p.purchasePrice ?? 0, p.salePrice ?? 0,
+                ].join("|").toLowerCase();
+                if (!groups.has(key)) {
+                  groups.set(key, {
+                    name: p.name, brand: p.brand ?? null, model: p.model ?? null,
+                    category: p.category, categoryId: p.categoryId ?? null,
+                    subCategoryId: p.subCategoryId ?? null,
+                    condition: p.condition ?? "new",
+                    purchasePrice: p.purchasePrice ?? 0,
+                    salePrice: p.salePrice ?? 0,
+                    statuses: {}, qty: 0, serials: [],
+                  });
+                }
+                const g = groups.get(key)!;
+                g.qty++;
+                const st = p.status ?? "in_stock";
+                g.statuses[st] = (g.statuses[st] ?? 0) + 1;
+                if (p.serialNumber) g.serials.push(p.serialNumber);
+              }
+              const rows = Array.from(groups.values());
+              return (
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/10 text-muted-foreground">
+                      <th className="text-left px-4 py-2 font-medium">Product / Brand / Model</th>
+                      <th className="text-left px-4 py-2 font-medium">Type / Category</th>
+                      <th className="text-left px-4 py-2 font-medium">Condition</th>
+                      <th className="text-right px-4 py-2 font-medium">Qty</th>
+                      <th className="text-right px-4 py-2 font-medium">Buy (ea)</th>
+                      <th className="text-right px-4 py-2 font-medium">Sell (ea)</th>
+                      <th className="text-right px-4 py-2 font-medium">Total Buy</th>
+                      <th className="text-right px-4 py-2 font-medium">Total Profit</th>
+                      <th className="text-left px-4 py-2 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((g, i) => {
+                      const gProfit = (g.salePrice - g.purchasePrice) * g.qty;
+                      return (
+                        <tr key={i} className="border-b last:border-0 hover:bg-muted/10">
+                          <td className="px-4 py-2.5">
+                            <div className="font-medium">{g.name}</div>
+                            {(g.brand || g.model) && (
+                              <div className="text-muted-foreground">{[g.brand, g.model].filter(Boolean).join(" · ")}</div>
+                            )}
+                            {g.serials.length > 0 && (
+                              <div className="text-muted-foreground font-mono text-[10px] mt-0.5 leading-relaxed">
+                                {g.serials.join(", ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant="outline" className="capitalize text-[10px] px-1.5">{g.category}</Badge>
+                              {getCatName(g.categoryId) && (
+                                <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(g.categoryId)}</Badge>
+                              )}
+                              {getCatName(g.subCategoryId) && (
+                                <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
+                                  {getCatName(g.subCategoryId)}
+                                </Badge>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                              g.condition === "used"
+                                ? "bg-orange-50 text-orange-700 border-orange-200"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            }`}>
+                              {g.condition === "used" ? "Used" : "New"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-bold text-primary">{g.qty}</td>
+                          <td className="px-4 py-2.5 text-right">{fmtCurrency(g.purchasePrice)}</td>
+                          <td className="px-4 py-2.5 text-right">{fmtCurrency(g.salePrice)}</td>
+                          <td className="px-4 py-2.5 text-right font-medium">{fmtCurrency(g.purchasePrice * g.qty)}</td>
+                          <td className={`px-4 py-2.5 text-right font-medium ${gProfit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                            {gProfit >= 0 ? "+" : ""}{fmtCurrency(gProfit)}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap gap-1">
+                              {Object.entries(g.statuses).map(([st, cnt]) => (
+                                <span key={st} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[st] ?? ""}`}>
+                                  {cnt > 1 && <span className="font-bold">{cnt}×</span>}
+                                  {st.replace("_", " ")}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t bg-muted/20 font-semibold text-xs">
+                      <td colSpan={3} className="px-4 py-2 text-muted-foreground">{entry.products.length} products total ({rows.length} {rows.length === 1 ? "type" : "types"})</td>
+                      <td className="px-4 py-2 text-right text-primary">{entry.products.length}</td>
+                      <td colSpan={2} />
+                      <td className="px-4 py-2 text-right">{fmtCurrency(totalBuy)}</td>
+                      <td className={`px-4 py-2 text-right ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                        {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              );
+            })()
+          ) : (
+            /* ── Individual view ── */
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b bg-muted/10 text-muted-foreground">
+                  <th className="text-left px-4 py-2 font-medium">Product / Brand / Model</th>
+                  <th className="text-left px-4 py-2 font-medium">Type / Category</th>
+                  <th className="text-left px-4 py-2 font-medium">Condition</th>
+                  <th className="text-left px-4 py-2 font-medium">Serial / MAC</th>
+                  <th className="text-right px-4 py-2 font-medium">Buy</th>
+                  <th className="text-right px-4 py-2 font-medium">Sell</th>
+                  <th className="text-right px-4 py-2 font-medium">Profit</th>
+                  <th className="text-left px-4 py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entry.products.map((p) => {
+                  const pProfit = (p.salePrice ?? 0) - (p.purchasePrice ?? 0);
+                  return (
+                    <tr key={p.id} className="border-b last:border-0 hover:bg-muted/10">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-sm">{p.name}</div>
+                        {(p.brand || p.model) && (
+                          <div className="text-muted-foreground">{[p.brand, p.model].filter(Boolean).join(" · ")}</div>
                         )}
-                        {getCatName(p.subCategoryId) && (
-                          <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
-                            {getCatName(p.subCategoryId)}
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
-                        p.condition === "used"
-                          ? "bg-orange-50 text-orange-700 border-orange-200"
-                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      }`}>
-                        {p.condition === "used" ? "Used" : "New"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono">
-                      {p.serialNumber ? <div>{p.serialNumber}</div> : <span className="text-muted-foreground">—</span>}
-                      {p.macAddress && <div className="text-muted-foreground text-[10px]">{p.macAddress}</div>}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">{fmtCurrency(p.purchasePrice ?? 0)}</td>
-                    <td className="px-4 py-2.5 text-right">{fmtCurrency(p.salePrice ?? 0)}</td>
-                    <td className={`px-4 py-2.5 text-right font-medium ${pProfit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
-                      {pProfit >= 0 ? "+" : ""}{fmtCurrency(pProfit)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[p.status ?? "in_stock"]}`}>
-                        {(p.status ?? "in_stock").replace("_", " ")}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            {/* Totals row */}
-            <tfoot>
-              <tr className="border-t bg-muted/20 font-semibold text-xs">
-                <td colSpan={4} className="px-4 py-2 text-muted-foreground">{entry.products.length} products total</td>
-                <td className="px-4 py-2 text-right">{fmtCurrency(totalBuy)}</td>
-                <td className="px-4 py-2 text-right">{fmtCurrency(totalSell)}</td>
-                <td className={`px-4 py-2 text-right ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
-                  {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex flex-wrap gap-1">
+                          <Badge variant="outline" className="capitalize text-[10px] px-1.5">{p.category}</Badge>
+                          {getCatName(p.categoryId) && (
+                            <Badge variant="secondary" className="text-[10px] px-1.5">{getCatName(p.categoryId)}</Badge>
+                          )}
+                          {getCatName(p.subCategoryId) && (
+                            <Badge className="text-[10px] px-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/10">
+                              {getCatName(p.subCategoryId)}
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                          p.condition === "used"
+                            ? "bg-orange-50 text-orange-700 border-orange-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}>
+                          {p.condition === "used" ? "Used" : "New"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono">
+                        {p.serialNumber ? <div>{p.serialNumber}</div> : <span className="text-muted-foreground">—</span>}
+                        {p.macAddress && <div className="text-muted-foreground text-[10px]">{p.macAddress}</div>}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">{fmtCurrency(p.purchasePrice ?? 0)}</td>
+                      <td className="px-4 py-2.5 text-right">{fmtCurrency(p.salePrice ?? 0)}</td>
+                      <td className={`px-4 py-2.5 text-right font-medium ${pProfit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                        {pProfit >= 0 ? "+" : ""}{fmtCurrency(pProfit)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${STATUS_COLORS[p.status ?? "in_stock"]}`}>
+                          {(p.status ?? "in_stock").replace("_", " ")}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t bg-muted/20 font-semibold text-xs">
+                  <td colSpan={4} className="px-4 py-2 text-muted-foreground">{entry.products.length} products total</td>
+                  <td className="px-4 py-2 text-right">{fmtCurrency(totalBuy)}</td>
+                  <td className="px-4 py-2 text-right">{fmtCurrency(totalSell)}</td>
+                  <td className={`px-4 py-2 text-right ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                    {profit >= 0 ? "+" : ""}{fmtCurrency(profit)}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          )}
+
           {entry.notes && (
             <div className="px-4 py-2 text-xs text-muted-foreground border-t bg-muted/5">📝 {entry.notes}</div>
           )}
