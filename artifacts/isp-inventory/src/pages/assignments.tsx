@@ -1216,8 +1216,8 @@ export default function Assignments() {
             const isFullyPaid = newDue === 0 && totalCredited > 0;
             const needsAcctFields = payDialog.method !== "cash";
             const isSuperAdmin = user?.role === "super_admin";
-            const canSave = amt > 0 &&
-              (!needsAcctFields || payDialog.accountNumber.trim().length > 0);
+            const canSave = (amt > 0 || disc > 0) &&
+              (!needsAcctFields || !amt || payDialog.accountNumber.trim().length > 0);
 
             return (
               <div className="space-y-4">
@@ -1361,8 +1361,10 @@ export default function Assignments() {
               disabled={payCreate.isPending || (() => {
                 if (!payDialog) return true;
                 const amt = Number(payDialog.amount) || 0;
-                if (amt <= 0) return true;
-                if (payDialog.method !== "cash" && !payDialog.accountNumber.trim()) return true;
+                const disc = Number(payDialog.discount) || 0;
+                if (amt <= 0 && disc <= 0) return true;
+                // Account number required only when there's a cash-transfer amount
+                if (amt > 0 && payDialog.method !== "cash" && !payDialog.accountNumber.trim()) return true;
                 return false;
               })()}
               onClick={async () => {

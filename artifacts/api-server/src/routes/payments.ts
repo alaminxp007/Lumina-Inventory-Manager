@@ -60,8 +60,13 @@ router.post("/payments", requireAuth, async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(installDate)) {
     return res.status(400).json({ error: "installDate must be YYYY-MM-DD" });
   }
-  if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-    return res.status(400).json({ error: "amount must be a positive number" });
+  const amtNum = Number(amount ?? 0);
+  const discNum = Number(discount ?? 0);
+  if (isNaN(amtNum) || amtNum < 0) {
+    return res.status(400).json({ error: "amount must be a non-negative number" });
+  }
+  if (amtNum <= 0 && discNum <= 0) {
+    return res.status(400).json({ error: "amount or discount must be greater than 0" });
   }
   if (discount !== undefined && (isNaN(Number(discount)) || Number(discount) < 0)) {
     return res.status(400).json({ error: "discount must be a non-negative number" });
@@ -69,7 +74,8 @@ router.post("/payments", requireAuth, async (req, res) => {
   if (!["cash", "bkash", "nagad", "bank"].includes(method)) {
     return res.status(400).json({ error: "method must be cash, bkash, nagad, or bank" });
   }
-  if (method !== "cash" && !accountNumber) {
+  // Account number required only when there is a non-zero cash-transfer amount
+  if (amtNum > 0 && method !== "cash" && !accountNumber) {
     return res.status(400).json({ error: "accountNumber is required for non-cash payments" });
   }
 
@@ -92,7 +98,7 @@ router.post("/payments", requireAuth, async (req, res) => {
       walkinPhone: walkinPhone || null,
       employeeId: Number(employeeId),
       installDate,
-      amount: String(amount),
+      amount: String(amtNum),
       discount: String(discount ?? 0),
       method,
       accountNumber: accountNumber || null,
