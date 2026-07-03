@@ -1649,10 +1649,10 @@ export default function Products() {
       {/* Summary panels — side by side */}
       {existingProducts && existingProducts.length > 0 && (
         <div className="flex gap-4 items-start">
-          <div className="flex-1 min-w-0 max-w-[55%]">
+          <div className="flex-[3] min-w-0">
             <EquipmentSummaryPanel products={existingProducts} />
           </div>
-          <div className="w-[420px] shrink-0">
+          <div className="flex-[2] min-w-0">
             <FiberSummaryPanel
               products={existingProducts}
               onRefresh={() => qc.invalidateQueries({ queryKey: ["/api/products"] })}
