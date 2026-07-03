@@ -518,6 +518,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                 condition: string; purchasePrice: number; salePrice: number;
                 statuses: Record<string, number>; qty: number;
                 serials: string[]; macs: string[];
+                isFiber: boolean; totalMeters: number;
               };
               const groups = new Map<GroupKey, Group>();
               for (const p of entry.products) {
@@ -525,6 +526,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                   p.name, p.brand ?? "", p.model ?? "",
                   p.condition ?? "", p.purchasePrice ?? 0, p.salePrice ?? 0,
                 ].join("|").toLowerCase();
+                const isFiber = (p as any).unit === "meter" || p.category === "fiber";
                 if (!groups.has(key)) {
                   groups.set(key, {
                     name: p.name, brand: p.brand ?? null, model: p.model ?? null,
@@ -534,10 +536,12 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                     purchasePrice: p.purchasePrice ?? 0,
                     salePrice: p.salePrice ?? 0,
                     statuses: {}, qty: 0, serials: [], macs: [],
+                    isFiber, totalMeters: 0,
                   });
                 }
                 const g = groups.get(key)!;
                 g.qty++;
+                if (isFiber && (p as any).lengthMeters) g.totalMeters += Number((p as any).lengthMeters);
                 const st = p.status ?? "in_stock";
                 g.statuses[st] = (g.statuses[st] ?? 0) + 1;
                 if (p.serialNumber) g.serials.push(p.serialNumber);
@@ -551,7 +555,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                       <th className="text-left px-4 py-2 font-medium">Product / Brand / Model</th>
                       <th className="text-left px-4 py-2 font-medium">Type / Category</th>
                       <th className="text-left px-4 py-2 font-medium">Condition</th>
-                      <th className="text-right px-4 py-2 font-medium">Qty</th>
+                      <th className="text-right px-4 py-2 font-medium">Qty / Length</th>
                       <th className="text-right px-4 py-2 font-medium">Buy (ea)</th>
                       <th className="text-right px-4 py-2 font-medium">Sell (ea)</th>
                       <th className="text-right px-4 py-2 font-medium">Total Buy</th>
@@ -593,9 +597,25 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                               {g.condition === "used" ? "Used" : "New"}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-right font-bold text-primary">{g.qty}</td>
-                          <td className="px-4 py-2.5 text-right">{fmtCurrency(g.purchasePrice)}</td>
-                          <td className="px-4 py-2.5 text-right">{fmtCurrency(g.salePrice)}</td>
+                          <td className="px-4 py-2.5 text-right font-bold text-primary">
+                            {g.isFiber
+                              ? <span>{g.totalMeters > 0 ? `${g.totalMeters} m` : `${g.qty} drum`}</span>
+                              : g.qty}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {g.isFiber && g.totalMeters > 0
+                              ? <span title={`${fmtCurrency(g.purchasePrice)} total`} className="text-muted-foreground text-[10px]">
+                                  {(g.purchasePrice / g.totalMeters).toFixed(1)} ৳/m
+                                </span>
+                              : fmtCurrency(g.purchasePrice)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {g.isFiber && g.totalMeters > 0
+                              ? <span title={`${fmtCurrency(g.salePrice)} total`} className="text-muted-foreground text-[10px]">
+                                  {(g.salePrice / g.totalMeters).toFixed(1)} ৳/m
+                                </span>
+                              : fmtCurrency(g.salePrice)}
+                          </td>
                           <td className="px-4 py-2.5 text-right font-medium">{fmtCurrency(g.purchasePrice * g.qty)}</td>
                           <td className={`px-4 py-2.5 text-right font-medium ${gProfit >= 0 ? "text-emerald-600" : "text-red-500"}`}>
                             {gProfit >= 0 ? "+" : ""}{fmtCurrency(gProfit)}
