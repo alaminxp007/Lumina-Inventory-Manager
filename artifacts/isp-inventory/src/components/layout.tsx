@@ -167,13 +167,16 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* Sidebar — Desktop */}
       <aside className="hidden md:flex w-64 flex-col border-r bg-card">
-        <div className="h-16 flex items-center px-6 border-b border-border">
-          <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
-            {companyLogo
-              ? <img src={companyLogo} alt="logo" className="h-6 w-6 rounded object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-              : <Activity className="h-5 w-5 text-primary" />}
-            <span>{companyName}</span>
-          </div>
+        <div className={`${companyLogo ? "h-24 flex-col justify-center gap-1.5" : "h-16 flex-row gap-2"} flex items-center px-6 border-b border-border`}>
+          {companyLogo
+            ? <>
+                <img src={companyLogo} alt="logo" className="h-12 w-auto max-w-[140px] rounded-lg object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                <span className="font-bold text-base tracking-tight leading-tight text-center">{companyName}</span>
+              </>
+            : <>
+                <Activity className="h-5 w-5 text-primary shrink-0" />
+                <span className="font-bold text-lg tracking-tight">{companyName}</span>
+              </>}
         </div>
         <div className="flex-1 overflow-auto py-4 px-3 space-y-1">
           <NavLinks />
@@ -201,13 +204,16 @@ export function Layout({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-64 p-0">
-                <div className="h-16 flex items-center px-6 border-b">
-                  <div className="flex items-center gap-2 font-bold text-lg">
-                    {companyLogo
-                      ? <img src={companyLogo} alt="logo" className="h-6 w-6 rounded object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                      : <Activity className="h-5 w-5 text-primary" />}
-                    <span>{companyName}</span>
-                  </div>
+                <div className={`${companyLogo ? "h-24 flex-col justify-center gap-1.5" : "h-16 flex-row gap-2"} flex items-center px-6 border-b`}>
+                  {companyLogo
+                    ? <>
+                        <img src={companyLogo} alt="logo" className="h-12 w-auto max-w-[140px] rounded-lg object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                        <span className="font-bold text-base tracking-tight leading-tight text-center">{companyName}</span>
+                      </>
+                    : <>
+                        <Activity className="h-5 w-5 text-primary shrink-0" />
+                        <span className="font-bold text-lg tracking-tight">{companyName}</span>
+                      </>}
                 </div>
                 <div className="py-4 px-3 space-y-1">
                   <NavLinks />
