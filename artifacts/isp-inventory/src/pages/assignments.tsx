@@ -533,6 +533,7 @@ export default function Assignments() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [deleteGroup, setDeleteGroup] = useState<{ ids: number[]; label: string } | null>(null);
   const [editAssignment, setEditAssignment] = useState<any | null>(null);
   const [form, setForm] = useState<FormState>(makeForm());
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
@@ -724,6 +725,17 @@ export default function Assignments() {
       toast({ title: "Assignment মুছে ফেলা হয়েছে" });
       invalidate(); setDeleteId(null);
     } catch { toast({ title: "Error deleting assignment", variant: "destructive" }); }
+  }
+
+  async function handleDeleteGroup() {
+    if (!deleteGroup) return;
+    try {
+      for (const id of deleteGroup.ids) {
+        await deleteAssignment.mutateAsync({ id });
+      }
+      toast({ title: `${deleteGroup.ids.length}টি assignment মুছে ফেলা হয়েছে` });
+      invalidate(); setDeleteGroup(null);
+    } catch { toast({ title: "Error deleting assignments", variant: "destructive" }); }
   }
 
   // Canonical group totals from ALL assignments (not filtered) — so search/filter never skews financial due
@@ -1012,11 +1024,18 @@ export default function Assignments() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {canDelete && group.items.length === 1 && (
+                    {canDelete && (
                       <Button size="sm" variant="ghost"
                         className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
-                        title="Delete assignment"
-                        onClick={() => setDeleteId(group.items[0].id)}
+                        title={group.items.length > 1 ? `Delete all ${group.items.length} assignments` : "Delete assignment"}
+                        onClick={() =>
+                          group.items.length === 1
+                            ? setDeleteId(group.items[0].id)
+                            : setDeleteGroup({
+                                ids: group.items.map((i) => i.id),
+                                label: group.recipientName,
+                              })
+                        }
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -1616,13 +1635,13 @@ export default function Assignments() {
         />
       )}
 
-      {/* Delete Confirm */}
+      {/* Single Delete Confirm */}
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Assignment?</AlertDialogTitle>
             <AlertDialogDescription>
-              Assignment record মুছে যাবে। Product এর status automatically update হবে না।
+              Assignment record মুছে যাবে এবং product stock-এ ফিরে আসবে।
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1630,6 +1649,27 @@ export default function Assignments() {
             <AlertDialogAction onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Group Delete Confirm */}
+      <AlertDialog open={deleteGroup !== null} onOpenChange={(open) => !open && setDeleteGroup(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>সম্পূর্ণ entry delete করবেন?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{deleteGroup?.label}</strong>-এর সব{" "}
+              <strong>{deleteGroup?.ids.length}টি</strong> assignment মুছে যাবে।
+              সব product stock-এ ফিরে আসবে। এই কাজ undo করা যাবে না।
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteGroup}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              সব Delete করুন
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
