@@ -76,6 +76,39 @@ function makeEntries(n: number): SerialEntry[] {
   return Array.from({ length: n }, () => ({ serial: "", mac: "" }));
 }
 
+// ─── SerialList — expandable serial/MAC display ───────────────────────────────
+
+function SerialList({ serials, macs, previewCount = 3 }: {
+  serials: string[]; macs: string[]; previewCount?: number;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const items = serials.length > 0 ? serials : macs;
+  const label = serials.length > 0 ? "S/N" : "MAC";
+  if (items.length === 0) return null;
+  const visible = showAll ? items : items.slice(0, previewCount);
+  const hidden = items.length - previewCount;
+  return (
+    <div className="mt-1 space-y-0.5">
+      {visible.map((v, i) => (
+        <div key={i} className="font-mono text-[10px] text-muted-foreground leading-tight">
+          <span className="text-foreground/40 mr-1">{label}</span>{v}
+          {macs.length > 0 && serials.length > 0 && macs[i] && (
+            <span className="ml-2 text-foreground/40">MAC <span className="text-muted-foreground">{macs[i]}</span></span>
+          )}
+        </div>
+      ))}
+      {items.length > previewCount && (
+        <button
+          onClick={(e) => { e.stopPropagation(); setShowAll(v => !v); }}
+          className="text-[10px] text-primary font-medium hover:underline mt-0.5"
+        >
+          {showAll ? "▲ show less" : `▼ +${hidden} more`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── Invoice number auto-generate ────────────────────────────────────────────
 
 function generateNextInvoiceNumber(purchases: PurchaseEntry[]): string {
@@ -484,7 +517,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                 category: string; categoryId: number | null; subCategoryId: number | null;
                 condition: string; purchasePrice: number; salePrice: number;
                 statuses: Record<string, number>; qty: number;
-                serials: string[];
+                serials: string[]; macs: string[];
               };
               const groups = new Map<GroupKey, Group>();
               for (const p of entry.products) {
@@ -500,7 +533,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                     condition: p.condition ?? "new",
                     purchasePrice: p.purchasePrice ?? 0,
                     salePrice: p.salePrice ?? 0,
-                    statuses: {}, qty: 0, serials: [],
+                    statuses: {}, qty: 0, serials: [], macs: [],
                   });
                 }
                 const g = groups.get(key)!;
@@ -508,6 +541,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                 const st = p.status ?? "in_stock";
                 g.statuses[st] = (g.statuses[st] ?? 0) + 1;
                 if (p.serialNumber) g.serials.push(p.serialNumber);
+                if (p.macAddress) g.macs.push(p.macAddress);
               }
               const rows = Array.from(groups.values());
               return (
@@ -535,11 +569,7 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
                             {(g.brand || g.model) && (
                               <div className="text-muted-foreground">{[g.brand, g.model].filter(Boolean).join(" · ")}</div>
                             )}
-                            {g.serials.length > 0 && (
-                              <div className="text-muted-foreground font-mono text-[10px] mt-0.5 leading-relaxed">
-                                {g.serials.join(", ")}
-                              </div>
-                            )}
+                            <SerialList serials={g.serials} macs={g.macs} />
                           </td>
                           <td className="px-4 py-2.5">
                             <div className="flex flex-wrap gap-1">
