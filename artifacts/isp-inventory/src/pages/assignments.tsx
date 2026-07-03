@@ -991,6 +991,37 @@ export default function Assignments() {
                       </Button>
                     </span>
                   )}
+
+                  {/* Edit / Delete — always visible; per-item for single, expand hint for multi */}
+                  <span className="shrink-0 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                    {canCreate && group.items.length === 1 && (
+                      <Button size="sm" variant="ghost"
+                        className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        title="Edit assignment"
+                        onClick={() => setEditAssignment(group.items[0])}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canCreate && group.items.length > 1 && (
+                      <Button size="sm" variant="ghost"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
+                        title="Expand row to edit individual items"
+                        onClick={() => toggleGroup(group.key)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canDelete && group.items.length === 1 && (
+                      <Button size="sm" variant="ghost"
+                        className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
+                        title="Delete assignment"
+                        onClick={() => setDeleteId(group.items[0].id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </span>
                 </div>
 
                 {/* ── Expanded rows ── */}
