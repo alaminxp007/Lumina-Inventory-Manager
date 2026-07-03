@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { assignmentsTable, productsTable, clientsTable, employeesTable } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
+import { sendTelegramNotification } from "../lib/telegram";
 
 const router = Router();
 
@@ -156,7 +157,24 @@ router.post("/assignments", async (req, res) => {
     .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
     .where(eq(assignmentsTable.id, assignment.id));
 
-  res.status(201).json(formatRow(rows[0]));
+  const formatted = formatRow(rows[0]);
+
+  // Fire-and-forget Telegram notification
+  const recipient = formatted.client?.name ?? formatted.walkinName ?? "Walk-in";
+  const productName = formatted.product
+    ? [formatted.product.name, formatted.product.brand, formatted.product.model].filter(Boolean).join(" ")
+    : "Product";
+  const amtLine = formatted.saleType === "paid" && formatted.amount
+    ? `\n💰 Amount: ৳${formatted.amount}`
+    : "\n🎁 Free";
+  sendTelegramNotification(
+    `🔌 <b>New Assignment</b>\n` +
+    `📦 Product: ${productName}\n` +
+    `👤 Client: ${recipient}${amtLine}\n` +
+    `📅 Date: ${formatted.installDate}`
+  );
+
+  res.status(201).json(formatted);
 });
 
 // POST /assignments/bulk — assign multiple products with per-product pricing
@@ -262,7 +280,27 @@ router.post("/assignments/bulk", async (req, res) => {
     .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
     .where(inArray(assignmentsTable.id, insertedAssignments.map((a) => a.id)));
 
-  res.status(201).json(rows.map(formatRow));
+  const formatted = rows.map(formatRow);
+
+  // Fire-and-forget Telegram notification for bulk
+  const recipient = formatted[0]?.client?.name ?? formatted[0]?.walkinName ?? "Walk-in";
+  const productSummary = formatted
+    .map((f) => f.product ? [f.product.name, f.product.brand, f.product.model].filter(Boolean).join(" ") : "Product")
+    .slice(0, 5)
+    .join(", ") + (formatted.length > 5 ? ` +${formatted.length - 5} more` : "");
+  const totalAmount = formatted
+    .filter((f) => f.saleType === "paid" && f.amount)
+    .reduce((s, f) => s + Number(f.amount), 0);
+
+  sendTelegramNotification(
+    `🔌 <b>Bulk Assignment (${formatted.length} items)</b>\n` +
+    `📦 Products: ${productSummary}\n` +
+    `👤 Client: ${recipient}\n` +
+    (totalAmount > 0 ? `💰 Total: ৳${totalAmount}\n` : `🎁 Free\n`) +
+    `📅 Date: ${installDate}`
+  );
+
+  res.status(201).json(formatted);
 });
 
 router.get("/assignments/:id", async (req, res) => {

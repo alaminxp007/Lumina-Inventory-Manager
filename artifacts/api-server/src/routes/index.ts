@@ -11,6 +11,7 @@ import dashboardRouter from "./dashboard";
 import searchRouter from "./search";
 import categoriesRouter from "./categories";
 import paymentsRouter from "./payments";
+import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(dashboardRouter);
 router.use(searchRouter);
 router.use(categoriesRouter);
 router.use(paymentsRouter);
+router.use(settingsRouter);
 
 export default router;

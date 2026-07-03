@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -15,6 +15,7 @@ import {
   Layers,
   Settings,
   HardDrive,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,9 +37,10 @@ const MAIN_NAV = [
 ];
 
 const SETTINGS_NAV = [
-  { href: "/vendors",    label: "Vendors",    icon: Building2 },
-  { href: "/categories", label: "Categories", icon: Layers },
-  { href: "/employees",  label: "Team",       icon: HardDrive },
+  { href: "/settings/general", label: "General",    icon: SlidersHorizontal },
+  { href: "/vendors",          label: "Vendors",    icon: Building2 },
+  { href: "/categories",       label: "Categories", icon: Layers },
+  { href: "/employees",        label: "Team",       icon: HardDrive },
 ];
 
 const SETTINGS_ROUTES = SETTINGS_NAV.map((i) => i.href);
@@ -111,10 +113,48 @@ function NavLinks({ onClick }: { onClick?: () => void }) {
   );
 }
 
+function useCompanyName() {
+  const [name, setName] = useState(() => localStorage.getItem("company_name") || "Lumina");
+  const [logoUrl, setLogoUrl] = useState(() => localStorage.getItem("logo_url") || "");
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => r.json())
+      .then((d: { company_name?: string; logo_url?: string | null }) => {
+        const n = d.company_name || "Lumina";
+        const l = d.logo_url || "";
+        setName(n);
+        setLogoUrl(l);
+        localStorage.setItem("company_name", n);
+        localStorage.setItem("logo_url", l);
+      })
+      .catch(() => {});
+
+    const handler = () => {
+      fetch("/api/settings")
+        .then((r) => r.json())
+        .then((d: { company_name?: string; logo_url?: string | null }) => {
+          const n = d.company_name || "Lumina";
+          const l = d.logo_url || "";
+          setName(n);
+          setLogoUrl(l);
+          localStorage.setItem("company_name", n);
+          localStorage.setItem("logo_url", l);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("app-settings-changed", handler);
+    return () => window.removeEventListener("app-settings-changed", handler);
+  }, []);
+
+  return { name, logoUrl };
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { user, logout } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
+  const { name: companyName, logoUrl: companyLogo } = useCompanyName();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,8 +169,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <aside className="hidden md:flex w-64 flex-col border-r bg-card">
         <div className="h-16 flex items-center px-6 border-b border-border">
           <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
-            <Activity className="h-5 w-5 text-primary" />
-            <span>Lumina</span>
+            {companyLogo
+              ? <img src={companyLogo} alt="logo" className="h-6 w-6 rounded object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              : <Activity className="h-5 w-5 text-primary" />}
+            <span>{companyName}</span>
           </div>
         </div>
         <div className="flex-1 overflow-auto py-4 px-3 space-y-1">
@@ -161,8 +203,10 @@ export function Layout({ children }: { children: ReactNode }) {
               <SheetContent side="left" className="w-64 p-0">
                 <div className="h-16 flex items-center px-6 border-b">
                   <div className="flex items-center gap-2 font-bold text-lg">
-                    <Activity className="h-5 w-5 text-primary" />
-                    <span>Lumina</span>
+                    {companyLogo
+                      ? <img src={companyLogo} alt="logo" className="h-6 w-6 rounded object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                      : <Activity className="h-5 w-5 text-primary" />}
+                    <span>{companyName}</span>
                   </div>
                 </div>
                 <div className="py-4 px-3 space-y-1">

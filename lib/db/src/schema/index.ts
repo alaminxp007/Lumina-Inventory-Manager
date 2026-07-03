@@ -7,3 +7,4 @@ export * from "./employees";
 export * from "./assignments";
 export * from "./categories";
 export * from "./payments";
+export * from "./app_settings";
