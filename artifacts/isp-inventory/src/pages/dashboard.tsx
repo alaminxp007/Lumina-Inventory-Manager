@@ -44,7 +44,7 @@ function KpiCard({
     <div
       className="rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden"
       style={{
-        background: `linear-gradient(135deg, ${from}, ${to})`,
+        background: `linear-gradient(270deg, ${from}, ${to})`,
         padding: "10px 12px",
         minHeight: 0,
       }}
