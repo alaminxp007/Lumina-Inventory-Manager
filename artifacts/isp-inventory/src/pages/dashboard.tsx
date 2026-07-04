@@ -44,14 +44,14 @@ function KpiCard({
     <div
       className="rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden"
       style={{
-        background: `linear-gradient(270deg, ${from}, ${to})`,
+        background: `linear-gradient(to right, ${to}, ${from})`,
         padding: "10px 12px",
         minHeight: 0,
       }}
     >
-      {/* shine overlay */}
+      {/* subtle top shine only */}
       <div className="absolute inset-0 pointer-events-none"
-        style={{ background: "linear-gradient(135deg, rgba(255,255,255,.12) 0%, transparent 60%)" }} />
+        style={{ background: "linear-gradient(to bottom, rgba(255,255,255,.10) 0%, transparent 50%)" }} />
 
       <div className="flex items-center justify-between gap-2">
         <span style={{ fontSize: 10, letterSpacing: "0.08em" }}
