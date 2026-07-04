@@ -47,6 +47,7 @@ router.get("/dashboard/stats", async (_req, res) => {
       subCategory: productsTable.subCategory,
       parentCategory: parentCat.name,
       unit: productsTable.unit,
+      model: productsTable.model,
       count: sql<number>`count(*)`,
       remainingMeters: sql<number>`coalesce(sum(coalesce(${productsTable.lengthMeters}::numeric, 0) - coalesce(${productsTable.usedMeters}::numeric, 0)), 0)`,
     })
@@ -54,7 +55,7 @@ router.get("/dashboard/stats", async (_req, res) => {
     .leftJoin(subCat, eq(productsTable.subCategoryId, subCat.id))
     .leftJoin(parentCat, eq(subCat.parentId, parentCat.id))
     .where(eq(productsTable.status, "in_stock"))
-    .groupBy(productsTable.subCategory, parentCat.name, productsTable.unit)
+    .groupBy(productsTable.subCategory, parentCat.name, productsTable.unit, productsTable.model)
     .orderBy(sql`count(*) asc`)
     .limit(5);
 
@@ -77,6 +78,7 @@ router.get("/dashboard/stats", async (_req, res) => {
       count: Number(r.count),
       unit: r.unit ?? "pcs",
       remainingMeters: Number(r.remainingMeters ?? 0),
+      model: r.model ?? null,
     })),
   });
 });

@@ -328,11 +328,11 @@ export default function Dashboard() {
                     : `${item.count}`;
                   const isLow = isFiber ? item.remainingMeters <= 100 : item.count <= 2;
                   return (
-                    <div key={item.subCategory} className="flex items-center justify-between py-0.5">
+                    <div key={`${item.subCategory}-${item.model ?? ""}`} className="flex items-center justify-between py-0.5">
                       <span className="text-xs text-muted-foreground truncate pr-2">
                         {item.parentCategory
-                          ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}</>
-                          : item.subCategory}
+                          ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>
+                          : <>{item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>}
                       </span>
                       <span className={cn(
                         "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
