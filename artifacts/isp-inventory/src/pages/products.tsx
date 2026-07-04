@@ -768,6 +768,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const { data: allPurchases } = useListPurchases();
+  const { data: allProducts } = useListProducts();
 
   // Invoice-level state
   const [invoiceNumber, setInvoiceNumber] = useState(entry.invoiceNumber ?? "");
@@ -808,7 +809,74 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
     setProducts((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
   }
 
+  // IDs of the products being edited — their own existing serials/MACs are valid to keep
+  const ownProductIds = useMemo(() => new Set(entry.products.map((p) => p.id)), [entry.products]);
+
+  // DB sets: all serials/MACs in inventory excluding this entry's own products
+  const dbSerials = useMemo(() => {
+    const s = new Set<string>();
+    (allProducts ?? []).forEach((p) => {
+      if (!ownProductIds.has(p.id) && p.serialNumber) s.add(p.serialNumber.trim());
+    });
+    return s;
+  }, [allProducts, ownProductIds]);
+
+  const dbMACs = useMemo(() => {
+    const s = new Set<string>();
+    (allProducts ?? []).forEach((p) => {
+      if (!ownProductIds.has(p.id) && p.macAddress) s.add(p.macAddress.trim());
+    });
+    return s;
+  }, [allProducts, ownProductIds]);
+
+  // Within-dialog duplicates: two products in this entry share the same serial/MAC
+  const { dupSerials, dupMACs } = useMemo(() => {
+    const seenSN = new Map<string, number>();
+    const seenMAC = new Map<string, number>();
+    Object.values(products).forEach((ep) => {
+      if (!ep.hasSerial) return;
+      const sn = ep.serialNumber.trim();
+      const mac = ep.macAddress.trim();
+      if (sn) seenSN.set(sn, (seenSN.get(sn) ?? 0) + 1);
+      if (mac) seenMAC.set(mac, (seenMAC.get(mac) ?? 0) + 1);
+    });
+    const dupSerials = new Set<string>();
+    const dupMACs = new Set<string>();
+    seenSN.forEach((n, v) => { if (n > 1) dupSerials.add(v); });
+    seenMAC.forEach((n, v) => { if (n > 1) dupMACs.add(v); });
+    return { dupSerials, dupMACs };
+  }, [products]);
+
+  const hasDuplicates = useMemo(() => {
+    if (dupSerials.size > 0 || dupMACs.size > 0) return true;
+    return Object.values(products).some((ep) => {
+      if (!ep.hasSerial) return false;
+      const sn = ep.serialNumber.trim();
+      const mac = ep.macAddress.trim();
+      return (sn && dbSerials.has(sn)) || (mac && dbMACs.has(mac));
+    });
+  }, [products, dupSerials, dupMACs, dbSerials, dbMACs]);
+
+  function getSnError(sn: string): string | null {
+    const v = sn.trim();
+    if (!v) return null;
+    if (dbSerials.has(v)) return "Already in inventory";
+    if (dupSerials.has(v)) return "Duplicate in this entry";
+    return null;
+  }
+  function getMacError(mac: string): string | null {
+    const v = mac.trim();
+    if (!v) return null;
+    if (dbMACs.has(v)) return "Already in inventory";
+    if (dupMACs.has(v)) return "Duplicate in this entry";
+    return null;
+  }
+
   async function handleSave() {
+    if (hasDuplicates) {
+      toast({ title: "Duplicate serial/MAC আছে — ঠিক করুন", variant: "destructive" });
+      return;
+    }
     setSaving(true);
     const token = localStorage.getItem("isp_token");
     const headers = {
@@ -1061,8 +1129,13 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
                                 value={ep.serialNumber}
                                 onChange={(e) => setProductField(p.id, "serialNumber", e.target.value)}
                                 placeholder="SN-XXXXXX"
-                                className="h-7 text-xs font-mono"
+                                className={`h-7 text-xs font-mono ${getSnError(ep.serialNumber) ? "border-destructive focus-visible:ring-destructive" : ""}`}
                               />
+                              {getSnError(ep.serialNumber) && (
+                                <p className="text-[10px] text-destructive flex items-center gap-1">
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" />{getSnError(ep.serialNumber)}
+                                </p>
+                              )}
                             </div>
                             <div className="space-y-0.5">
                               <Label className="text-[10px] text-muted-foreground">MAC Address</Label>
@@ -1070,8 +1143,13 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
                                 value={ep.macAddress}
                                 onChange={(e) => setProductField(p.id, "macAddress", e.target.value)}
                                 placeholder="AA:BB:CC:DD:EE:FF"
-                                className="h-7 text-xs font-mono"
+                                className={`h-7 text-xs font-mono ${getMacError(ep.macAddress) ? "border-destructive focus-visible:ring-destructive" : ""}`}
                               />
+                              {getMacError(ep.macAddress) && (
+                                <p className="text-[10px] text-destructive flex items-center gap-1">
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" />{getMacError(ep.macAddress)}
+                                </p>
+                              )}
                             </div>
                           </div>
                           {!ep.serialNumber.trim() && !ep.macAddress.trim() && (
@@ -1097,9 +1175,16 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
           </div>
         </div>
 
+        {hasDuplicates && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <span>Duplicate serial number বা MAC address আছে। Save করার আগে ঠিক করুন।</span>
+          </div>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving} className="gap-2">
+          <Button onClick={handleSave} disabled={saving || hasDuplicates} className="gap-2">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             Save Changes
           </Button>
