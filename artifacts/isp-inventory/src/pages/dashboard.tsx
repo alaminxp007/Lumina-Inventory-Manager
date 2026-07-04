@@ -30,39 +30,48 @@ function todayLabel() {
 
 /* ─── KPI Card ─────────────────────────────────────────────── */
 function KpiCard({
-  label, value, sub, icon: Icon, gradient, loading,
+  label, value, sub, icon: Icon, from, to, loading,
 }: {
   label: string;
   value?: string | number;
   sub?: string;
   icon: ElementType;
-  gradient: string;
+  from: string;   // CSS colour, e.g. "#6366f1"
+  to: string;     // CSS colour
   loading?: boolean;
 }) {
   return (
-    <div className={cn(
-      "rounded-2xl p-5 flex flex-col justify-between min-h-[130px] shadow-md relative overflow-hidden",
-      gradient,
-    )}>
-      {/* subtle shine overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
+    <div
+      className="rounded-2xl p-5 flex flex-col justify-between shadow-md relative overflow-hidden"
+      style={{ background: `linear-gradient(135deg, ${from}, ${to})`, minHeight: 130 }}
+    >
+      {/* shine overlay */}
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ background: "linear-gradient(135deg, rgba(255,255,255,.12) 0%, transparent 60%)" }} />
 
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-bold text-white/80 uppercase tracking-[0.12em] leading-tight">
+        <span style={{ fontSize: 11, letterSpacing: "0.1em" }}
+          className="font-bold text-white/80 uppercase leading-tight">
           {label}
         </span>
-        <div className="h-9 w-9 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0 shadow-inner">
+        <div className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0"
+          style={{ background: "rgba(255,255,255,.22)" }}>
           <Icon className="h-5 w-5 text-white" />
         </div>
       </div>
 
       <div className="mt-3">
         {loading ? (
-          <Skeleton className="h-9 w-28 mb-1.5 bg-white/25 rounded-lg" />
+          <div className="h-9 w-28 mb-1.5 rounded-lg animate-pulse"
+            style={{ background: "rgba(255,255,255,.25)" }} />
         ) : (
-          <p className="text-4xl font-extrabold tracking-tight text-white leading-none">{value ?? "—"}</p>
+          <p className="font-extrabold text-white leading-none"
+            style={{ fontSize: 36, letterSpacing: "-0.02em" }}>{value ?? "—"}</p>
         )}
-        {sub && <p className="text-xs text-white/70 mt-1.5 font-medium">{sub}</p>}
+        {sub && (
+          <p className="text-xs font-medium mt-1.5"
+            style={{ color: "rgba(255,255,255,.70)" }}>{sub}</p>
+        )}
       </div>
     </div>
   );
@@ -149,34 +158,23 @@ export default function Dashboard() {
       {/* ── KPI cards — unified 4-col grid ──────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
-        {/* Revenue — reuse KpiCard style manually for currency value */}
-        <div className={cn(
-          "rounded-2xl p-5 flex flex-col justify-between min-h-[130px] shadow-md relative overflow-hidden",
-          "bg-gradient-to-br from-blue-500 to-blue-700",
-        )}>
-          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[11px] font-bold text-white/80 uppercase tracking-[0.12em]">Total Revenue</span>
-            <div className="h-9 w-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-              <TrendingUp className="h-5 w-5 text-white" />
-            </div>
-          </div>
-          <div className="mt-3">
-            {loading ? <Skeleton className="h-9 w-28 bg-white/25 rounded-lg" /> : (
-              <p className="text-4xl font-extrabold tracking-tight text-white leading-none">{fmtCurrency(totalRevenue)}</p>
-            )}
-            <p className="text-xs text-white/70 mt-1.5 font-medium">
-              {stats ? `${stats.paidAssignments} paid assignments` : ""}
-            </p>
-          </div>
-        </div>
-
+        {/* Revenue hero */}
+        <KpiCard
+          label="Total Revenue"
+          value={fmtCurrency(totalRevenue)}
+          sub={stats ? `${stats.paidAssignments} paid assignments` : ""}
+          icon={TrendingUp}
+          from="#3b82f6"
+          to="#1d4ed8"
+          loading={loading}
+        />
         <KpiCard
           label="Total Products"
           value={stats?.totalProducts}
           sub={stats ? `${stats.inStock} in stock · ${stats.assigned} assigned` : undefined}
           icon={Package}
-          gradient="bg-gradient-to-br from-violet-500 to-purple-700"
+          from="#8b5cf6"
+          to="#6d28d9"
           loading={loading}
         />
         <KpiCard
@@ -184,7 +182,8 @@ export default function Dashboard() {
           value={stats?.activeClients}
           sub={stats ? `${stats.totalClients} total registered` : undefined}
           icon={Users}
-          gradient="bg-gradient-to-br from-fuchsia-500 to-pink-600"
+          from="#d946ef"
+          to="#db2777"
           loading={loading}
         />
         <KpiCard
@@ -192,7 +191,8 @@ export default function Dashboard() {
           value={stats ? stats.paidAssignments + stats.freeAssignments : undefined}
           sub={stats ? `${stats.paidAssignments} paid · ${stats.freeAssignments} free` : undefined}
           icon={ArrowRightLeft}
-          gradient="bg-gradient-to-br from-cyan-500 to-sky-600"
+          from="#06b6d4"
+          to="#0284c7"
           loading={loading}
         />
       </div>
@@ -204,7 +204,8 @@ export default function Dashboard() {
           value={stats?.inStock}
           sub={stats?.damaged ? `${stats.damaged} damaged` : "No damaged items"}
           icon={Boxes}
-          gradient="bg-gradient-to-br from-emerald-400 to-teal-600"
+          from="#34d399"
+          to="#0d9488"
           loading={loading}
         />
         <KpiCard
@@ -212,7 +213,8 @@ export default function Dashboard() {
           value={stats ? statsAny?.totalEmployees ?? "—" : undefined}
           sub="Active staff"
           icon={UserCheck}
-          gradient="bg-gradient-to-br from-teal-400 to-cyan-600"
+          from="#2dd4bf"
+          to="#0891b2"
           loading={loading}
         />
         <KpiCard
@@ -220,7 +222,8 @@ export default function Dashboard() {
           value={loading ? undefined : walkinCount}
           sub="No registered client"
           icon={User}
-          gradient="bg-gradient-to-br from-amber-400 to-orange-500"
+          from="#fbbf24"
+          to="#f97316"
           loading={loading}
         />
         <KpiCard
@@ -228,7 +231,8 @@ export default function Dashboard() {
           value={stats?.freeAssignments}
           sub="Complimentary assignments"
           icon={Gift}
-          gradient="bg-gradient-to-br from-rose-500 to-pink-600"
+          from="#f43f5e"
+          to="#ec4899"
           loading={loading}
         />
       </div>
