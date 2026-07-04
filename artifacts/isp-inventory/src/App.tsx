@@ -16,6 +16,7 @@ import Assignments from "@/pages/assignments";
 import SearchPage from "@/pages/search";
 import Categories from "@/pages/categories";
 import SettingsGeneral from "@/pages/settings-general";
+import SettingsProfile from "@/pages/settings-profile";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ function Router() {
       <Route path="/categories" component={() => <ProtectedRoute component={Categories} />} />
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route path="/settings/general" component={() => <ProtectedRoute component={SettingsGeneral} />} />
+      <Route path="/settings/profile" component={() => <ProtectedRoute component={SettingsProfile} />} />
       <Route component={NotFound} />
     </Switch>
   );

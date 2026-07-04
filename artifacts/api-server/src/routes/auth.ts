@@ -113,6 +113,55 @@ router.get("/auth/me", async (req, res) => {
   });
 });
 
+/* ── PUT /auth/profile ─────────────────────────────────────── */
+router.put("/auth/profile", async (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  const token = authHeader.slice(7);
+  const payload = verifyToken(token);
+  if (!payload) return res.status(401).json({ error: "Invalid or expired token" });
+
+  const { name, email, currentPassword, newPassword } = req.body as {
+    name?: string; email?: string; currentPassword?: string; newPassword?: string;
+  };
+
+  const [emp] = await db.select().from(employeesTable)
+    .where(eq(employeesTable.id, payload.userId)).limit(1);
+  if (!emp) return res.status(404).json({ error: "User not found" });
+
+  // If changing password or email, verify current password
+  if ((newPassword || email) && currentPassword) {
+    if (hashPassword(currentPassword) !== emp.passwordHash) {
+      return res.status(400).json({ error: "Current password is incorrect" });
+    }
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (name?.trim()) updates.name = name.trim();
+  if (email?.trim()) updates.email = email.trim().toLowerCase();
+  if (newPassword) updates.passwordHash = hashPassword(newPassword);
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  await db.update(employeesTable).set(updates).where(eq(employeesTable.id, payload.userId));
+
+  const [updated] = await db.select().from(employeesTable)
+    .where(eq(employeesTable.id, payload.userId)).limit(1);
+
+  return res.json({
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    role: updated.role,
+    status: updated.status,
+    createdAt: updated.createdAt?.toISOString(),
+  });
+});
+
 router.post("/auth/logout", (_req, res) => {
   res.json({ success: true });
 });
