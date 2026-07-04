@@ -1,5 +1,6 @@
 import { type ElementType } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   useGetDashboardStats,
   useGetMonthlyInstalls,
@@ -8,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell,
 } from "recharts";
 import {
   Package, Users, ArrowRightLeft, TrendingUp,
@@ -127,12 +129,38 @@ function ChartTooltip({ active, payload, label }: any) {
   );
 }
 
+/* ─── Chart colour palettes ────────────────────────────────── */
+const PIE_COLORS  = ["#ef4444","#f97316","#3b82f6","#10b981","#8b5cf6","#f59e0b","#06b6d4","#ec4899"];
+const TOP_COLORS  = ["#10b981","#f97316","#3b82f6","#8b5cf6","#ef4444"];
+
+/* ─── Pie/donut custom tooltip ─────────────────────────────── */
+function PieTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0];
+  return (
+    <div className="bg-card border rounded-lg px-3 py-2 shadow-lg text-xs">
+      <span className="inline-block h-2 w-2 rounded-full mr-1.5" style={{ background: p.payload.fill ?? p.fill }} />
+      <span className="font-semibold">{p.name}</span>
+      <span className="ml-2 text-muted-foreground">{p.value}</span>
+    </div>
+  );
+}
+
 /* ─── Page ─────────────────────────────────────────────────── */
 export default function Dashboard() {
   const { data: stats }            = useGetDashboardStats();
   const { data: monthly }          = useGetMonthlyInstalls();
   const { data: recentAssignments }= useGetRecentAssignments();
   const { data: statusBreakdown }  = useGetProductStatusBreakdown();
+  const { data: chartsData }       = useQuery<{
+    salesReport:    { name: string; remainingQty: number; soldQty: number }[];
+    categoryStock:  { name: string; count: number }[];
+    topProducts:    { name: string; count: number }[];
+    productDetails: { name: string; count: number }[];
+  }>({
+    queryKey: ["dashboardCharts"],
+    queryFn:  () => fetch("/api/dashboard/charts").then((r) => r.json()),
+  });
 
   const statsAny        = stats as any;
   const totalRevenue    = statsAny?.totalRevenue    ?? 0;
@@ -347,6 +375,132 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* ── Analytics Charts ────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        {/* 1 — Sales Report */}
+        <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold">Sales Report</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Remaining vs Sold by type</p>
+          </div>
+          <ResponsiveContainer width="100%" height={180}>
+            <BarChart data={chartsData?.salesReport ?? []} margin={{ top: 0, right: 0, left: -28, bottom: 0 }} barGap={2}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+              <XAxis dataKey="name" tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))", radius: 4 }} />
+              <Bar dataKey="remainingQty" name="Remaining" fill="#3b82f6" radius={[3,3,0,0]} maxBarSize={18} />
+              <Bar dataKey="soldQty"      name="Sold"      fill="#f59e0b" radius={[3,3,0,0]} maxBarSize={18} />
+            </BarChart>
+          </ResponsiveContainer>
+          <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-blue-500 inline-block" />Remaining</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-amber-400 inline-block" />Sold</span>
+          </div>
+        </div>
+
+        {/* 2 — Category Wise Stock */}
+        <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col">
+          <div className="mb-1">
+            <h2 className="text-sm font-semibold">Category Wise Stock</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">In-stock items by category</p>
+          </div>
+          <div className="flex-1 flex flex-col items-center justify-center">
+            <ResponsiveContainer width="100%" height={160}>
+              <PieChart>
+                <Pie
+                  data={chartsData?.categoryStock ?? []}
+                  cx="50%" cy="50%"
+                  innerRadius={42} outerRadius={68}
+                  dataKey="count" paddingAngle={3}
+                >
+                  {(chartsData?.categoryStock ?? []).map((_, i) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<PieTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-1">
+              {(chartsData?.categoryStock ?? []).map((c, i) => (
+                <span key={c.name} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <span className="h-2 w-2 rounded-full inline-block shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                  {c.name}
+                </span>
+              ))}
+              {!chartsData && <span className="text-[10px] text-muted-foreground">Loading…</span>}
+              {chartsData && (chartsData.categoryStock ?? []).length === 0 && (
+                <span className="text-[10px] text-muted-foreground">No stock data</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 3 — Top Selling Products */}
+        <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold">Top Selling Products</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">By assignment count</p>
+          </div>
+          <ResponsiveContainer width="100%" height={180}>
+            <BarChart
+              data={chartsData?.topProducts ?? []}
+              layout="vertical"
+              margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
+              <XAxis type="number" tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <YAxis type="category" dataKey="name" tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={70} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))", radius: 4 }} />
+              <Bar dataKey="count" name="Assignments" radius={[0,3,3,0]} maxBarSize={14}>
+                {(chartsData?.topProducts ?? []).map((_, i) => (
+                  <Cell key={i} fill={TOP_COLORS[i % TOP_COLORS.length]} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* 4 — Product Details */}
+        <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col">
+          <div className="mb-1">
+            <h2 className="text-sm font-semibold">Product Details</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Distribution by type</p>
+          </div>
+          <div className="flex-1 flex flex-col items-center justify-center">
+            <ResponsiveContainer width="100%" height={160}>
+              <PieChart>
+                <Pie
+                  data={chartsData?.productDetails ?? []}
+                  cx="50%" cy="50%"
+                  outerRadius={68}
+                  dataKey="count" paddingAngle={2}
+                >
+                  {(chartsData?.productDetails ?? []).map((_, i) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<PieTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-1">
+              {(chartsData?.productDetails ?? []).map((c, i) => (
+                <span key={c.name} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <span className="h-2 w-2 rounded-full inline-block shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                  {c.name}
+                </span>
+              ))}
+              {!chartsData && <span className="text-[10px] text-muted-foreground">Loading…</span>}
+              {chartsData && (chartsData.productDetails ?? []).length === 0 && (
+                <span className="text-[10px] text-muted-foreground">No data</span>
+              )}
+            </div>
+          </div>
+        </div>
+
       </div>
 
       {/* ── Recent Assignments ──────────────────────────────── */}

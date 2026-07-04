@@ -184,6 +184,80 @@ router.get("/dashboard/recent-assignments", async (_req, res) => {
   res.json(result);
 });
 
+router.get("/dashboard/charts", async (_req, res) => {
+  const subCat2 = alias(productCategoriesTable, "sub_cat2");
+  const parentCat2 = alias(productCategoriesTable, "parent_cat2");
+
+  // 1. Sales Report: remaining (in_stock) vs sold per subCategory
+  const salesReportRows = await db
+    .select({
+      name: productsTable.subCategory,
+      remainingQty: sql<number>`count(*) filter (where ${productsTable.status} = 'in_stock')`,
+      soldQty: sql<number>`count(*) filter (where ${productsTable.status} = 'sold')`,
+    })
+    .from(productsTable)
+    .groupBy(productsTable.subCategory)
+    .having(sql`count(*) filter (where ${productsTable.status} = 'sold') + count(*) filter (where ${productsTable.status} = 'in_stock') > 0`)
+    .orderBy(sql`count(*) desc`)
+    .limit(8);
+
+  // 2. Category Wise Stock: in-stock count by parent category
+  const categoryStockRows = await db
+    .select({
+      name: parentCat2.name,
+      count: sql<number>`count(*)`,
+    })
+    .from(productsTable)
+    .leftJoin(subCat2, eq(productsTable.subCategoryId, subCat2.id))
+    .leftJoin(parentCat2, eq(subCat2.parentId, parentCat2.id))
+    .where(eq(productsTable.status, "in_stock"))
+    .groupBy(parentCat2.name)
+    .orderBy(sql`count(*) desc`);
+
+  // 3. Top Products: by assignment count
+  const topProductRows = await db
+    .select({
+      name: productsTable.subCategory,
+      count: sql<number>`count(*)`,
+    })
+    .from(assignmentsTable)
+    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+    .groupBy(productsTable.subCategory)
+    .orderBy(sql`count(*) desc`)
+    .limit(5);
+
+  // 4. Product Details: all products by subCategory
+  const productDetailsRows = await db
+    .select({
+      name: productsTable.subCategory,
+      count: sql<number>`count(*)`,
+    })
+    .from(productsTable)
+    .groupBy(productsTable.subCategory)
+    .orderBy(sql`count(*) desc`)
+    .limit(6);
+
+  res.json({
+    salesReport: salesReportRows.map((r) => ({
+      name: r.name,
+      remainingQty: Number(r.remainingQty),
+      soldQty: Number(r.soldQty),
+    })),
+    categoryStock: categoryStockRows.map((r) => ({
+      name: r.name ?? "Other",
+      count: Number(r.count),
+    })),
+    topProducts: topProductRows.map((r) => ({
+      name: r.name ?? "Unknown",
+      count: Number(r.count),
+    })),
+    productDetails: productDetailsRows.map((r) => ({
+      name: r.name,
+      count: Number(r.count),
+    })),
+  });
+});
+
 router.get("/dashboard/product-status-breakdown", async (_req, res) => {
   const rows = await db
     .select({
