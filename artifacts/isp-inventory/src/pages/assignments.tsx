@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight, Banknote, Clock, Pencil,
+  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server,
 } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 
 // ─── Form State ───────────────────────────────────────────────────────────────
 
-type RecipientType = "client" | "walkin";
+type RecipientType = "client" | "walkin" | "network";
 
 type FormState = {
   recipientType: RecipientType;
@@ -149,6 +149,7 @@ type FormState = {
   walkinName: string;
   walkinPhone: string;
   walkinAddress: string;
+  networkLocation: string;
   employeeId: string;
   installDate: string;
   notes: string;
@@ -158,10 +159,21 @@ function makeForm(): FormState {
   return {
     recipientType: "client",
     clientId: "", walkinName: "", walkinPhone: "", walkinAddress: "",
+    networkLocation: "",
     employeeId: "",
     installDate: new Date().toISOString().split("T")[0],
     notes: "",
   };
+}
+
+const NETWORK_LOCATIONS = ["Field", "NOC", "Server Room", "Office", "Other"];
+
+/** Detect assignments that were stored as internal/network use */
+function isInternalAssignment(a: { walkinName?: string | null }): boolean {
+  return !!a.walkinName?.startsWith("[Internal]");
+}
+function internalLabel(walkinName: string | null | undefined): string {
+  return (walkinName ?? "").replace(/^\[Internal\]\s*/, "") || "Network Use";
 }
 
 // ─── Product Selector ─────────────────────────────────────────────────────────
@@ -662,6 +674,9 @@ export default function Assignments() {
     if (form.recipientType === "walkin" && !form.walkinName.trim()) {
       toast({ title: "Walk-in customer এর নাম দিন", variant: "destructive" }); return;
     }
+    if (form.recipientType === "network" && !form.networkLocation.trim()) {
+      toast({ title: "Network location লিখুন (যেমন: Field, NOC, Server Room)", variant: "destructive" }); return;
+    }
 
     // Validate fiber meters
     for (const p of selectedProducts) {
@@ -678,9 +693,10 @@ export default function Assignments() {
       }
     }
 
+    const isNetwork = form.recipientType === "network";
     const items = selectedProducts.map((p) => {
       const isFiber = p.unit === "meter" || p.category === "fiber";
-      const isFree = freeProductIds.has(p.id);
+      const isFree = isNetwork || freeProductIds.has(p.id);
       return {
         productId: p.id,
         saleType: isFree ? ("free" as const) : ("paid" as const),
@@ -693,7 +709,9 @@ export default function Assignments() {
       await bulkCreate.mutateAsync({
         items,
         clientId: form.recipientType === "client" ? Number(form.clientId) : null,
-        walkinName: form.recipientType === "walkin" ? form.walkinName.trim() : undefined,
+        walkinName: isNetwork
+          ? `[Internal] ${form.networkLocation.trim()}`
+          : form.recipientType === "walkin" ? form.walkinName.trim() : undefined,
         walkinPhone: form.recipientType === "walkin" ? form.walkinPhone.trim() || undefined : undefined,
         walkinAddress: form.recipientType === "walkin" ? form.walkinAddress.trim() || undefined : undefined,
         employeeId: Number(form.employeeId),
@@ -780,20 +798,26 @@ export default function Assignments() {
     walkinName: string;
     walkinPhone: string;
     isWalkin: boolean;
+    isInternal: boolean;
     items: typeof filtered;
   }>();
   for (const a of filtered) {
-    const isWalkin = !a.clientId && !!a.walkinName;
-    const recipientKey = isWalkin
-      ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}`
-      : `client:${a.clientId}`;
+    const isInternal = isInternalAssignment(a);
+    const isWalkin = !a.clientId && !!a.walkinName && !isInternal;
+    const recipientKey = isInternal
+      ? `internal:${a.walkinName}`
+      : isWalkin
+        ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}`
+        : `client:${a.clientId}`;
     const key = `${a.installDate}|${recipientKey}|${a.employeeId}`;
     if (!groupMap.has(key)) {
       groupMap.set(key, {
         key,
         installDate: a.installDate ?? "",
-        recipientName: a.client?.name ?? a.walkinName ?? "—",
-        recipientSub: isWalkin ? (a.walkinPhone ?? "") : (a.client?.connectionId ?? ""),
+        recipientName: isInternal
+          ? internalLabel(a.walkinName)
+          : (a.client?.name ?? a.walkinName ?? "—"),
+        recipientSub: isWalkin ? (a.walkinPhone ?? "") : isInternal ? "" : (a.client?.connectionId ?? ""),
         recipientAddress: isWalkin ? ((a as any).walkinAddress ?? "") : "",
         employeeName: a.employee?.name ?? "—",
         employeeId: a.employeeId,
@@ -801,6 +825,7 @@ export default function Assignments() {
         walkinName: a.walkinName ?? "",
         walkinPhone: a.walkinPhone ?? "",
         isWalkin,
+        isInternal,
         items: [],
       });
     }
@@ -916,9 +941,11 @@ export default function Assignments() {
 
                   {/* Recipient */}
                   <span className="flex items-center gap-1.5 min-w-0 shrink-0 w-52">
-                    {isWalkin
-                      ? <User className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                      : <Users className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
+                    {group.isInternal
+                      ? <Server className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+                      : isWalkin
+                        ? <User className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        : <Users className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
                     <span className="min-w-0">
                       <span className="font-medium text-sm block truncate">{group.recipientName}</span>
                       {group.recipientSub && (
@@ -1209,10 +1236,21 @@ export default function Assignments() {
                 >
                   <User className="h-4 w-4" /> Walk-in / বাইরের ব্যক্তি
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, recipientType: "network", clientId: "", walkinName: "", walkinPhone: "", walkinAddress: "" }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    form.recipientType === "network"
+                      ? "bg-indigo-50 border-indigo-400 text-indigo-700"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  <Server className="h-4 w-4" /> Network / Internal Use
+                </button>
               </div>
             </div>
 
-            {/* Client or Walk-in fields */}
+            {/* Client, Walk-in, or Network fields */}
             {form.recipientType === "client" ? (
               <div className="space-y-1">
                 <Label className="text-xs">Client *</Label>
@@ -1229,7 +1267,7 @@ export default function Assignments() {
                   </SelectContent>
                 </Select>
               </div>
-            ) : (
+            ) : form.recipientType === "walkin" ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -1252,6 +1290,41 @@ export default function Assignments() {
                     placeholder="বাড়ি / রাস্তা / এলাকা" className="h-9" />
                 </div>
               </div>
+            ) : (
+              /* Network / Internal Use */
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-3">
+                <p className="text-xs text-indigo-700 font-medium flex items-center gap-1.5">
+                  <Server className="h-3.5 w-3.5" />
+                  নিজের নেটওয়ার্ক / ফিল্ড / সার্ভারে ব্যবহারের জন্য — কোনো মূল্য কাটা হবে না।
+                </p>
+                <div className="space-y-1">
+                  <Label className="text-xs">Location / স্থান *</Label>
+                  <div className="flex gap-2 flex-wrap">
+                    {NETWORK_LOCATIONS.map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, networkLocation: f.networkLocation === loc ? "" : loc }))}
+                        className={`px-3 py-1 rounded-full text-xs border font-medium transition-colors ${
+                          form.networkLocation === loc
+                            ? "bg-indigo-600 border-indigo-600 text-white"
+                            : "border-border text-muted-foreground hover:border-indigo-400 hover:text-indigo-700"
+                        }`}
+                      >
+                        {loc}
+                      </button>
+                    ))}
+                  </div>
+                  {(!NETWORK_LOCATIONS.includes(form.networkLocation) || form.networkLocation === "Other") && (
+                    <Input
+                      value={NETWORK_LOCATIONS.includes(form.networkLocation) && form.networkLocation !== "Other" ? "" : form.networkLocation === "Other" ? "" : form.networkLocation}
+                      onChange={(e) => setForm((f) => ({ ...f, networkLocation: e.target.value }))}
+                      placeholder="যেমন: Fiber Backbone, Switch Room..."
+                      className="h-9 mt-2"
+                    />
+                  )}
+                </div>
+              </div>
             )}
 
             {/* Product selector */}
@@ -1268,10 +1341,10 @@ export default function Assignments() {
             {/* Selected products — per-product free toggle + fiber meters */}
             {selectedProductIds.size > 0 && (
               <div className="space-y-1">
-                <Label className="text-xs">Selected Products — Pricing</Label>
+                <Label className="text-xs">Selected Products{form.recipientType === "network" ? " — Internal Use (No Charge)" : " — Pricing"}</Label>
                 <div className="border rounded-lg divide-y">
                   {selectedProducts.map((p) => {
-                    const isFree = freeProductIds.has(p.id);
+                    const isFree = form.recipientType === "network" || freeProductIds.has(p.id);
                     const isFiber = p.unit === "meter" || p.category === "fiber";
                     const remaining = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
                     const metersVal = fiberMeters[p.id] ?? "";
@@ -1307,19 +1380,25 @@ export default function Assignments() {
                               FREE
                             </span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => toggleFree(p.id)}
-                            title={isFree ? "Mark as Paid" : "Mark as Free"}
-                            className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
-                              isFree
-                                ? "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200"
-                                : "bg-muted/40 border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-700"
-                            }`}
-                          >
-                            <Gift className="h-3 w-3" />
-                            {isFree ? "Paid করুন" : "Free করুন"}
-                          </button>
+                          {form.recipientType === "network" ? (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold text-[10px] tracking-wide flex items-center gap-1">
+                              <Server className="h-2.5 w-2.5" /> Internal
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => toggleFree(p.id)}
+                              title={isFree ? "Mark as Paid" : "Mark as Free"}
+                              className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
+                                isFree
+                                  ? "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200"
+                                  : "bg-muted/40 border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-700"
+                              }`}
+                            >
+                              <Gift className="h-3 w-3" />
+                              {isFree ? "Paid করুন" : "Free করুন"}
+                            </button>
+                          )}
                           <button type="button" onClick={() => toggleProduct(p.id)}
                             className="shrink-0 text-muted-foreground hover:text-destructive">
                             <X className="h-3.5 w-3.5" />
@@ -1396,21 +1475,31 @@ export default function Assignments() {
           {/* Price summary */}
           {selectedProductIds.size > 0 && (
             <div className="flex items-center gap-3 px-3 py-2 bg-muted/20 border rounded-lg text-sm flex-wrap">
-              <ShoppingCart className="h-4 w-4 text-muted-foreground shrink-0" />
+              {form.recipientType === "network"
+                ? <Server className="h-4 w-4 text-indigo-500 shrink-0" />
+                : <ShoppingCart className="h-4 w-4 text-muted-foreground shrink-0" />}
               <span className="text-muted-foreground">{selectedProductIds.size} product{selectedProductIds.size > 1 ? "s" : ""}</span>
-              {freeCount > 0 && (
-                <span className="text-emerald-600 font-medium">
-                  {freeCount} free
+              {form.recipientType === "network" ? (
+                <span className="font-semibold text-indigo-700 ml-auto flex items-center gap-1">
+                  <Server className="h-3.5 w-3.5" /> Internal Use — No Charge
                 </span>
-              )}
-              <span className="font-semibold text-emerald-700 ml-auto">
-                Total: {fmtCurrency(paidTotal)}
-                {freeCount > 0 && (
-                  <span className="text-muted-foreground font-normal text-xs ml-1">
-                    (ছাড়: {fmtCurrency(totalSalePrice - paidTotal)})
+              ) : (
+                <>
+                  {freeCount > 0 && (
+                    <span className="text-emerald-600 font-medium">
+                      {freeCount} free
+                    </span>
+                  )}
+                  <span className="font-semibold text-emerald-700 ml-auto">
+                    Total: {fmtCurrency(paidTotal)}
+                    {freeCount > 0 && (
+                      <span className="text-muted-foreground font-normal text-xs ml-1">
+                        (ছাড়: {fmtCurrency(totalSalePrice - paidTotal)})
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
+                </>
+              )}
             </div>
           )}
 
