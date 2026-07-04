@@ -43,7 +43,7 @@ function KpiCard({
   return (
     <div
       className="rounded-xl p-3 flex flex-col justify-between shadow-md relative overflow-hidden"
-      style={{ background: `linear-gradient(135deg, ${from}, ${to})`, minHeight: 68 }}
+      style={{ background: `linear-gradient(135deg, ${from}, ${to})`, minHeight: 55 }}
     >
       {/* shine overlay */}
       <div className="absolute inset-0 pointer-events-none"
