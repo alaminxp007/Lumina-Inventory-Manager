@@ -166,7 +166,7 @@ function makeForm(): FormState {
   };
 }
 
-const NETWORK_LOCATIONS = ["Field", "NOC", "Server Room", "Office", "Other"];
+const NETWORK_LOCATION_PRESETS = ["Field", "NOC", "Server Room", "Office"];
 
 /** Detect assignments that were stored as internal/network use */
 function isInternalAssignment(a: { walkinName?: string | null }): boolean {
@@ -366,11 +366,13 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
   const { toast } = useToast();
   const updateAssignment = useUpdateAssignment();
 
-  const isWalkin = !a.clientId && !!a.walkinName;
+  const isInternal = isInternalAssignment(a);
+  const isWalkin = !a.clientId && !!a.walkinName && !isInternal;
   // Only allow marking returned if currently active — backend has no reverse handler
   const canMarkReturned = a.status === "active";
 
-  const [saleType, setSaleType]       = useState<"paid" | "free">(a.saleType ?? "paid");
+  // Internal-use assignments are always free — lock saleType
+  const [saleType, setSaleType]       = useState<"paid" | "free">(isInternal ? "free" : (a.saleType ?? "paid"));
   const [amount, setAmount]           = useState(a.amount != null ? String(a.amount) : "");
   const [installDate, setInstallDate] = useState(a.installDate ?? "");
   const [notes, setNotes]             = useState(a.notes ?? "");
@@ -396,10 +398,11 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
       await updateAssignment.mutateAsync({
         id: a.id,
         data: {
-          saleType,
-          amount: saleType === "paid" ? Number(amount) : null,
+          saleType: isInternal ? "free" : saleType,
+          amount: (!isInternal && saleType === "paid") ? Number(amount) : null,
           installDate,
           notes: notes || null,
+          // Internal: walkinName is the sentinel — never overwrite it
           ...(isWalkin ? { walkinName, walkinPhone, walkinAddress } : {}),
         },
       });
@@ -446,8 +449,14 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
             </div>
           </div>
 
-          {/* Recipient — walkin fields editable */}
-          {isWalkin ? (
+          {/* Recipient — internal = read-only lock, walkin = editable, client = read-only */}
+          {isInternal ? (
+            <div className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-sm">
+              <Server className="h-4 w-4 text-indigo-500 shrink-0" />
+              <span className="font-medium text-indigo-800">{internalLabel(a.walkinName)}</span>
+              <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-600 font-semibold uppercase tracking-wide">Internal Use</span>
+            </div>
+          ) : isWalkin ? (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -470,32 +479,39 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
             </div>
           )}
 
-          {/* Sale Type + Amount */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Sale Type</Label>
-              <Select value={saleType} onValueChange={(v) => { setSaleType(v as "paid" | "free"); setAmountError(""); }}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="free">Free</SelectItem>
-                </SelectContent>
-              </Select>
+          {/* Sale Type + Amount — locked for internal assignments */}
+          {isInternal ? (
+            <div className="flex items-center gap-2 text-xs text-indigo-600 px-1">
+              <Server className="h-3.5 w-3.5" />
+              Internal Use assignments are always <strong>free</strong> — no charge applies.
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Amount (৳)</Label>
-              <Input
-                value={amount}
-                onChange={(e) => { setAmount(e.target.value); setAmountError(""); }}
-                disabled={saleType === "free"}
-                placeholder="Required for paid"
-                className={`h-8 text-xs ${amountError ? "border-destructive" : ""}`}
-                type="number"
-                min={0}
-              />
-              {amountError && <p className="text-[10px] text-destructive">{amountError}</p>}
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Sale Type</Label>
+                <Select value={saleType} onValueChange={(v) => { setSaleType(v as "paid" | "free"); setAmountError(""); }}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="free">Free</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Amount (৳)</Label>
+                <Input
+                  value={amount}
+                  onChange={(e) => { setAmount(e.target.value); setAmountError(""); }}
+                  disabled={saleType === "free"}
+                  placeholder="Required for paid"
+                  className={`h-8 text-xs ${amountError ? "border-destructive" : ""}`}
+                  type="number"
+                  min={0}
+                />
+                {amountError && <p className="text-[10px] text-destructive">{amountError}</p>}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Install Date */}
           <div className="space-y-1">
@@ -1297,14 +1313,15 @@ export default function Assignments() {
                   <Server className="h-3.5 w-3.5" />
                   নিজের নেটওয়ার্ক / ফিল্ড / সার্ভারে ব্যবহারের জন্য — কোনো মূল্য কাটা হবে না।
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label className="text-xs">Location / স্থান *</Label>
+                  {/* Quick-select presets */}
                   <div className="flex gap-2 flex-wrap">
-                    {NETWORK_LOCATIONS.map((loc) => (
+                    {NETWORK_LOCATION_PRESETS.map((loc) => (
                       <button
                         key={loc}
                         type="button"
-                        onClick={() => setForm((f) => ({ ...f, networkLocation: f.networkLocation === loc ? "" : loc }))}
+                        onClick={() => setForm((f) => ({ ...f, networkLocation: loc }))}
                         className={`px-3 py-1 rounded-full text-xs border font-medium transition-colors ${
                           form.networkLocation === loc
                             ? "bg-indigo-600 border-indigo-600 text-white"
@@ -1315,14 +1332,13 @@ export default function Assignments() {
                       </button>
                     ))}
                   </div>
-                  {(!NETWORK_LOCATIONS.includes(form.networkLocation) || form.networkLocation === "Other") && (
-                    <Input
-                      value={NETWORK_LOCATIONS.includes(form.networkLocation) && form.networkLocation !== "Other" ? "" : form.networkLocation === "Other" ? "" : form.networkLocation}
-                      onChange={(e) => setForm((f) => ({ ...f, networkLocation: e.target.value }))}
-                      placeholder="যেমন: Fiber Backbone, Switch Room..."
-                      className="h-9 mt-2"
-                    />
-                  )}
+                  {/* Always-visible free-text input — typing deselects preset chips */}
+                  <Input
+                    value={form.networkLocation}
+                    onChange={(e) => setForm((f) => ({ ...f, networkLocation: e.target.value }))}
+                    placeholder="যেমন: Field, NOC, Server Room, Switch Room..."
+                    className="h-9"
+                  />
                 </div>
               </div>
             )}

@@ -780,10 +780,13 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
     name: string; brand: string; model: string;
     purchasePrice: string; salePrice: string;
     condition: string; lengthMeters: string; notes: string;
+    hasSerial: boolean; serialNumber: string; macAddress: string;
   };
   const [products, setProducts] = useState<Record<number, EditedProduct>>(() => {
     const init: Record<number, EditedProduct> = {};
     for (const p of entry.products) {
+      const sn = (p as any).serialNumber ?? "";
+      const mac = (p as any).macAddress ?? "";
       init[p.id] = {
         name: p.name ?? "",
         brand: (p as any).brand ?? "",
@@ -793,6 +796,9 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
         condition: (p as any).condition ?? "new",
         lengthMeters: String((p as any).lengthMeters ?? ""),
         notes: (p as any).notes ?? "",
+        hasSerial: !!(sn || mac),
+        serialNumber: sn,
+        macAddress: mac,
       };
     }
     return init;
@@ -841,6 +847,8 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
               condition: ep.condition,
               ...(ep.lengthMeters !== "" ? { lengthMeters: Number(ep.lengthMeters) } : {}),
               notes: ep.notes || null,
+              serialNumber: ep.hasSerial && ep.serialNumber.trim() ? ep.serialNumber.trim() : null,
+              macAddress: ep.hasSerial && ep.macAddress.trim() ? ep.macAddress.trim() : null,
             }),
           });
           if (!res.ok) throw new Error(`Failed to update product ${p.id}`);
@@ -1024,6 +1032,53 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
                           </div>
                         )}
                       </div>
+                    </div>
+                    {/* Serial / MAC toggle */}
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setProducts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...prev[p.id], hasSerial: !prev[p.id].hasSerial },
+                        }))}
+                        className={`flex items-center gap-1.5 text-[10px] px-2 py-1 rounded border transition-colors font-medium ${
+                          ep.hasSerial
+                            ? "bg-violet-50 border-violet-300 text-violet-700"
+                            : "bg-muted/30 border-input text-muted-foreground hover:border-violet-300 hover:text-violet-600"
+                        }`}
+                      >
+                        <span className={`w-3 h-3 rounded-sm border flex items-center justify-center shrink-0 ${ep.hasSerial ? "bg-violet-600 border-violet-600" : "border-input"}`}>
+                          {ep.hasSerial && <Check className="h-2 w-2 text-white" />}
+                        </span>
+                        Has serial number / MAC Address
+                      </button>
+                      {ep.hasSerial && (
+                        <div className="space-y-1 pl-1">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-0.5">
+                              <Label className="text-[10px] text-muted-foreground">Serial Number</Label>
+                              <Input
+                                value={ep.serialNumber}
+                                onChange={(e) => setProductField(p.id, "serialNumber", e.target.value)}
+                                placeholder="SN-XXXXXX"
+                                className="h-7 text-xs font-mono"
+                              />
+                            </div>
+                            <div className="space-y-0.5">
+                              <Label className="text-[10px] text-muted-foreground">MAC Address</Label>
+                              <Input
+                                value={ep.macAddress}
+                                onChange={(e) => setProductField(p.id, "macAddress", e.target.value)}
+                                placeholder="AA:BB:CC:DD:EE:FF"
+                                className="h-7 text-xs font-mono"
+                              />
+                            </div>
+                          </div>
+                          {!ep.serialNumber.trim() && !ep.macAddress.trim() && (
+                            <p className="text-[10px] text-amber-600">অন্তত একটি মান দিন (Serial বা MAC)</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     {/* Notes */}
                     <div className="space-y-1">
