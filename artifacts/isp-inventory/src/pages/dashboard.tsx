@@ -42,35 +42,39 @@ function KpiCard({
 }) {
   return (
     <div
-      className="rounded-xl p-3 flex flex-col justify-between shadow-md relative overflow-hidden"
-      style={{ background: `linear-gradient(135deg, ${from}, ${to})`, minHeight: 55 }}
+      className="rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden"
+      style={{
+        background: `linear-gradient(135deg, ${from}, ${to})`,
+        padding: "10px 12px",
+        minHeight: 0,
+      }}
     >
       {/* shine overlay */}
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "linear-gradient(135deg, rgba(255,255,255,.12) 0%, transparent 60%)" }} />
 
-      <div className="flex items-start justify-between gap-2">
-        <span style={{ fontSize: 11, letterSpacing: "0.1em" }}
-          className="font-bold text-white/80 uppercase leading-tight">
+      <div className="flex items-center justify-between gap-2">
+        <span style={{ fontSize: 10, letterSpacing: "0.08em" }}
+          className="font-bold text-white/80 uppercase leading-none">
           {label}
         </span>
-        <div className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0"
+        <div className="h-6 w-6 rounded-lg flex items-center justify-center shrink-0"
           style={{ background: "rgba(255,255,255,.22)" }}>
-          <Icon className="h-5 w-5 text-white" />
+          <Icon className="h-3.5 w-3.5 text-white" />
         </div>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-1.5">
         {loading ? (
-          <div className="h-9 w-28 mb-1.5 rounded-lg animate-pulse"
+          <div className="h-6 w-20 rounded animate-pulse"
             style={{ background: "rgba(255,255,255,.25)" }} />
         ) : (
           <p className="font-extrabold text-white leading-none"
-            style={{ fontSize: 36, letterSpacing: "-0.02em" }}>{value ?? "—"}</p>
+            style={{ fontSize: 24, letterSpacing: "-0.02em" }}>{value ?? "—"}</p>
         )}
         {sub && (
-          <p className="text-xs font-medium mt-1.5"
-            style={{ color: "rgba(255,255,255,.70)" }}>{sub}</p>
+          <p className="font-medium mt-0.5 leading-none"
+            style={{ fontSize: 10, color: "rgba(255,255,255,.70)" }}>{sub}</p>
         )}
       </div>
     </div>
