@@ -23,6 +23,12 @@ psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-vendors.sql"
 echo "🌱 Seeding products & purchase entries..."
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-products.sql"
 
+echo "🌱 Seeding clients..."
+psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-clients.sql"
+
+echo "🌱 Seeding assignments (+ product status sync)..."
+psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-assignments.sql"
+
 echo ""
 echo "✅ Setup complete! Workflows will start automatically."
 echo ""

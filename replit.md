@@ -7,7 +7,7 @@ A full-stack ISP (Internet Service Provider) Inventory Management System for tra
 GitHub থেকে import করার পর agent-কে এটুকু বললেই সব হয়ে যাবে:
 
 ```
-Get this project running on Replit. The post-merge script already ran (pnpm install, db push, category seed, employee seed). Just start the API server workflow and the frontend workflow, verify both are running without errors, and take a screenshot to confirm the login page loads.
+Get this project running on Replit. The post-merge script already ran (pnpm install, db push, and all seeds: categories, employees, vendors, products, clients, assignments). Just start the API server workflow and the frontend workflow, verify both are running without errors, and take a screenshot to confirm the login page loads.
 ```
 
 ## Fresh GitHub Import — First-time Setup
