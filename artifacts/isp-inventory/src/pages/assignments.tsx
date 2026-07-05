@@ -1016,7 +1016,7 @@ export default function Assignments() {
                 <button
                   key={value}
                   onClick={() => setRecipientTypeFilter(value)}
-                  className={`inline-flex flex-col items-center gap-0 px-3 py-1 rounded-full border text-xs font-medium transition-colors
+                  className={`inline-flex flex-col items-center gap-0 px-3 py-1 rounded-lg border text-xs font-medium transition-colors
                     ${active
                       ? "border-primary bg-primary/5 text-primary"
                       : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
