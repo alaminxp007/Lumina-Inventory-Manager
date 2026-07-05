@@ -866,7 +866,9 @@ export default function Assignments() {
       (a.employee?.name ?? "").toLowerCase().includes(q) ||
       (a.walkinPhone ?? "").includes(q) ||
       (a.product?.serialNumber ?? "").toLowerCase().includes(q) ||
-      (a.product?.macAddress ?? "").toLowerCase().includes(q);
+      (a.product?.macAddress ?? "").toLowerCase().includes(q) ||
+      ((a.client as any)?.pppoeId ?? "").toLowerCase().includes(q) ||
+      (a.client?.connectionId ?? "").toLowerCase().includes(q);
     const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
     const matchStatus = statusFilter === "all" || a.status === statusFilter;
     return matchSearch && matchSale && matchStatus;
@@ -904,7 +906,7 @@ export default function Assignments() {
         recipientName: isInternal
           ? internalLabel(a.walkinName)
           : (a.client?.name ?? a.walkinName ?? "—"),
-        recipientSub: isWalkin ? (a.walkinPhone ?? "") : isInternal ? "" : (a.client?.connectionId ?? ""),
+        recipientSub: isWalkin ? (a.walkinPhone ?? "") : isInternal ? "" : ((a.client as any)?.pppoeId ?? a.client?.connectionId ?? ""),
         recipientAddress: isWalkin ? ((a as any).walkinAddress ?? "") : "",
         employeeName: a.employee?.name ?? "—",
         employeeId: a.employeeId,
@@ -1352,7 +1354,7 @@ export default function Assignments() {
                   <SelectContent>
                     {(clients ?? []).filter((c) => c.status === "active").map((c) => (
                       <SelectItem key={c.id} value={String(c.id)}>
-                        {c.name} {c.connectionId ? `(${c.connectionId})` : ""}
+                        {c.name}{(c as any).pppoeId ? ` — ${(c as any).pppoeId}` : c.connectionId ? ` (${c.connectionId})` : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>

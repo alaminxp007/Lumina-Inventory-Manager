@@ -53,7 +53,7 @@ export default function Clients() {
 
   const filtered = (clients ?? []).filter((c) => {
     const q = search.toLowerCase();
-    const matchSearch = !search || c.name.toLowerCase().includes(q) || c.connectionId.toLowerCase().includes(q) || c.phone.includes(q);
+    const matchSearch = !search || c.name.toLowerCase().includes(q) || c.connectionId.toLowerCase().includes(q) || c.phone.includes(q) || (c.pppoeId ?? "").toLowerCase().includes(q) || (c.clientCode ?? "").toLowerCase().includes(q);
     const matchStatus = statusFilter === "all" || c.status === statusFilter;
     return matchSearch && matchStatus;
   });
@@ -145,10 +145,10 @@ export default function Clients() {
           <thead>
             <tr className="border-b text-muted-foreground text-xs bg-muted/30">
               <th className="text-left px-4 py-3 font-medium">Client</th>
-              <th className="text-left px-4 py-3 font-medium">Connection ID</th>
+              <th className="text-left px-4 py-3 font-medium">PPPoE ID</th>
               <th className="text-left px-4 py-3 font-medium">Phone</th>
-              <th className="text-left px-4 py-3 font-medium">Address</th>
-              <th className="text-left px-4 py-3 font-medium">Type</th>
+              <th className="text-left px-4 py-3 font-medium">Zone / Sub-zone</th>
+              <th className="text-left px-4 py-3 font-medium">Package</th>
               <th className="text-left px-4 py-3 font-medium">Status</th>
               <th className="text-right px-4 py-3 font-medium">Actions</th>
             </tr>
@@ -167,18 +167,25 @@ export default function Clients() {
                 <tr key={c.id} className="border-b last:border-0 hover:bg-muted/20" data-testid={`row-client-${c.id}`}>
                   <td className="px-4 py-3">
                     <Link href={`/clients/${c.id}`}>
-                      <span className="font-medium hover:text-primary cursor-pointer flex items-center gap-1">
-                        {c.isCompany ? <Building2 className="h-3.5 w-3.5 text-muted-foreground" /> : <User className="h-3.5 w-3.5 text-muted-foreground" />}
-                        {c.name}
+                      <span className="hover:text-primary cursor-pointer">
+                        <span className="font-medium flex items-center gap-1">
+                          {c.isCompany ? <Building2 className="h-3.5 w-3.5 text-muted-foreground" /> : <User className="h-3.5 w-3.5 text-muted-foreground" />}
+                          {c.name}
+                        </span>
+                        {c.clientCode && <span className="text-xs text-muted-foreground font-mono">{c.clientCode}</span>}
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">{c.connectionId}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{c.phone}</td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{c.address}</td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className="text-xs">{c.isCompany ? "Company" : "Individual"}</Badge>
+                    {c.pppoeId
+                      ? <span className="font-mono text-xs font-semibold text-primary bg-primary/8 px-1.5 py-0.5 rounded">{c.pppoeId}</span>
+                      : <span className="text-muted-foreground text-xs">—</span>}
                   </td>
+                  <td className="px-4 py-3 text-muted-foreground text-sm">{c.phone}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    {[c.zone, c.subZone].filter(Boolean).join(" › ") || "—"}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{c.package ?? "—"}</td>
                   <td className="px-4 py-3">
                     <Badge variant={c.status === "active" ? "default" : "secondary"} className="text-xs">{c.status}</Badge>
                   </td>

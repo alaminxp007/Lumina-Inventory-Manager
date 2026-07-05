@@ -92,7 +92,12 @@ export default function SearchPage() {
               <Link key={c.id} href={`/clients/${c.id}`}>
                 <div className="flex items-center justify-between px-4 py-3 border-b last:border-0 hover:bg-muted/20 cursor-pointer">
                   <div>
-                    <div className="font-medium">{c.name}</div>
+                    <div className="font-medium flex items-center gap-2">
+                      {c.name}
+                      {(c as any).pppoeId && (
+                        <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">{(c as any).pppoeId}</span>
+                      )}
+                    </div>
                     <div className="text-xs text-muted-foreground">{c.connectionId} &bull; {c.phone}</div>
                   </div>
                   <Badge variant={c.status === "active" ? "default" : "secondary"} className="text-xs">{c.status}</Badge>

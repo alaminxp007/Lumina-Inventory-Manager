@@ -33,7 +33,7 @@ export default function ClientDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <Link href="/clients">
           <Button variant="ghost" size="sm" className="gap-1"><ArrowLeft className="h-4 w-4" /> Clients</Button>
         </Link>
@@ -41,6 +41,11 @@ export default function ClientDetail() {
           {client.isCompany ? <Building2 className="h-6 w-6 text-muted-foreground" /> : <User className="h-6 w-6 text-muted-foreground" />}
           {client.name}
         </h1>
+        {(client as any).pppoeId && (
+          <span className="font-mono text-sm font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
+            {(client as any).pppoeId}
+          </span>
+        )}
         <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
       </div>
 
@@ -48,12 +53,40 @@ export default function ClientDetail() {
         <div className="bg-card border rounded-lg p-4 space-y-3">
           <h2 className="text-sm font-semibold">Client Information</h2>
           <div className="grid grid-cols-2 gap-2 text-sm">
+            {(client as any).pppoeId && <>
+              <span className="text-muted-foreground">PPPoE ID</span>
+              <span className="font-mono font-semibold text-primary">{(client as any).pppoeId}</span>
+            </>}
+            {(client as any).package && <>
+              <span className="text-muted-foreground">Package</span>
+              <span>{(client as any).package}</span>
+            </>}
+            {(client as any).monthlyBill != null && <>
+              <span className="text-muted-foreground">Monthly Bill</span>
+              <span>৳{(client as any).monthlyBill}</span>
+            </>}
             <span className="text-muted-foreground">Connection ID</span>
-            <span className="font-mono font-medium">{client.connectionId}</span>
+            <span className="font-mono text-xs">{client.connectionId}</span>
+            {(client as any).clientCode && <>
+              <span className="text-muted-foreground">Client Code</span>
+              <span className="font-mono text-xs">{(client as any).clientCode}</span>
+            </>}
             <span className="text-muted-foreground">Phone</span>
             <span>{client.phone}</span>
+            {(client as any).email && <>
+              <span className="text-muted-foreground">Email</span>
+              <span>{(client as any).email}</span>
+            </>}
             <span className="text-muted-foreground">Address</span>
             <span>{client.address}</span>
+            {((client as any).zone || (client as any).subZone) && <>
+              <span className="text-muted-foreground">Zone</span>
+              <span>{[(client as any).zone, (client as any).subZone].filter(Boolean).join(" › ")}</span>
+            </>}
+            {(client as any).tjBox && <>
+              <span className="text-muted-foreground">TJ/Box</span>
+              <span>{(client as any).tjBox}</span>
+            </>}
             <span className="text-muted-foreground">Type</span>
             <span>{client.isCompany ? "Company" : "Individual"}</span>
             <span className="text-muted-foreground">Member Since</span>
