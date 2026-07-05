@@ -173,6 +173,8 @@ router.get("/dashboard/recent-assignments", async (_req, res) => {
       status: row.employees.status,
       createdAt: row.employees.createdAt?.toISOString(),
     } : undefined,
+    walkinName: row.assignments.walkinName,
+    walkinPhone: row.assignments.walkinPhone,
     saleType: row.assignments.saleType,
     amount: row.assignments.amount ? Number(row.assignments.amount) : null,
     installDate: row.assignments.installDate,
