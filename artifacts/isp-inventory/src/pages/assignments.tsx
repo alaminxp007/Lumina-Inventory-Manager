@@ -1003,30 +1003,34 @@ export default function Assignments() {
           internal: countGroups((a) => isInternalAssignment(a)),
         };
         const tabs = [
-          { value: "all" as const,      label: "All",                        icon: <Filter className="h-4 w-4" /> },
-          { value: "client" as const,   label: "Company Client",             icon: <Users  className="h-4 w-4" /> },
-          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User   className="h-4 w-4" /> },
-          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" /> },
-        ];
+          { value: "all" as const,      label: "All",                        icon: <Filter className="h-4 w-4" />, color: "blue"   },
+          { value: "client" as const,   label: "Company Client",             icon: <Users  className="h-4 w-4" />, color: "violet" },
+          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User   className="h-4 w-4" />, color: "amber"  },
+          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" />, color: "emerald"},
+        ] as const;
+        const colorMap = {
+          blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",     inactive: "border-border text-muted-foreground hover:border-blue-300 hover:text-blue-500"    },
+          violet:  { active: "border-violet-500 bg-violet-50 text-violet-600", inactive: "border-border text-muted-foreground hover:border-violet-300 hover:text-violet-500" },
+          amber:   { active: "border-amber-500 bg-amber-50 text-amber-600",  inactive: "border-border text-muted-foreground hover:border-amber-300 hover:text-amber-500"   },
+          emerald: { active: "border-emerald-500 bg-emerald-50 text-emerald-600", inactive: "border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-500" },
+        } as const;
         return (
           <div className="flex gap-2 flex-wrap">
-            {tabs.map(({ value, label, icon }) => {
+            {tabs.map(({ value, label, icon, color }) => {
               const active = recipientTypeFilter === value;
+              const cls = colorMap[color];
               return (
                 <button
                   key={value}
                   onClick={() => setRecipientTypeFilter(value)}
                   className={`inline-flex flex-col items-center gap-0 px-3 py-1 rounded-lg border text-xs font-medium transition-colors
-                    ${active
-                      ? "border-primary bg-primary/5 text-primary"
-                      : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                    }`}
+                    ${active ? cls.active : cls.inactive}`}
                 >
                   <span className="inline-flex items-center gap-1">
                     {icon}
                     {label}
                   </span>
-                  <span className={`text-[11px] font-semibold leading-tight ${active ? "text-primary" : "text-muted-foreground"}`}>
+                  <span className={`text-[11px] font-semibold leading-tight`}>
                     {counts[value]}
                   </span>
                 </button>
