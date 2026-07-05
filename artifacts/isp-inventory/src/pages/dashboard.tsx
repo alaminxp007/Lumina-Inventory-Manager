@@ -14,7 +14,7 @@ import {
 import {
   Package, Users, ArrowRightLeft, TrendingUp,
   User, AlertTriangle, ShoppingCart, Boxes,
-  UserCheck, Gift, Wifi,
+  UserCheck, Gift, Wifi, Server,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -541,11 +541,10 @@ export default function Dashboard() {
                 </tr>
               ) : (
                 (recentAssignments ?? []).map((a) => {
-                  const aAny      = a as any;
-                  const isWalkin  = !a.clientId && !!aAny.walkinName;
-                  const recipient = a.client?.name ?? aAny.walkinName ?? "—";
-                  const recipSub  = isWalkin ? aAny.walkinPhone : a.client?.connectionId;
-                  const initials  = recipient.slice(0, 2).toUpperCase();
+                  const aAny       = a as any;
+                  const isInternal = !a.clientId && (aAny.walkinName as string | undefined)?.startsWith("[Internal]");
+                  const isWalkin   = !a.clientId && !!aAny.walkinName && !isInternal;
+                  const isClient   = !!a.clientId;
 
                   return (
                     <tr key={a.id} className="border-b last:border-0 hover:bg-muted/20 transition-colors">
@@ -565,18 +564,40 @@ export default function Dashboard() {
 
                       {/* Recipient */}
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className={cn(
-                            "h-7 w-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0",
-                            isWalkin ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700",
-                          )}>
-                            {initials}
+                        {isClient && (
+                          <div className="flex items-center gap-2">
+                            <div className="h-7 w-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[10px] font-bold shrink-0">
+                              {(a.client?.name ?? "?").slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">{a.client?.name}</p>
+                              {(aAny.client?.pppoeId ?? a.client?.connectionId) && (
+                                <p className="text-[11px] text-muted-foreground font-mono">{aAny.client?.pppoeId ?? a.client?.connectionId}</p>
+                              )}
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium truncate">{recipient}</p>
-                            {recipSub && <p className="text-[11px] text-muted-foreground">{recipSub}</p>}
+                        )}
+                        {isWalkin && (
+                          <div className="flex items-center gap-2">
+                            <div className="h-7 w-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                              <User className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-amber-700">Walk-in / বাইরের ব্যক্তি</p>
+                              <p className="text-[11px] text-muted-foreground truncate">{aAny.walkinName}{aAny.walkinPhone ? ` · ${aAny.walkinPhone}` : ""}</p>
+                            </div>
                           </div>
-                        </div>
+                        )}
+                        {isInternal && (
+                          <div className="flex items-center gap-2">
+                            <div className="h-7 w-7 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
+                              <Server className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-green-700">Network / Internal Use</p>
+                            </div>
+                          </div>
+                        )}
                       </td>
 
                       {/* Assigned by */}
