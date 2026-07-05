@@ -42,8 +42,13 @@ export default function SettingsGeneral() {
   const [tgChatId, setTgChatId] = useState("");
   const [tgEnabled, setTgEnabled] = useState(false);
 
+  function authHeaders(): HeadersInit {
+    const token = localStorage.getItem("isp_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
   useEffect(() => {
-    fetch(`/api/settings`)
+    fetch(`/api/settings`, { headers: authHeaders() })
       .then((r) => r.json())
       .then((d: AppSettings) => {
         setCompanyName(d.company_name || "Lumina");
@@ -61,7 +66,7 @@ export default function SettingsGeneral() {
     try {
       const res = await fetch(`/api/settings`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify(patch),
       });
       if (!res.ok) throw new Error();
@@ -80,7 +85,7 @@ export default function SettingsGeneral() {
     try {
       const form = new FormData();
       form.append("logo", file);
-      const res = await fetch(`/api/settings/logo/upload`, { method: "POST", body: form });
+      const res = await fetch(`/api/settings/logo/upload`, { method: "POST", body: form, headers: authHeaders() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Upload failed");
       setLogoUrl(data.url);
@@ -96,7 +101,7 @@ export default function SettingsGeneral() {
   async function testTelegram() {
     setTesting(true);
     try {
-      const res = await fetch(`/api/settings/telegram/test`, { method: "POST" });
+      const res = await fetch(`/api/settings/telegram/test`, { method: "POST", headers: authHeaders() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unknown error");
       toast({ title: "✅ Test message sent to Telegram!" });

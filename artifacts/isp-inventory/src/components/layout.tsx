@@ -118,8 +118,13 @@ function useCompanyName() {
   const [name, setName] = useState(() => localStorage.getItem("company_name") || "Lumina");
   const [logoUrl, setLogoUrl] = useState(() => localStorage.getItem("logo_url") || "");
 
+  function authFetch(url: string) {
+    const token = localStorage.getItem("isp_token");
+    return fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+  }
+
   useEffect(() => {
-    fetch("/api/settings")
+    authFetch("/api/settings")
       .then((r) => r.json())
       .then((d: { company_name?: string; logo_url?: string | null }) => {
         const n = d.company_name || "Lumina";
@@ -132,7 +137,7 @@ function useCompanyName() {
       .catch(() => {});
 
     const handler = () => {
-      fetch("/api/settings")
+      authFetch("/api/settings")
         .then((r) => r.json())
         .then((d: { company_name?: string; logo_url?: string | null }) => {
           const n = d.company_name || "Lumina";

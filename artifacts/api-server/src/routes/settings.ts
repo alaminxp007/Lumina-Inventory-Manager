@@ -72,8 +72,15 @@ router.get("/settings", async (req, res) => {
   res.json(result);
 });
 
+function requireAdmin(req: any, res: any, next: any) {
+  if (!ADMIN_ROLES.has(req.user?.role)) {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
+}
+
 // PUT /settings — upsert one or more settings
-router.put("/settings", async (req, res) => {
+router.put("/settings", requireAdmin, async (req, res) => {
   const body = req.body as Record<string, string>;
   const entries: { key: string; value: string }[] = [];
 
@@ -98,7 +105,7 @@ router.put("/settings", async (req, res) => {
 });
 
 // POST /settings/logo/upload — upload a logo image, save URL to settings
-router.post("/settings/logo/upload", (req, res, next) => {
+router.post("/settings/logo/upload", requireAdmin, (req, res, next) => {
   upload.single("logo")(req, res, (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || "Upload failed" });
@@ -122,7 +129,7 @@ router.post("/settings/logo/upload", (req, res, next) => {
 });
 
 // POST /settings/telegram/test — send a test notification
-router.post("/settings/telegram/test", async (_req, res) => {
+router.post("/settings/telegram/test", requireAdmin, async (_req, res) => {
   const rows = await db
     .select()
     .from(appSettingsTable)

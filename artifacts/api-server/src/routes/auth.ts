@@ -145,8 +145,12 @@ router.put("/auth/profile", async (req, res) => {
     .where(eq(employeesTable.id, payload.userId)).limit(1);
   if (!emp) return res.status(404).json({ error: "User not found" });
 
-  // If changing password or email, verify current password
-  if ((newPassword || email) && currentPassword) {
+  // Require currentPassword only when actually changing email or setting a new password
+  const emailChanging = email?.trim() && email.trim().toLowerCase() !== emp.email;
+  if (newPassword || emailChanging) {
+    if (!currentPassword) {
+      return res.status(400).json({ error: "Current password is required to change email or password" });
+    }
     if (hashPassword(currentPassword) !== emp.passwordHash) {
       return res.status(400).json({ error: "Current password is incorrect" });
     }

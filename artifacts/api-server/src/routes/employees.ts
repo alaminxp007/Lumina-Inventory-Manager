@@ -6,6 +6,15 @@ import crypto from "crypto";
 
 const router = Router();
 
+const ADMIN_ROLES = new Set(["super_admin", "admin"]);
+
+function requireAdmin(req: any, res: any, next: any) {
+  if (!ADMIN_ROLES.has(req.user?.role)) {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
+}
+
 function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password + "isp_salt_2024").digest("hex");
 }
@@ -36,7 +45,7 @@ router.get("/employees", async (req, res) => {
   res.json(employees.map(formatEmployee));
 });
 
-router.post("/employees", async (req, res) => {
+router.post("/employees", requireAdmin, async (req, res) => {
   const { name, phone, email, role, status, password } = req.body;
   const passwordHash = hashPassword(password ?? "changeme123");
   const [employee] = await db
@@ -53,7 +62,7 @@ router.get("/employees/:id", async (req, res) => {
   res.json(formatEmployee(employee));
 });
 
-router.patch("/employees/:id", async (req, res) => {
+router.patch("/employees/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = ["name", "phone", "email", "role", "status"];
@@ -69,7 +78,7 @@ router.patch("/employees/:id", async (req, res) => {
   res.json(formatEmployee(employee));
 });
 
-router.delete("/employees/:id", async (req, res) => {
+router.delete("/employees/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(employeesTable).where(eq(employeesTable.id, id));
   res.status(204).send();

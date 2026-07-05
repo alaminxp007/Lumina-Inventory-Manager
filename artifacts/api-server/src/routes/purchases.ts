@@ -168,7 +168,7 @@ router.post("/purchases", async (req, res) => {
   }
   // ─────────────────────────────────────────────────────────────────────────
 
-  const employeeId = (req as any).user?.employeeId ?? null;
+  const employeeId = (req as any).user?.userId ?? null;
 
   const [entry] = await db
     .insert(purchaseEntriesTable)
