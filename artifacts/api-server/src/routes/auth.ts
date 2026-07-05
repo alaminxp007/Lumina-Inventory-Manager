@@ -11,14 +11,28 @@ function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password + "isp_salt_2024").digest("hex");
 }
 
+const TOKEN_SECRET = process.env.SESSION_SECRET ?? "isp_default_secret_change_me";
+
 function generateToken(userId: number, role: string): string {
   const payload = JSON.stringify({ userId, role, exp: Date.now() + 86400000 * 7 });
-  return Buffer.from(payload).toString("base64");
+  const encoded = Buffer.from(payload).toString("base64");
+  const sig = crypto.createHmac("sha256", TOKEN_SECRET).update(encoded).digest("base64url");
+  return `${encoded}.${sig}`;
 }
 
 export function verifyToken(token: string): { userId: number; role: string } | null {
   try {
-    const payload = JSON.parse(Buffer.from(token, "base64").toString("utf-8"));
+    const dotIdx = token.lastIndexOf(".");
+    if (dotIdx === -1) return null;
+    const encoded = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    const expected = crypto.createHmac("sha256", TOKEN_SECRET).update(encoded).digest("base64url");
+    // Constant-time comparison to prevent timing attacks
+    if (sig.length !== expected.length) return null;
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    const payload = JSON.parse(Buffer.from(encoded, "base64").toString("utf-8"));
     if (payload.exp < Date.now()) return null;
     return { userId: payload.userId, role: payload.role };
   } catch {

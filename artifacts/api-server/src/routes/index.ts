@@ -1,6 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import healthRouter from "./health";
-import authRouter from "./auth";
+import authRouter, { verifyToken } from "./auth";
 import vendorsRouter from "./vendors";
 import productsRouter from "./products";
 import purchasesRouter from "./purchases";
@@ -15,8 +15,24 @@ import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
+// Public routes — no auth required
 router.use(healthRouter);
 router.use(authRouter);
+
+// Global auth guard — all routes below require a valid token
+router.use((req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  const payload = verifyToken(authHeader.slice(7));
+  if (!payload) {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+  (req as any).user = payload;
+  next();
+});
+
 router.use(vendorsRouter);
 router.use(purchasesRouter);
 router.use(productsRouter);

@@ -40,8 +40,13 @@ const ALLOWED_KEYS = [
 
 type SettingKey = (typeof ALLOWED_KEYS)[number];
 
-// GET /settings — return all settings as a flat object
-router.get("/settings", async (_req, res) => {
+const ADMIN_ROLES = new Set(["super_admin", "admin"]);
+
+// GET /settings — return settings; sensitive keys only for admins
+router.get("/settings", async (req, res) => {
+  const user = (req as any).user as { userId: number; role: string } | undefined;
+  const isAdmin = user && ADMIN_ROLES.has(user.role);
+
   const rows = await db
     .select()
     .from(appSettingsTable)
@@ -57,6 +62,13 @@ router.get("/settings", async (_req, res) => {
   for (const row of rows) {
     result[row.key] = row.value ?? null;
   }
+
+  // Redact sensitive fields for non-admins
+  if (!isAdmin) {
+    delete result.telegram_bot_token;
+    delete result.telegram_chat_id;
+  }
+
   res.json(result);
 });
 
