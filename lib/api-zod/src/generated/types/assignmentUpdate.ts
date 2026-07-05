@@ -14,6 +14,7 @@ export interface AssignmentUpdate {
   amount?: number | null;
   installDate?: string;
   status?: AssignmentUpdateStatus;
+  warrantyMonths?: number;
   /** @nullable */
   notes?: string | null;
 }

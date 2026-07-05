@@ -618,6 +618,8 @@ export const GetClientResponse = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 }))
@@ -826,6 +828,8 @@ export const ListAssignmentsResponseItem = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -902,6 +906,8 @@ export const CreateAssignmentResponse = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -971,6 +977,8 @@ export const GetAssignmentResponse = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -988,6 +996,7 @@ export const UpdateAssignmentBody = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string().optional(),
   "status": zod.enum(['active', 'returned']).optional(),
+  "warrantyMonths": zod.number().optional(),
   "notes": zod.string().nullish()
 })
 
@@ -1048,6 +1057,8 @@ export const UpdateAssignmentResponse = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -1157,6 +1168,8 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "amount": zod.number().nullish(),
   "installDate": zod.string(),
   "status": zod.enum(['active', 'returned']),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty); auto-filled from product category'),
+  "warrantyExpiresOn": zod.string().nullish().describe('Calculated warranty expiry date (installDate + warrantyMonths)'),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -1240,6 +1253,7 @@ export const ListCategoriesResponseItem = zod.object({
   "name": zod.string(),
   "productType": zod.enum(['equipment', 'fiber']),
   "parentId": zod.number().nullish(),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty)'),
   "createdAt": zod.string()
 })
 export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem)
@@ -1251,7 +1265,8 @@ export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem)
 export const CreateCategoryBody = zod.object({
   "name": zod.string(),
   "productType": zod.enum(['equipment', 'fiber']),
-  "parentId": zod.number().nullish()
+  "parentId": zod.number().nullish(),
+  "warrantyMonths": zod.number().optional().describe('Warranty duration in months (0 = no warranty)')
 })
 
 export const CreateCategoryResponse = zod.object({
@@ -1259,6 +1274,7 @@ export const CreateCategoryResponse = zod.object({
   "name": zod.string(),
   "productType": zod.enum(['equipment', 'fiber']),
   "parentId": zod.number().nullish(),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty)'),
   "createdAt": zod.string()
 })
 
@@ -1275,6 +1291,7 @@ export const GetCategoryResponse = zod.object({
   "name": zod.string(),
   "productType": zod.enum(['equipment', 'fiber']),
   "parentId": zod.number().nullish(),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty)'),
   "createdAt": zod.string()
 })
 
@@ -1288,7 +1305,8 @@ export const UpdateCategoryParams = zod.object({
 
 export const UpdateCategoryBody = zod.object({
   "name": zod.string().optional(),
-  "productType": zod.enum(['equipment', 'fiber']).optional()
+  "productType": zod.enum(['equipment', 'fiber']).optional(),
+  "warrantyMonths": zod.number().optional().describe('Warranty duration in months (0 = no warranty)')
 })
 
 export const UpdateCategoryResponse = zod.object({
@@ -1296,6 +1314,7 @@ export const UpdateCategoryResponse = zod.object({
   "name": zod.string(),
   "productType": zod.enum(['equipment', 'fiber']),
   "parentId": zod.number().nullish(),
+  "warrantyMonths": zod.number().describe('Warranty duration in months (0 = no warranty)'),
   "createdAt": zod.string()
 })
 

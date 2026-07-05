@@ -10,4 +10,6 @@ import type { ProductCategoryUpdateProductType } from './productCategoryUpdatePr
 export interface ProductCategoryUpdate {
   name?: string;
   productType?: ProductCategoryUpdateProductType;
+  /** Warranty duration in months (0 = no warranty) */
+  warrantyMonths?: number;
 }

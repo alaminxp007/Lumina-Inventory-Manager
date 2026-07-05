@@ -12,4 +12,6 @@ export interface ProductCategoryInput {
   productType: ProductCategoryInputProductType;
   /** @nullable */
   parentId?: number | null;
+  /** Warranty duration in months (0 = no warranty) */
+  warrantyMonths?: number;
 }

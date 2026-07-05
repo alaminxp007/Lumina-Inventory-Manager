@@ -7,6 +7,7 @@ export const productCategoriesTable = pgTable("product_categories", {
   name: text("name").notNull(),
   productType: text("product_type", { enum: ["equipment", "fiber"] }).notNull(),
   parentId: integer("parent_id"),
+  warrantyMonths: integer("warranty_months").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

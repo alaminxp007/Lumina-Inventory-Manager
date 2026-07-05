@@ -24,6 +24,13 @@ export interface Assignment {
   amount?: number | null;
   installDate: string;
   status: AssignmentStatus;
+  /** Warranty duration in months (0 = no warranty); auto-filled from product category */
+  warrantyMonths: number;
+  /**
+     * Calculated warranty expiry date (installDate + warrantyMonths)
+     * @nullable
+     */
+  warrantyExpiresOn?: string | null;
   /** @nullable */
   notes?: string | null;
   createdAt: string;

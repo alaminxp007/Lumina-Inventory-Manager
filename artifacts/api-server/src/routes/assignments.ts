@@ -1,13 +1,32 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { assignmentsTable, productsTable, clientsTable, employeesTable } from "@workspace/db";
-import { eq, and, inArray, sql } from "drizzle-orm";
+import { assignmentsTable, productsTable, clientsTable, employeesTable, productCategoriesTable } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
 import { sendTelegramNotification } from "../lib/telegram";
 
 const router = Router();
 
 function isFiberProduct(p: { unit: string; category: string }) {
   return p.unit === "meter" || p.category === "fiber";
+}
+
+/** Add N months to a YYYY-MM-DD string, return YYYY-MM-DD */
+function addMonths(dateStr: string, months: number): string {
+  const d = new Date(dateStr + "T00:00:00Z");
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().split("T")[0];
+}
+
+/** Look up warrantyMonths from the category linked to a product (subCategoryId → categoryId → 0) */
+async function getWarrantyMonths(product: { subCategoryId?: number | null; categoryId?: number | null }): Promise<number> {
+  const catId = product.subCategoryId ?? product.categoryId ?? null;
+  if (!catId) return 0;
+  const [cat] = await db
+    .select({ warrantyMonths: productCategoriesTable.warrantyMonths })
+    .from(productCategoriesTable)
+    .where(eq(productCategoriesTable.id, catId))
+    .limit(1);
+  return cat?.warrantyMonths ?? 0;
 }
 
 function formatRow(row: any) {
@@ -66,6 +85,8 @@ function formatRow(row: any) {
     installDate: a.installDate,
     status: a.status,
     metersAssigned: a.metersAssigned != null ? Number(a.metersAssigned) : null,
+    warrantyMonths: a.warrantyMonths ?? 0,
+    warrantyExpiresOn: a.warrantyExpiresOn ?? null,
     notes: a.notes,
     createdAt: a.createdAt?.toISOString(),
   };
@@ -123,6 +144,10 @@ router.post("/assignments", async (req, res) => {
     resolvedMeters = meters;
   }
 
+  // Auto-fill warranty from product's category
+  const warrantyMonths = await getWarrantyMonths(product);
+  const warrantyExpiresOn = warrantyMonths > 0 ? addMonths(installDate, warrantyMonths) : null;
+
   const [assignment] = await db
     .insert(assignmentsTable)
     .values({
@@ -135,6 +160,8 @@ router.post("/assignments", async (req, res) => {
       amount: amount != null ? String(amount) : null,
       installDate,
       metersAssigned: resolvedMeters != null ? String(resolvedMeters) : null,
+      warrantyMonths,
+      warrantyExpiresOn,
       notes: notes ?? null,
     })
     .returning();
@@ -167,11 +194,12 @@ router.post("/assignments", async (req, res) => {
   const amtLine = formatted.saleType === "paid" && formatted.amount
     ? `\n💰 Amount: ৳${formatted.amount}`
     : "\n🎁 Free";
+  const warrantyLine = warrantyMonths > 0 ? `\n🛡️ Warranty: ${warrantyMonths} month(s) — expires ${warrantyExpiresOn}` : "";
   sendTelegramNotification(
     `🔌 <b>New Assignment</b>\n` +
     `📦 Product: ${productName}\n` +
     `👤 Client: ${recipient}${amtLine}\n` +
-    `📅 Date: ${formatted.installDate}`
+    `📅 Date: ${formatted.installDate}${warrantyLine}`
   );
 
   res.status(201).json(formatted);
@@ -234,23 +262,37 @@ router.post("/assignments/bulk", async (req, res) => {
     }
   }
 
+  // Fetch warranty months for each product (parallel)
+  const warrantyMap = new Map<number, number>();
+  await Promise.all(
+    products.map(async (p) => {
+      const wm = await getWarrantyMonths(p);
+      warrantyMap.set(p.id, wm);
+    })
+  );
+
   // Insert assignments
   const insertedAssignments = await db
     .insert(assignmentsTable)
     .values(
-      items.map((item) => ({
-        productId: item.productId,
-        clientId: clientId ? Number(clientId) : null,
-        walkinName: walkinName || null,
-        walkinPhone: walkinPhone || null,
-        walkinAddress: walkinAddress || null,
-        employeeId: Number(employeeId),
-        saleType: item.saleType,
-        amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
-        installDate,
-        metersAssigned: item.metersAssigned != null ? String(item.metersAssigned) : null,
-        notes: notes ?? null,
-      }))
+      items.map((item) => {
+        const wm = warrantyMap.get(item.productId) ?? 0;
+        return {
+          productId: item.productId,
+          clientId: clientId ? Number(clientId) : null,
+          walkinName: walkinName || null,
+          walkinPhone: walkinPhone || null,
+          walkinAddress: walkinAddress || null,
+          employeeId: Number(employeeId),
+          saleType: item.saleType,
+          amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
+          installDate,
+          metersAssigned: item.metersAssigned != null ? String(item.metersAssigned) : null,
+          warrantyMonths: wm,
+          warrantyExpiresOn: wm > 0 ? addMonths(installDate, wm) : null,
+          notes: notes ?? null,
+        };
+      })
     )
     .returning();
 
@@ -320,10 +362,21 @@ router.get("/assignments/:id", async (req, res) => {
 router.patch("/assignments/:id", async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
-  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone"];
+  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths"];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
       updates[key] = key === "amount" && req.body[key] != null ? String(req.body[key]) : req.body[key];
+    }
+  }
+
+  // If installDate or warrantyMonths changed, recalculate warrantyExpiresOn
+  if (updates.installDate !== undefined || updates.warrantyMonths !== undefined) {
+    // Fetch current record to fill in whichever field wasn't updated
+    const [current] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
+    if (current) {
+      const wm = updates.warrantyMonths !== undefined ? Number(updates.warrantyMonths) : (current.warrantyMonths ?? 0);
+      const dateStr = updates.installDate ?? current.installDate;
+      updates.warrantyExpiresOn = wm > 0 ? addMonths(dateStr, wm) : null;
     }
   }
 

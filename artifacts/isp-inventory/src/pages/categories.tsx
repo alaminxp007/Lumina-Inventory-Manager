@@ -18,10 +18,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, Pencil, Trash2, ChevronRight, Layers } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronRight, Layers, ShieldCheck } from "lucide-react";
 
-type CForm = { name: string; productType: "equipment" | "fiber"; parentId: string };
-const emptyForm: CForm = { name: "", productType: "equipment", parentId: "" };
+type CForm = { name: string; productType: "equipment" | "fiber"; parentId: string; warrantyMonths: string };
+const emptyForm: CForm = { name: "", productType: "equipment", parentId: "", warrantyMonths: "0" };
 
 export default function Categories() {
   const { user } = useAuth();
@@ -63,13 +63,18 @@ export default function Categories() {
   }
 
   function openCreateSub(parent: ProductCategory) {
-    setForm({ name: "", productType: parent.productType as any, parentId: String(parent.id) });
+    setForm({ name: "", productType: parent.productType as any, parentId: String(parent.id), warrantyMonths: String((parent as any).warrantyMonths ?? 0) });
     setEditId(null);
     setDialog("create-sub");
   }
 
   function openEdit(cat: ProductCategory) {
-    setForm({ name: cat.name, productType: cat.productType as any, parentId: cat.parentId ? String(cat.parentId) : "" });
+    setForm({
+      name: cat.name,
+      productType: cat.productType as any,
+      parentId: cat.parentId ? String(cat.parentId) : "",
+      warrantyMonths: String((cat as any).warrantyMonths ?? 0),
+    });
     setEditId(cat.id);
     setDialog("edit");
   }
@@ -91,14 +96,16 @@ export default function Categories() {
     if (!form.name.trim()) {
       toast({ title: "Name is required", variant: "destructive" }); return;
     }
+    const warrantyMonths = Math.max(0, Number(form.warrantyMonths) || 0);
     const payload = {
       name: form.name.trim(),
       productType: form.productType,
       parentId: form.parentId ? Number(form.parentId) : null,
+      warrantyMonths,
     };
     try {
       if (dialog === "edit" && editId) {
-        await updateCategory.mutateAsync({ id: editId, data: { name: payload.name, productType: payload.productType } });
+        await updateCategory.mutateAsync({ id: editId, data: { name: payload.name, productType: payload.productType, warrantyMonths } });
         toast({ title: "Category updated" });
       } else {
         await createCategory.mutateAsync({ data: payload });
@@ -175,6 +182,7 @@ export default function Categories() {
           : filtered.map((cat) => {
               const subs = subMap[cat.id] ?? [];
               const isExpanded = expandedCats.has(cat.id) || subs.length > 0;
+              const catWarranty = (cat as any).warrantyMonths ?? 0;
 
               return (
                 <div key={cat.id} className="bg-card border rounded-lg overflow-hidden">
@@ -204,6 +212,12 @@ export default function Categories() {
                       >
                         {cat.productType}
                       </Badge>
+                      {catWarranty > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+                          <ShieldCheck className="h-3 w-3" />
+                          {catWarranty}m warranty
+                        </span>
+                      )}
                     </div>
                     {canEdit && (
                       <div className="flex items-center gap-1">
@@ -222,27 +236,36 @@ export default function Categories() {
 
                   {isExpanded && subs.length > 0 && (
                     <div className="border-t bg-muted/10">
-                      {subs.map((sub, idx) => (
-                        <div
-                          key={sub.id}
-                          className={`flex items-center justify-between px-4 py-2.5 ${idx < subs.length - 1 ? "border-b" : ""} hover:bg-muted/20`}
-                        >
-                          <div className="flex items-center gap-3 pl-7">
-                            <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />
-                            <span className="text-sm">{sub.name}</span>
-                          </div>
-                          {canEdit && (
-                            <div className="flex items-center gap-1">
-                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(sub)}>
-                                <Pencil className="h-3 w-3" />
-                              </Button>
-                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(sub, false)}>
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                      {subs.map((sub, idx) => {
+                        const subWarranty = (sub as any).warrantyMonths ?? 0;
+                        return (
+                          <div
+                            key={sub.id}
+                            className={`flex items-center justify-between px-4 py-2.5 ${idx < subs.length - 1 ? "border-b" : ""} hover:bg-muted/20`}
+                          >
+                            <div className="flex items-center gap-3 pl-7">
+                              <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />
+                              <span className="text-sm">{sub.name}</span>
+                              {subWarranty > 0 && (
+                                <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  {subWarranty}m
+                                </span>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      ))}
+                            {canEdit && (
+                              <div className="flex items-center gap-1">
+                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(sub)}>
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(sub, false)}>
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -300,6 +323,23 @@ export default function Categories() {
                 placeholder={dialog === "create-sub" ? "e.g. EPON, GPON, XPON" : "e.g. ONU, Router, Switch"}
                 onKeyDown={(e) => e.key === "Enter" && handleSave()}
               />
+            </div>
+            <div className="space-y-1">
+              <Label className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                Warranty (months)
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                max={120}
+                value={form.warrantyMonths}
+                onChange={(e) => setForm({ ...form, warrantyMonths: e.target.value })}
+                placeholder="0 = no warranty"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                0 = no warranty. Products sold in this category will auto-get this warranty.
+              </p>
             </div>
           </div>
           <DialogFooter>

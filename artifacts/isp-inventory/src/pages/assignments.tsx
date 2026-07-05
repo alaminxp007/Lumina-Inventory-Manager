@@ -26,8 +26,41 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server,
+  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server, ShieldCheck, ShieldOff,
 } from "lucide-react";
+
+// ─── Warranty helpers ─────────────────────────────────────────────────────────
+
+function warrantyStatus(expiresOn: string | null | undefined): "none" | "active" | "expiring" | "expired" {
+  if (!expiresOn) return "none";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const exp = new Date(expiresOn);
+  if (exp < today) return "expired";
+  const thirtyDays = new Date(today);
+  thirtyDays.setDate(thirtyDays.getDate() + 30);
+  if (exp <= thirtyDays) return "expiring";
+  return "active";
+}
+
+function WarrantyBadge({ warrantyMonths, warrantyExpiresOn }: { warrantyMonths?: number | null; warrantyExpiresOn?: string | null }) {
+  const wm = warrantyMonths ?? 0;
+  if (wm === 0) return <span className="text-muted-foreground text-xs">—</span>;
+  const status = warrantyStatus(warrantyExpiresOn);
+  const configs = {
+    active:   { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", label: `${wm}m · ${warrantyExpiresOn}`, Icon: ShieldCheck },
+    expiring: { cls: "bg-amber-50 text-amber-700 border-amber-200",   label: `Expiring ${warrantyExpiresOn}`,  Icon: ShieldCheck },
+    expired:  { cls: "bg-red-50 text-red-700 border-red-200",         label: `Expired ${warrantyExpiresOn}`,   Icon: ShieldOff },
+    none:     { cls: "bg-muted/60 text-muted-foreground border-border", label: `${wm}m warranty`,              Icon: ShieldCheck },
+  };
+  const { cls, label, Icon } = configs[status];
+  return (
+    <span className={`inline-flex items-center gap-1 text-[11px] font-medium border rounded-full px-2 py-0.5 ${cls}`}>
+      <Icon className="h-3 w-3" />
+      {label}
+    </span>
+  );
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -379,8 +412,18 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
   const [walkinName, setWalkinName]   = useState(a.walkinName ?? "");
   const [walkinPhone, setWalkinPhone] = useState(a.walkinPhone ?? "");
   const [walkinAddress, setWalkinAddress] = useState(a.walkinAddress ?? "");
+  const [warrantyMonths, setWarrantyMonths] = useState(String(a.warrantyMonths ?? 0));
   const [saving, setSaving]           = useState(false);
   const [amountError, setAmountError] = useState("");
+
+  // Derive preview of new expiry date from current state
+  const previewExpiry = (() => {
+    const wm = Number(warrantyMonths) || 0;
+    if (!wm || !installDate) return null;
+    const d = new Date(installDate + "T00:00:00Z");
+    d.setUTCMonth(d.getUTCMonth() + wm);
+    return d.toISOString().split("T")[0];
+  })();
 
   function validate() {
     if (saleType === "paid" && (!amount || Number(amount) <= 0)) {
@@ -402,6 +445,7 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
           amount: (!isInternal && saleType === "paid") ? Number(amount) : null,
           installDate,
           notes: notes || null,
+          warrantyMonths: Number(warrantyMonths) || 0,
           // Internal: walkinName is the sentinel — never overwrite it
           ...(isWalkin ? { walkinName, walkinPhone, walkinAddress } : {}),
         },
@@ -517,6 +561,33 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
           <div className="space-y-1">
             <Label className="text-xs">Install Date</Label>
             <Input type="date" value={installDate} onChange={(e) => setInstallDate(e.target.value)} className="h-8 text-xs" />
+          </div>
+
+          {/* Warranty */}
+          <div className="space-y-1">
+            <Label className="text-xs flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              Warranty (months)
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={0}
+                max={120}
+                value={warrantyMonths}
+                onChange={(e) => setWarrantyMonths(e.target.value)}
+                className="h-8 text-xs w-28"
+                placeholder="0 = none"
+              />
+              {previewExpiry && (
+                <span className="text-xs text-muted-foreground">
+                  expires <span className="font-medium text-emerald-700">{previewExpiry}</span>
+                </span>
+              )}
+              {!previewExpiry && Number(warrantyMonths) === 0 && (
+                <span className="text-xs text-muted-foreground">No warranty</span>
+              )}
+            </div>
           </div>
 
           {/* Notes */}
@@ -1097,6 +1168,7 @@ export default function Assignments() {
                           <th className="text-left px-4 py-2 font-medium">Qty / Meters</th>
                           <th className="text-left px-4 py-2 font-medium">Type</th>
                           <th className="text-left px-4 py-2 font-medium">Amount</th>
+                          <th className="text-left px-4 py-2 font-medium">Warranty</th>
                           <th className="text-left px-4 py-2 font-medium">Status</th>
                           <th className="text-right px-4 py-2 font-medium">Actions</th>
                         </tr>
@@ -1125,6 +1197,9 @@ export default function Assignments() {
                             </td>
                             <td className="px-4 py-2.5">
                               {a.amount != null ? fmtCurrency(Number(a.amount)) : <span className="text-muted-foreground">—</span>}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <WarrantyBadge warrantyMonths={(a as any).warrantyMonths} warrantyExpiresOn={(a as any).warrantyExpiresOn} />
                             </td>
                             <td className="px-4 py-2.5">
                               <Badge variant={a.status === "active" ? "outline" : "secondary"} className="text-xs">

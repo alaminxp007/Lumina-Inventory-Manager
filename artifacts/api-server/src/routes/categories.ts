@@ -11,6 +11,7 @@ function formatCategory(c: any) {
     name: c.name,
     productType: c.productType,
     parentId: c.parentId ?? null,
+    warrantyMonths: c.warrantyMonths ?? 0,
     createdAt: c.createdAt?.toISOString(),
   };
 }
@@ -36,14 +37,19 @@ router.get("/categories", async (req, res) => {
 });
 
 router.post("/categories", async (req, res) => {
-  const { name, productType, parentId } = req.body;
+  const { name, productType, parentId, warrantyMonths } = req.body;
   if (!name || !productType) {
     return res.status(400).json({ error: "name and productType are required" });
   }
 
   const [cat] = await db
     .insert(productCategoriesTable)
-    .values({ name, productType, parentId: parentId ?? null })
+    .values({
+      name,
+      productType,
+      parentId: parentId ?? null,
+      warrantyMonths: warrantyMonths != null ? Number(warrantyMonths) : 0,
+    })
     .returning();
 
   res.status(201).json(formatCategory(cat));
@@ -58,10 +64,11 @@ router.get("/categories/:id", async (req, res) => {
 
 router.patch("/categories/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const { name, productType } = req.body;
+  const { name, productType, warrantyMonths } = req.body;
   const updates: Record<string, any> = {};
   if (name !== undefined) updates.name = name;
   if (productType !== undefined) updates.productType = productType;
+  if (warrantyMonths !== undefined) updates.warrantyMonths = Number(warrantyMonths);
 
   const [cat] = await db
     .update(productCategoriesTable)

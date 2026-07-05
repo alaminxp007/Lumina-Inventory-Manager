@@ -953,7 +953,7 @@ components:
     # Category schemas
     ProductCategory:
       type: object
-      required: [id, name, productType, createdAt]
+      required: [id, name, productType, warrantyMonths, createdAt]
       properties:
         id:
           type: integer
@@ -964,6 +964,9 @@ components:
           enum: [equipment, fiber]
         parentId:
           type: ["integer", "null"]
+        warrantyMonths:
+          type: integer
+          description: Warranty duration in months (0 = no warranty)
         createdAt:
           type: string
 
@@ -978,6 +981,9 @@ components:
           enum: [equipment, fiber]
         parentId:
           type: ["integer", "null"]
+        warrantyMonths:
+          type: integer
+          description: Warranty duration in months (0 = no warranty)
 
     ProductCategoryUpdate:
       type: object
@@ -987,6 +993,9 @@ components:
         productType:
           type: string
           enum: [equipment, fiber]
+        warrantyMonths:
+          type: integer
+          description: Warranty duration in months (0 = no warranty)
 
     # Purchase schemas
     PurchaseProductItem:
@@ -1390,7 +1399,7 @@ components:
     # Assignment schemas
     Assignment:
       type: object
-      required: [id, productId, clientId, employeeId, saleType, installDate, status, createdAt]
+      required: [id, productId, clientId, employeeId, saleType, installDate, status, warrantyMonths, createdAt]
       properties:
         id:
           type: integer
@@ -1416,6 +1425,12 @@ components:
         status:
           type: string
           enum: [active, returned]
+        warrantyMonths:
+          type: integer
+          description: Warranty duration in months (0 = no warranty); auto-filled from product category
+        warrantyExpiresOn:
+          type: ["string", "null"]
+          description: Calculated warranty expiry date (installDate + warrantyMonths)
         notes:
           type: ["string", "null"]
         createdAt:
@@ -1454,6 +1469,8 @@ components:
         status:
           type: string
           enum: [active, returned]
+        warrantyMonths:
+          type: integer
         notes:
           type: ["string", "null"]
 

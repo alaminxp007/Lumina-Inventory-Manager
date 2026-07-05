@@ -13,5 +13,7 @@ export interface ProductCategory {
   productType: ProductCategoryProductType;
   /** @nullable */
   parentId?: number | null;
+  /** Warranty duration in months (0 = no warranty) */
+  warrantyMonths: number;
   createdAt: string;
 }
