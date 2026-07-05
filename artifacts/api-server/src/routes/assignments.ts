@@ -102,6 +102,7 @@ function formatRow(row: any) {
       phone: c.phone,
       address: c.address,
       connectionId: c.connectionId,
+      pppoeId: c.pppoeId,
       status: c.status,
       isCompany: c.isCompany,
       createdAt: c.createdAt?.toISOString(),

@@ -159,6 +159,7 @@ router.get("/dashboard/recent-assignments", async (_req, res) => {
       phone: row.clients.phone,
       address: row.clients.address,
       connectionId: row.clients.connectionId,
+      pppoeId: row.clients.pppoeId,
       status: row.clients.status,
       isCompany: row.clients.isCompany,
       createdAt: row.clients.createdAt?.toISOString(),
