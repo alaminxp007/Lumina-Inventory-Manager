@@ -1090,7 +1090,7 @@ export default function Assignments() {
                   </span>
 
                   {/* Pay button — stop propagation so it doesn't toggle accordion */}
-                  {canCreate && groupTotal > 0 && (
+                  {canCreate && groupTotal > 0 ? (
                     <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
@@ -1118,6 +1118,8 @@ export default function Assignments() {
                         {dueAmount > 0 ? "Pay" : "Add Payment"}
                       </Button>
                     </span>
+                  ) : (
+                    <span className="shrink-0 w-[68px]" aria-hidden />
                   )}
 
                   {/* Edit / Delete — always visible; per-item for single, expand hint for multi */}
