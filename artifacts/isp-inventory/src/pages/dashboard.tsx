@@ -269,114 +269,6 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* ── Charts row ─────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-        {/* Monthly Installs bar chart */}
-        <div className="lg:col-span-2 bg-card border rounded-xl p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-sm font-semibold">Monthly Installs</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Last 6 months — paid vs free</p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-blue-500" />Paid
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" />Free
-              </span>
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={chartData} margin={{ top: 0, right: 4, left: -24, bottom: 0 }} barGap={3}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-              <XAxis
-                dataKey="month"
-                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                tickLine={false} axisLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                tickLine={false} axisLine={false}
-                allowDecimals={false}
-              />
-              <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))", radius: 4 }} />
-              <Bar dataKey="paid" name="Paid" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="free" name="Free" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Right column */}
-        <div className="space-y-4">
-
-          {/* Inventory status — horizontal bars */}
-          <div className="bg-card border rounded-xl p-5 shadow-sm">
-            <h2 className="text-sm font-semibold mb-4">Inventory Status</h2>
-            {statusBreakdown === undefined ? (
-              <div className="space-y-4">
-                {[1,2,3].map(i => <Skeleton key={i} className="h-6 w-full" />)}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {(statusBreakdown ?? [])
-                  .filter(s => s.count > 0)
-                  .sort((a, b) => {
-                    const order = ["in_stock","assigned","sold","damaged"];
-                    const ai = order.indexOf(a.status); const bi = order.indexOf(b.status);
-                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-                  })
-                  .map(s => (
-                    <StatusBar key={s.status} status={s.status} count={s.count} total={statusTotal} />
-                  ))
-                }
-                {statusTotal === 0 && (
-                  <p className="text-xs text-muted-foreground text-center py-2">No products yet</p>
-                )}
-                <p className="text-[11px] text-muted-foreground text-right pt-1">{statusTotal} total products</p>
-              </div>
-            )}
-          </div>
-
-          {/* Low stock alert */}
-          {lowStock.length > 0 && (
-            <div className="bg-card border border-amber-200 rounded-xl p-5 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="h-6 w-6 rounded-md bg-amber-100 flex items-center justify-center">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                </div>
-                <h2 className="text-sm font-semibold">Low Stock</h2>
-              </div>
-              <div className="space-y-2">
-                {lowStock.map((item) => {
-                  const isFiber = item.unit === "meter";
-                  const displayLabel = isFiber
-                    ? `${item.remainingMeters}m`
-                    : `${item.count}`;
-                  const isLow = isFiber ? item.remainingMeters <= 100 : item.count <= 2;
-                  return (
-                    <div key={`${item.subCategory}-${item.model ?? ""}`} className="flex items-center justify-between py-0.5">
-                      <span className="text-xs text-muted-foreground truncate pr-2">
-                        {item.parentCategory
-                          ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>
-                          : <>{item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>}
-                      </span>
-                      <span className={cn(
-                        "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
-                        isLow ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700",
-                      )}>
-                        {displayLabel} left
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ── Analytics Charts ────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
@@ -501,6 +393,114 @@ export default function Dashboard() {
           </div>
         </div>
 
+      </div>
+
+      {/* ── Charts row ─────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        {/* Monthly Installs bar chart */}
+        <div className="lg:col-span-2 bg-card border rounded-xl p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-sm font-semibold">Monthly Installs</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Last 6 months — paid vs free</p>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-blue-500" />Paid
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" />Free
+              </span>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={chartData} margin={{ top: 0, right: 4, left: -24, bottom: 0 }} barGap={3}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+              <XAxis
+                dataKey="month"
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                tickLine={false} axisLine={false}
+              />
+              <YAxis
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                tickLine={false} axisLine={false}
+                allowDecimals={false}
+              />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))", radius: 4 }} />
+              <Bar dataKey="paid" name="Paid" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="free" name="Free" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Right column */}
+        <div className="space-y-4">
+
+          {/* Inventory status — horizontal bars */}
+          <div className="bg-card border rounded-xl p-5 shadow-sm">
+            <h2 className="text-sm font-semibold mb-4">Inventory Status</h2>
+            {statusBreakdown === undefined ? (
+              <div className="space-y-4">
+                {[1,2,3].map(i => <Skeleton key={i} className="h-6 w-full" />)}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {(statusBreakdown ?? [])
+                  .filter(s => s.count > 0)
+                  .sort((a, b) => {
+                    const order = ["in_stock","assigned","sold","damaged"];
+                    const ai = order.indexOf(a.status); const bi = order.indexOf(b.status);
+                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                  })
+                  .map(s => (
+                    <StatusBar key={s.status} status={s.status} count={s.count} total={statusTotal} />
+                  ))
+                }
+                {statusTotal === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-2">No products yet</p>
+                )}
+                <p className="text-[11px] text-muted-foreground text-right pt-1">{statusTotal} total products</p>
+              </div>
+            )}
+          </div>
+
+          {/* Low stock alert */}
+          {lowStock.length > 0 && (
+            <div className="bg-card border border-amber-200 rounded-xl p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="h-6 w-6 rounded-md bg-amber-100 flex items-center justify-center">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                </div>
+                <h2 className="text-sm font-semibold">Low Stock</h2>
+              </div>
+              <div className="space-y-2">
+                {lowStock.map((item) => {
+                  const isFiber = item.unit === "meter";
+                  const displayLabel = isFiber
+                    ? `${item.remainingMeters}m`
+                    : `${item.count}`;
+                  const isLow = isFiber ? item.remainingMeters <= 100 : item.count <= 2;
+                  return (
+                    <div key={`${item.subCategory}-${item.model ?? ""}`} className="flex items-center justify-between py-0.5">
+                      <span className="text-xs text-muted-foreground truncate pr-2">
+                        {item.parentCategory
+                          ? <><span className="text-foreground/50">{item.parentCategory}</span> › {item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>
+                          : <>{item.subCategory}{isFiber && item.model ? <> › <span className="font-medium text-foreground/70">{item.model}</span></> : null}</>}
+                      </span>
+                      <span className={cn(
+                        "text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
+                        isLow ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700",
+                      )}>
+                        {displayLabel} left
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── Recent Assignments ──────────────────────────────── */}
