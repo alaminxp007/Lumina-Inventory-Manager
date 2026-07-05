@@ -967,31 +967,74 @@ export default function Assignments() {
       </div>
 
       {/* Recipient type tabs */}
-      <div className="flex gap-2 flex-wrap">
-        {(
-          [
-            { value: "client",   label: "Company Client",          icon: <Users  className="h-4 w-4" /> },
-            { value: "walkin",   label: "Walk-in / বাইরের ব্যক্তি", icon: <User   className="h-4 w-4" /> },
-            { value: "internal", label: "Network / Internal Use",   icon: <Server className="h-4 w-4" /> },
-          ] as const
-        ).map(({ value, label, icon }) => {
-          const active = recipientTypeFilter === value;
-          return (
-            <button
-              key={value}
-              onClick={() => setRecipientTypeFilter(active ? "all" : value)}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-sm font-medium transition-colors
-                ${active
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                }`}
-            >
-              {icon}
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      {(() => {
+        // Count unique groups per type (ignoring recipientTypeFilter, respecting other filters)
+        const baseFiltered = (assignments ?? []).filter((a) => {
+          const q = search.toLowerCase();
+          const recipientName = a.client?.name ?? a.walkinName ?? "";
+          const matchSearch = !search ||
+            (a.product?.name ?? "").toLowerCase().includes(q) ||
+            recipientName.toLowerCase().includes(q) ||
+            (a.employee?.name ?? "").toLowerCase().includes(q) ||
+            (a.walkinPhone ?? "").includes(q) ||
+            (a.product?.serialNumber ?? "").toLowerCase().includes(q) ||
+            (a.product?.macAddress ?? "").toLowerCase().includes(q) ||
+            ((a.client as any)?.pppoeId ?? "").toLowerCase().includes(q) ||
+            (a.client?.connectionId ?? "").toLowerCase().includes(q);
+          const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
+          const matchStatus = statusFilter === "all" || a.status === statusFilter;
+          return matchSearch && matchSale && matchStatus;
+        });
+        const countGroups = (pred: (a: typeof baseFiltered[0]) => boolean) => {
+          const keys = new Set<string>();
+          for (const a of baseFiltered) {
+            if (!pred(a)) continue;
+            const isInt = isInternalAssignment(a);
+            const isWk  = !a.clientId && !!a.walkinName && !isInt;
+            const rKey  = isInt ? `internal:${a.walkinName}` : isWk ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}` : `client:${a.clientId}`;
+            keys.add(`${a.installDate}|${rKey}|${a.employeeId}`);
+          }
+          return keys.size;
+        };
+        const counts = {
+          all:      countGroups(() => true),
+          client:   countGroups((a) => !!a.clientId),
+          walkin:   countGroups((a) => !a.clientId && !!a.walkinName && !isInternalAssignment(a)),
+          internal: countGroups((a) => isInternalAssignment(a)),
+        };
+        const tabs = [
+          { value: "all" as const,      label: "All",                        icon: <Filter className="h-4 w-4" /> },
+          { value: "client" as const,   label: "Company Client",             icon: <Users  className="h-4 w-4" /> },
+          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User   className="h-4 w-4" /> },
+          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" /> },
+        ];
+        return (
+          <div className="flex gap-2 flex-wrap">
+            {tabs.map(({ value, label, icon }) => {
+              const active = recipientTypeFilter === value;
+              return (
+                <button
+                  key={value}
+                  onClick={() => setRecipientTypeFilter(value)}
+                  className={`inline-flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-full border text-sm font-medium transition-colors
+                    ${active
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                    }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {icon}
+                    {label}
+                  </span>
+                  <span className={`text-xs font-semibold leading-none ${active ? "text-primary" : "text-muted-foreground"}`}>
+                    {counts[value]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2">
