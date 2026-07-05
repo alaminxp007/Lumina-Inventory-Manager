@@ -41,7 +41,7 @@ VALUES
   (16, 1,'ONU',       'DBC','XPON-01','equipment','XPON',  1, 7,1, 'EWRFDFWE-W34R','W34R',750,1000,'new','in_stock','pcs',NULL,0),
   -- INV-002 (RH Computer) — Fiber drums
   (17, 2,'Fiber-4 Core','Usha Martin','G-7788','fiber','4 Core',4,13,2, NULL,NULL, 10000,13000,'new','in_stock','meter',500,  0),
-  (18, 2,'Fiber-2 Core','Usha Martin','H-4455','fiber','2 Core',4,12,2, NULL,NULL,  8000,10000,'new','in_stock','meter',500, 50),
+  (18, 2,'Fiber-2 Core','Usha Martin','H-4455','fiber','2 Core',4,12,2, NULL,NULL,  8000,10000,'new','in_stock','meter',500,  0),
   -- INV-003 (RH Computer) — Cable Tie ×10, Switch-8P ×6, Splitter 1:2 ×4
   (19, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
   (20, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
