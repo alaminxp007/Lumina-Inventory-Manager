@@ -1009,10 +1009,10 @@ export default function Assignments() {
           { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" />, color: "emerald"},
         ] as const;
         const colorMap = {
-          blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",     inactive: "border-border text-muted-foreground hover:border-blue-300 hover:text-blue-500"    },
-          violet:  { active: "border-violet-500 bg-violet-50 text-violet-600", inactive: "border-border text-muted-foreground hover:border-violet-300 hover:text-violet-500" },
-          amber:   { active: "border-amber-500 bg-amber-50 text-amber-600",  inactive: "border-border text-muted-foreground hover:border-amber-300 hover:text-amber-500"   },
-          emerald: { active: "border-emerald-500 bg-emerald-50 text-emerald-600", inactive: "border-border text-muted-foreground hover:border-emerald-300 hover:text-emerald-500" },
+          blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",          inactive: "border-blue-200 bg-blue-50/60 text-blue-400 hover:border-blue-400 hover:text-blue-600"       },
+          violet:  { active: "border-violet-500 bg-violet-50 text-violet-600",    inactive: "border-violet-200 bg-violet-50/60 text-violet-400 hover:border-violet-400 hover:text-violet-600" },
+          amber:   { active: "border-amber-500 bg-amber-50 text-amber-600",       inactive: "border-amber-200 bg-amber-50/60 text-amber-400 hover:border-amber-400 hover:text-amber-600"      },
+          emerald: { active: "border-emerald-500 bg-emerald-50 text-emerald-600", inactive: "border-emerald-200 bg-emerald-50/60 text-emerald-400 hover:border-emerald-400 hover:text-emerald-600" },
         } as const;
         return (
           <div className="flex gap-2 flex-wrap">
