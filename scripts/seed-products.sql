@@ -1,97 +1,71 @@
--- Default products seed (idempotent — only inserts when purchase_entries table is empty)
-DO $$
-DECLARE
-  v_fans_id   INT;
-  v_rh_id     INT;
-  v_entry1_id INT;
-  v_entry2_id INT;
-  -- equipment parent categories
-  c_onu   INT;  c_xpon  INT;
-  c_patch INT;  c_scsc  INT;
-  c_tj    INT;  c_port2 INT;  c_port4 INT;
-  -- fiber parent/sub categories
-  c_fiber INT;  c_core2 INT;  c_core4 INT;
-BEGIN
-  IF (SELECT COUNT(*) FROM purchase_entries) > 0 THEN
-    RETURN;
-  END IF;
+-- Purchase Entries + Products seed — idempotent (ON CONFLICT (id) DO NOTHING)
+-- Requires vendors and categories to be seeded first.
 
-  -- Resolve vendor IDs by name (works regardless of serial sequence values)
-  SELECT id INTO v_fans_id FROM vendors WHERE name = 'Fans Technology' LIMIT 1;
-  SELECT id INTO v_rh_id   FROM vendors WHERE name = 'RH Computer'     LIMIT 1;
+-- ── Purchase Entries ─────────────────────────────────────────────────────────
+INSERT INTO purchase_entries (id, invoice_number, purchase_date, vendor_id, notes) VALUES
+  (1, '001', '2026-07-03', 1, 'Received from warehouse'),
+  (2, '002', '2026-07-03', 2, 'Received from warehouse'),
+  (3, '003', '2026-07-04', 2, NULL),
+  (4, '004', '2026-07-04', 2, NULL)
+ON CONFLICT (id) DO NOTHING;
 
-  -- Resolve category IDs by name
-  SELECT id INTO c_onu   FROM product_categories WHERE name = 'ONU'        AND parent_id IS NULL LIMIT 1;
-  SELECT id INTO c_xpon  FROM product_categories WHERE name = 'XPON'                             LIMIT 1;
-  SELECT id INTO c_patch FROM product_categories WHERE name = 'Patch Cord' AND parent_id IS NULL LIMIT 1;
-  SELECT id INTO c_scsc  FROM product_categories WHERE name = 'SC-SC'                            LIMIT 1;
-  SELECT id INTO c_tj    FROM product_categories WHERE name = 'TJ'         AND parent_id IS NULL LIMIT 1;
-  SELECT id INTO c_port2 FROM product_categories WHERE name = '2 Port'                           LIMIT 1;
-  SELECT id INTO c_port4 FROM product_categories WHERE name = '4 Port'                           LIMIT 1;
-  SELECT id INTO c_fiber FROM product_categories WHERE name = 'Fiber'      AND parent_id IS NULL LIMIT 1;
-  SELECT id INTO c_core2 FROM product_categories WHERE name = '2 Core'                           LIMIT 1;
-  SELECT id INTO c_core4 FROM product_categories WHERE name = '4 Core'                           LIMIT 1;
+SELECT setval('purchase_entries_id_seq', (SELECT MAX(id) FROM purchase_entries));
 
-  -- Purchase entry INV-001 — Fans Technology
-  INSERT INTO purchase_entries (invoice_number, purchase_date, vendor_id, added_by_id, notes)
-    VALUES ('001', '2026-07-03', v_fans_id, NULL, 'Received from warehouse')
-    RETURNING id INTO v_entry1_id;
+-- ── Products ─────────────────────────────────────────────────────────────────
+-- INV-001 (Fans Technology) — TJ 4-Port ×4, TJ 2-Port ×4, Patch Cord ×4, ONU XPON ×4
+INSERT INTO products
+  (id, purchase_entry_id, name, brand, model,
+   category, sub_category, category_id, sub_category_id, vendor_id,
+   serial_number, mac_address,
+   purchase_price, sale_price, condition, status, unit, length_meters, used_meters)
+VALUES
+  -- TJ-4 Port × 4
+  (1,  1,'TJ-4 Port', 'TV','110',    'equipment','4 Port', 3,11,1, NULL,NULL,           50, 100,'new','in_stock','pcs',NULL,0),
+  (2,  1,'TJ-4 Port', 'TV','110',    'equipment','4 Port', 3,11,1, NULL,NULL,           50, 100,'new','in_stock','pcs',NULL,0),
+  (3,  1,'TJ-4 Port', 'TV','110',    'equipment','4 Port', 3,11,1, NULL,NULL,           50, 100,'new','in_stock','pcs',NULL,0),
+  (4,  1,'TJ-4 Port', 'TV','110',    'equipment','4 Port', 3,11,1, NULL,NULL,           50, 100,'new','in_stock','pcs',NULL,0),
+  -- TJ-2 Port × 4
+  (5,  1,'TJ-2 Port', 'TV','103',    'equipment','2 Port', 3,10,1, NULL,NULL,           25,  70,'new','in_stock','pcs',NULL,0),
+  (6,  1,'TJ-2 Port', 'TV','103',    'equipment','2 Port', 3,10,1, NULL,NULL,           25,  70,'new','in_stock','pcs',NULL,0),
+  (7,  1,'TJ-2 Port', 'TV','103',    'equipment','2 Port', 3,10,1, NULL,NULL,           25,  70,'new','in_stock','pcs',NULL,0),
+  (8,  1,'TJ-2 Port', 'TV','103',    'equipment','2 Port', 3,10,1, NULL,NULL,           25,  70,'new','assigned','pcs',NULL,0),
+  -- Patch Cord × 4
+  (9,  1,'Patch Cord','DBC','PSC-01','equipment','SC-SC',  2, 9,1, NULL,NULL,           70, 150,'new','in_stock','pcs',NULL,0),
+  (10, 1,'Patch Cord','DBC','PSC-01','equipment','SC-SC',  2, 9,1, NULL,NULL,           70, 150,'new','in_stock','pcs',NULL,0),
+  (11, 1,'Patch Cord','DBC','PSC-01','equipment','SC-SC',  2, 9,1, NULL,NULL,           70, 150,'new','in_stock','pcs',NULL,0),
+  (12, 1,'Patch Cord','DBC','PSC-01','equipment','SC-SC',  2, 9,1, NULL,NULL,           70, 150,'new','assigned','pcs',NULL,0),
+  -- ONU XPON × 4
+  (13, 1,'ONU',       'DBC','XPON-01','equipment','XPON',  1, 7,1, 'EWRFDFWE-SFEW','SFEW',750,1000,'new','assigned','pcs',NULL,0),
+  (14, 1,'ONU',       'DBC','XPON-01','equipment','XPON',  1, 7,1, 'EWRFDFWE-EGTF','EGTF',750,1000,'new','in_stock','pcs',NULL,0),
+  (15, 1,'ONU',       'DBC','XPON-01','equipment','XPON',  1, 7,1, 'EWRFDFWE-YTRE','YTRE',750,1000,'new','in_stock','pcs',NULL,0),
+  (16, 1,'ONU',       'DBC','XPON-01','equipment','XPON',  1, 7,1, 'EWRFDFWE-W34R','W34R',750,1000,'new','in_stock','pcs',NULL,0),
+  -- INV-002 (RH Computer) — Fiber drums
+  (17, 2,'Fiber-4 Core','Usha Martin','G-7788','fiber','4 Core',4,13,2, NULL,NULL, 10000,13000,'new','in_stock','meter',500,  0),
+  (18, 2,'Fiber-2 Core','Usha Martin','H-4455','fiber','2 Core',4,12,2, NULL,NULL,  8000,10000,'new','in_stock','meter',500, 50),
+  -- INV-003 (RH Computer) — Cable Tie ×10, Switch-8P ×6, Splitter 1:2 ×4
+  (19, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (20, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','assigned','pcs',NULL,0),
+  (21, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (22, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (23, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (24, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (25, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (26, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (27, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (28, 3,'Cable Tie- 10"','Kitty','CT-10','equipment','10" Cable Tie',22,23,2, NULL,NULL, 100,150,'new','in_stock','pcs',NULL,0),
+  (29, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-EWWR','EWWR',1250,1500,'new','assigned','pcs',NULL,0),
+  (30, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-SWDW','SWDW',1250,1500,'new','in_stock','pcs',NULL,0),
+  (31, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-WEDR','WEDR',1250,1500,'new','in_stock','pcs',NULL,0),
+  (32, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-WER2','WER2',1250,1500,'new','in_stock','pcs',NULL,0),
+  (33, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-WQER','WQER',1250,1500,'new','in_stock','pcs',NULL,0),
+  (34, 3,'Switch-8 Port','TP-Link','TL-S8P','equipment','8 Port Switch',17,18,2,'ESDRFEWR-TYWW','TYWW',1250,1500,'new','in_stock','pcs',NULL,0),
+  (35, 3,'Splitter-1:2','DBC','S-1:2','equipment','1:2 Splitter',14,15,2, NULL,NULL, 50,100,'new','in_stock','pcs',NULL,0),
+  (36, 3,'Splitter-1:2','DBC','S-1:2','equipment','1:2 Splitter',14,15,2, NULL,NULL, 50,100,'new','in_stock','pcs',NULL,0),
+  (37, 3,'Splitter-1:2','DBC','S-1:2','equipment','1:2 Splitter',14,15,2, NULL,NULL, 50,100,'new','assigned','pcs',NULL,0),
+  (38, 3,'Splitter-1:2','DBC','S-1:2','equipment','1:2 Splitter',14,15,2, NULL,NULL, 50,100,'new','in_stock','pcs',NULL,0),
+  -- INV-004 (RH Computer) — Router × 2
+  (39, 4,'Router','TP-Link','WR-841N','equipment','TP-Link',24,25,2,'SEFRFWCW-FGHR','FGHR',1350,1600,'new','in_stock','pcs',NULL,0),
+  (40, 4,'Router','TP-Link','WR-841N','equipment','TP-Link',24,25,2,'SEFRFWCW-SADE','SADE',1350,1600,'new','in_stock','pcs',NULL,0)
+ON CONFLICT (id) DO NOTHING;
 
-  -- Purchase entry INV-002 — RH Computer
-  INSERT INTO purchase_entries (invoice_number, purchase_date, vendor_id, added_by_id, notes)
-    VALUES ('002', '2026-07-03', v_rh_id, NULL, 'Received from warehouse')
-    RETURNING id INTO v_entry2_id;
-
-  -- ── INV-001 products ────────────────────────────────────────────────────────
-
-  -- TJ-4 Port × 4  (TV / 110)
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, purchase_price, sale_price, condition, status, unit, used_meters)
-  VALUES
-    (v_entry1_id, 'TJ-4 Port', 'TV', '110', 'equipment', '4 Port', c_tj, c_port4, v_fans_id, 50.00, 100.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-4 Port', 'TV', '110', 'equipment', '4 Port', c_tj, c_port4, v_fans_id, 50.00, 100.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-4 Port', 'TV', '110', 'equipment', '4 Port', c_tj, c_port4, v_fans_id, 50.00, 100.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-4 Port', 'TV', '110', 'equipment', '4 Port', c_tj, c_port4, v_fans_id, 50.00, 100.00, 'new', 'in_stock', 'pcs', 0);
-
-  -- TJ-2 Port × 4  (TV / 103)
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, purchase_price, sale_price, condition, status, unit, used_meters)
-  VALUES
-    (v_entry1_id, 'TJ-2 Port', 'TV', '103', 'equipment', '2 Port', c_tj, c_port2, v_fans_id, 25.00, 70.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-2 Port', 'TV', '103', 'equipment', '2 Port', c_tj, c_port2, v_fans_id, 25.00, 70.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-2 Port', 'TV', '103', 'equipment', '2 Port', c_tj, c_port2, v_fans_id, 25.00, 70.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'TJ-2 Port', 'TV', '103', 'equipment', '2 Port', c_tj, c_port2, v_fans_id, 25.00, 70.00, 'new', 'in_stock', 'pcs', 0);
-
-  -- Patch Cord × 4  (DBC / PSC-01)
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, purchase_price, sale_price, condition, status, unit, used_meters)
-  VALUES
-    (v_entry1_id, 'Patch Cord', 'DBC', 'PSC-01', 'equipment', 'SC-SC', c_patch, c_scsc, v_fans_id, 70.00, 150.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'Patch Cord', 'DBC', 'PSC-01', 'equipment', 'SC-SC', c_patch, c_scsc, v_fans_id, 70.00, 150.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'Patch Cord', 'DBC', 'PSC-01', 'equipment', 'SC-SC', c_patch, c_scsc, v_fans_id, 70.00, 150.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'Patch Cord', 'DBC', 'PSC-01', 'equipment', 'SC-SC', c_patch, c_scsc, v_fans_id, 70.00, 150.00, 'new', 'in_stock', 'pcs', 0);
-
-  -- ONU × 4  (DBC / XPON-01) — unique serial + MAC per unit
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, serial_number, mac_address, purchase_price, sale_price, condition, status, unit, used_meters)
-  VALUES
-    (v_entry1_id, 'ONU', 'DBC', 'XPON-01', 'equipment', 'XPON', c_onu, c_xpon, v_fans_id, 'EWRFDFWE-SFEW', 'SFEW', 750.00, 1000.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'ONU', 'DBC', 'XPON-01', 'equipment', 'XPON', c_onu, c_xpon, v_fans_id, 'EWRFDFWE-EGTF', 'EGTF', 750.00, 1000.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'ONU', 'DBC', 'XPON-01', 'equipment', 'XPON', c_onu, c_xpon, v_fans_id, 'EWRFDFWE-YTRE', 'YTRE', 750.00, 1000.00, 'new', 'in_stock', 'pcs', 0),
-    (v_entry1_id, 'ONU', 'DBC', 'XPON-01', 'equipment', 'XPON', c_onu, c_xpon, v_fans_id, 'EWRFDFWE-W34R', 'W34R', 750.00, 1000.00, 'new', 'in_stock', 'pcs', 0);
-
-  -- ── INV-002 products ────────────────────────────────────────────────────────
-
-  -- Fiber-4 Core  (Usha Martin / G-7788, 500 m drum)
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, purchase_price, sale_price, condition, status, unit, length_meters, used_meters)
-  VALUES
-    (v_entry2_id, 'Fiber-4 Core', 'Usha Martin', 'G-7788', 'fiber', '4 Core', c_fiber, c_core4, v_rh_id, 10000.00, 13000.00, 'new', 'in_stock', 'meter', 500.00, 0.00);
-
-  -- Fiber-2 Core  (Usha Martin / H-4455, 500 m drum)
-  INSERT INTO products
-    (purchase_entry_id, name, brand, model, category, sub_category, category_id, sub_category_id, vendor_id, purchase_price, sale_price, condition, status, unit, length_meters, used_meters)
-  VALUES
-    (v_entry2_id, 'Fiber-2 Core', 'Usha Martin', 'H-4455', 'fiber', '2 Core', c_fiber, c_core2, v_rh_id, 8000.00, 10000.00, 'new', 'in_stock', 'meter', 500.00, 0.00);
-
-END $$;
+SELECT setval('products_id_seq', (SELECT MAX(id) FROM products));

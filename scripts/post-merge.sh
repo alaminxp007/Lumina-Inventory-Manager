@@ -3,7 +3,7 @@ set -e
 SCRIPTS_DIR="$(dirname "$0")"
 
 pnpm install --frozen-lockfile
-pnpm --filter db push
+pnpm --filter @workspace/db push
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-categories.sql"
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-employees.sql"
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-vendors.sql"
