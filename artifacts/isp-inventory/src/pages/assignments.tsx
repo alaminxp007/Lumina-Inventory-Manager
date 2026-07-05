@@ -630,7 +630,7 @@ export default function Assignments() {
   const [search, setSearch] = useState("");
   const [saleTypeFilter, setSaleTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [recipientTypeFilter, setRecipientTypeFilter] = useState<"all" | "client" | "walkin" | "internal" | "due">("all");
+  const [recipientTypeFilter, setRecipientTypeFilter] = useState<"all" | "client" | "walkin" | "internal">("all");
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<{ ids: number[]; label: string } | null>(null);
@@ -870,14 +870,13 @@ export default function Assignments() {
       (a.product?.macAddress ?? "").toLowerCase().includes(q) ||
       ((a.client as any)?.pppoeId ?? "").toLowerCase().includes(q) ||
       (a.client?.connectionId ?? "").toLowerCase().includes(q);
-    const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
+    const matchSale = saleTypeFilter === "all" || saleTypeFilter === "due" || a.saleType === saleTypeFilter;
     const matchStatus = statusFilter === "all" || a.status === statusFilter;
     const aIsInternal = !a.clientId && (a.walkinName ?? "").startsWith("[Internal]");
     const aIsWalkin   = !a.clientId && !!a.walkinName && !aIsInternal;
     const aIsClient   = !!a.clientId;
     const matchRecipientType =
       recipientTypeFilter === "all" ||
-      recipientTypeFilter === "due" ||
       (recipientTypeFilter === "client"   && aIsClient) ||
       (recipientTypeFilter === "walkin"   && aIsWalkin) ||
       (recipientTypeFilter === "internal" && aIsInternal);
@@ -946,7 +945,7 @@ export default function Assignments() {
     paymentsByGroup.get(key)!.push(p);
   }
 
-  const displayGroups = recipientTypeFilter === "due"
+  const displayGroups = saleTypeFilter === "due"
     ? filteredGroups.filter((g) => {
         const total = g.items.reduce((s, a) => s + (a.amount ?? 0), 0);
         const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
@@ -990,7 +989,7 @@ export default function Assignments() {
             (a.product?.macAddress ?? "").toLowerCase().includes(q) ||
             ((a.client as any)?.pppoeId ?? "").toLowerCase().includes(q) ||
             (a.client?.connectionId ?? "").toLowerCase().includes(q);
-          const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
+          const matchSale = saleTypeFilter === "all" || saleTypeFilter === "due" || a.saleType === saleTypeFilter;
           const matchStatus = statusFilter === "all" || a.status === statusFilter;
           return matchSearch && matchSale && matchStatus;
         });
@@ -1005,24 +1004,17 @@ export default function Assignments() {
           }
           return keys.size;
         };
-        const dueCount = filteredGroups.filter((g) => {
-          const total = g.items.reduce((s, a) => s + (a.amount ?? 0), 0);
-          const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
-          return Math.max(0, total - paid) > 0;
-        }).length;
         const counts = {
           all:      countGroups(() => true),
           client:   countGroups((a) => !!a.clientId),
           walkin:   countGroups((a) => !a.clientId && !!a.walkinName && !isInternalAssignment(a)),
           internal: countGroups((a) => isInternalAssignment(a)),
-          due:      dueCount,
         };
         const tabs = [
-          { value: "all" as const,      label: "All",                        icon: <Filter    className="h-4 w-4" />, color: "blue"   },
-          { value: "client" as const,   label: "Company Client",             icon: <Users     className="h-4 w-4" />, color: "violet" },
-          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User      className="h-4 w-4" />, color: "amber"  },
-          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server    className="h-4 w-4" />, color: "emerald"},
-          { value: "due" as const,      label: "Due",                        icon: <Banknote  className="h-4 w-4" />, color: "rose"   },
+          { value: "all" as const,      label: "All",                        icon: <Filter className="h-4 w-4" />, color: "blue"    },
+          { value: "client" as const,   label: "Company Client",             icon: <Users  className="h-4 w-4" />, color: "violet"  },
+          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User   className="h-4 w-4" />, color: "amber"   },
+          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" />, color: "emerald" },
         ] as const;
         const colorMap = {
           blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",          inactive: "border-blue-200 bg-blue-50/60 text-blue-400 hover:border-blue-400 hover:text-blue-600"       },
@@ -1070,6 +1062,7 @@ export default function Assignments() {
             <SelectItem value="all">All Types</SelectItem>
             <SelectItem value="paid">Paid</SelectItem>
             <SelectItem value="free">Free</SelectItem>
+            <SelectItem value="due">Due</SelectItem>
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
