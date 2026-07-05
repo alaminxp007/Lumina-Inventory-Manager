@@ -1302,10 +1302,34 @@ components:
           type: integer
         name:
           type: string
+        clientCode:
+          type: string
+          nullable: true
+        pppoeId:
+          type: string
+          nullable: true
+        package:
+          type: string
+          nullable: true
+        monthlyBill:
+          type: number
+          nullable: true
         phone:
           type: string
         address:
           type: string
+        email:
+          type: string
+          nullable: true
+        zone:
+          type: string
+          nullable: true
+        subZone:
+          type: string
+          nullable: true
+        tjBox:
+          type: string
+          nullable: true
         connectionId:
           type: string
         status:
@@ -1324,10 +1348,34 @@ components:
           type: integer
         name:
           type: string
+        clientCode:
+          type: string
+          nullable: true
+        pppoeId:
+          type: string
+          nullable: true
+        package:
+          type: string
+          nullable: true
+        monthlyBill:
+          type: number
+          nullable: true
         phone:
           type: string
         address:
           type: string
+        email:
+          type: string
+          nullable: true
+        zone:
+          type: string
+          nullable: true
+        subZone:
+          type: string
+          nullable: true
+        tjBox:
+          type: string
+          nullable: true
         connectionId:
           type: string
         status:
@@ -1348,9 +1396,25 @@ components:
       properties:
         name:
           type: string
+        clientCode:
+          type: string
+        pppoeId:
+          type: string
+        package:
+          type: string
+        monthlyBill:
+          type: number
         phone:
           type: string
         address:
+          type: string
+        email:
+          type: string
+        zone:
+          type: string
+        subZone:
+          type: string
+        tjBox:
           type: string
         connectionId:
           type: string
@@ -1365,9 +1429,25 @@ components:
       properties:
         name:
           type: string
+        clientCode:
+          type: string
+        pppoeId:
+          type: string
+        package:
+          type: string
+        monthlyBill:
+          type: number
         phone:
           type: string
         address:
+          type: string
+        email:
+          type: string
+        zone:
+          type: string
+        subZone:
+          type: string
+        tjBox:
           type: string
         connectionId:
           type: string

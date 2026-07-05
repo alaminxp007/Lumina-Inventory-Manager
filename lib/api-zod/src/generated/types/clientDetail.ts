@@ -11,8 +11,16 @@ import type { ClientDetailStatus } from './clientDetailStatus';
 export interface ClientDetail {
   id: number;
   name: string;
+  clientCode?: string | null;
+  pppoeId?: string | null;
+  package?: string | null;
+  monthlyBill?: number | null;
   phone: string;
   address: string;
+  email?: string | null;
+  zone?: string | null;
+  subZone?: string | null;
+  tjBox?: string | null;
   connectionId: string;
   status: ClientDetailStatus;
   isCompany: boolean;

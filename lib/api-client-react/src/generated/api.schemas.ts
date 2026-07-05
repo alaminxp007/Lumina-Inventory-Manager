@@ -471,8 +471,16 @@ export const ClientStatus = {
 export interface Client {
   id: number;
   name: string;
+  clientCode?: string | null;
+  pppoeId?: string | null;
+  package?: string | null;
+  monthlyBill?: number | null;
   phone: string;
   address: string;
+  email?: string | null;
+  zone?: string | null;
+  subZone?: string | null;
+  tjBox?: string | null;
   connectionId: string;
   status: ClientStatus;
   isCompany: boolean;
@@ -559,8 +567,16 @@ export interface Assignment {
 export interface ClientDetail {
   id: number;
   name: string;
+  clientCode?: string | null;
+  pppoeId?: string | null;
+  package?: string | null;
+  monthlyBill?: number | null;
   phone: string;
   address: string;
+  email?: string | null;
+  zone?: string | null;
+  subZone?: string | null;
+  tjBox?: string | null;
   connectionId: string;
   status: ClientDetailStatus;
   isCompany: boolean;
@@ -578,8 +594,16 @@ export const ClientInputStatus = {
 
 export interface ClientInput {
   name: string;
+  clientCode?: string;
+  pppoeId?: string;
+  package?: string;
+  monthlyBill?: number;
   phone: string;
   address: string;
+  email?: string;
+  zone?: string;
+  subZone?: string;
+  tjBox?: string;
   connectionId: string;
   status: ClientInputStatus;
   isCompany: boolean;
@@ -595,8 +619,16 @@ export const ClientUpdateStatus = {
 
 export interface ClientUpdate {
   name?: string;
+  clientCode?: string;
+  pppoeId?: string;
+  package?: string;
+  monthlyBill?: number;
   phone?: string;
   address?: string;
+  email?: string;
+  zone?: string;
+  subZone?: string;
+  tjBox?: string;
   connectionId?: string;
   status?: ClientUpdateStatus;
   isCompany?: boolean;

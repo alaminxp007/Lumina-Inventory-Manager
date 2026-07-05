@@ -9,8 +9,16 @@ function formatClient(c: any) {
   return {
     id: c.id,
     name: c.name,
+    clientCode: c.clientCode ?? null,
+    pppoeId: c.pppoeId ?? null,
+    package: c.package ?? null,
+    monthlyBill: c.monthlyBill != null ? Number(c.monthlyBill) : null,
     phone: c.phone,
     address: c.address,
+    email: c.email ?? null,
+    zone: c.zone ?? null,
+    subZone: c.subZone ?? null,
+    tjBox: c.tjBox ?? null,
     connectionId: c.connectionId,
     status: c.status,
     isCompany: c.isCompany,
@@ -33,10 +41,19 @@ router.get("/clients", async (req, res) => {
 });
 
 router.post("/clients", async (req, res) => {
-  const { name, phone, address, connectionId, status, isCompany } = req.body;
+  const {
+    name, clientCode, pppoeId, package: pkg, monthlyBill,
+    phone, address, email, zone, subZone, tjBox,
+    connectionId, status, isCompany,
+  } = req.body;
   const [client] = await db
     .insert(clientsTable)
-    .values({ name, phone, address, connectionId, status: status ?? "active", isCompany: isCompany ?? false })
+    .values({
+      name, clientCode, pppoeId, package: pkg,
+      monthlyBill: monthlyBill != null ? String(monthlyBill) : null,
+      phone, address, email, zone, subZone, tjBox,
+      connectionId, status: status ?? "active", isCompany: isCompany ?? false,
+    })
     .returning();
   res.status(201).json(formatClient(client));
 });
@@ -96,9 +113,19 @@ router.get("/clients/:id", async (req, res) => {
 router.patch("/clients/:id", async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
-  const allowed = ["name", "phone", "address", "connectionId", "status", "isCompany"];
+  const allowed = [
+    "name", "clientCode", "pppoeId", "package", "monthlyBill",
+    "phone", "address", "email", "zone", "subZone", "tjBox",
+    "connectionId", "status", "isCompany",
+  ];
   for (const key of allowed) {
-    if (req.body[key] !== undefined) updates[key] = req.body[key];
+    if (req.body[key] !== undefined) {
+      if (key === "monthlyBill") {
+        updates[key] = req.body[key] != null ? String(req.body[key]) : null;
+      } else {
+        updates[key] = req.body[key];
+      }
+    }
   }
 
   const [client] = await db.update(clientsTable).set(updates).where(eq(clientsTable.id, id)).returning();

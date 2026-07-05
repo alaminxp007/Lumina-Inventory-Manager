@@ -1,12 +1,20 @@
-import { pgTable, text, serial, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const clientsTable = pgTable("clients", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
+  clientCode: text("client_code"),
+  pppoeId: text("pppoe_id"),
+  package: text("package"),
+  monthlyBill: numeric("monthly_bill", { precision: 10, scale: 2 }),
   phone: text("phone").notNull(),
   address: text("address").notNull(),
+  email: text("email"),
+  zone: text("zone"),
+  subZone: text("sub_zone"),
+  tjBox: text("tj_box"),
   connectionId: text("connection_id").notNull().unique(),
   status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
   isCompany: boolean("is_company").notNull().default(false),

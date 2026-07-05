@@ -22,8 +22,16 @@ import { useAuth } from "@/hooks/use-auth";
 import { Plus, Pencil, Trash2, Users, Search, Building2, User } from "lucide-react";
 import { Link } from "wouter";
 
-type CForm = { name: string; phone: string; address: string; connectionId: string; status: string; isCompany: boolean };
-const emptyForm: CForm = { name: "", phone: "", address: "", connectionId: "", status: "active", isCompany: false };
+type CForm = {
+  name: string; clientCode: string; pppoeId: string; package: string; monthlyBill: string;
+  phone: string; address: string; email: string; zone: string; subZone: string; tjBox: string;
+  connectionId: string; status: string; isCompany: boolean;
+};
+const emptyForm: CForm = {
+  name: "", clientCode: "", pppoeId: "", package: "", monthlyBill: "",
+  phone: "", address: "", email: "", zone: "", subZone: "", tjBox: "",
+  connectionId: "", status: "active", isCompany: false,
+};
 
 export default function Clients() {
   const { user } = useAuth();
@@ -51,7 +59,16 @@ export default function Clients() {
   });
 
   function openCreate() { setForm(emptyForm); setEditId(null); setDialog("create"); }
-  function openEdit(c: Client) { setForm({ name: c.name, phone: c.phone, address: c.address, connectionId: c.connectionId, status: c.status, isCompany: c.isCompany }); setEditId(c.id); setDialog("edit"); }
+  function openEdit(c: Client) {
+    setForm({
+      name: c.name, clientCode: c.clientCode ?? "", pppoeId: c.pppoeId ?? "",
+      package: c.package ?? "", monthlyBill: c.monthlyBill != null ? String(c.monthlyBill) : "",
+      phone: c.phone, address: c.address, email: c.email ?? "",
+      zone: c.zone ?? "", subZone: c.subZone ?? "", tjBox: c.tjBox ?? "",
+      connectionId: c.connectionId, status: c.status, isCompany: c.isCompany,
+    });
+    setEditId(c.id); setDialog("edit");
+  }
 
   function invalidate() { qc.invalidateQueries({ queryKey: getListClientsQueryKey() }); }
 
@@ -59,12 +76,24 @@ export default function Clients() {
     if (!form.name || !form.phone || !form.address || !form.connectionId) {
       toast({ title: "All required fields must be filled", variant: "destructive" }); return;
     }
+    const payload = {
+      ...form,
+      status: form.status as any,
+      monthlyBill: form.monthlyBill !== "" ? Number(form.monthlyBill) : undefined,
+      clientCode: form.clientCode || undefined,
+      pppoeId: form.pppoeId || undefined,
+      package: form.package || undefined,
+      email: form.email || undefined,
+      zone: form.zone || undefined,
+      subZone: form.subZone || undefined,
+      tjBox: form.tjBox || undefined,
+    };
     try {
       if (dialog === "create") {
-        await createClient.mutateAsync({ data: { ...form, status: form.status as any } });
+        await createClient.mutateAsync({ data: payload });
         toast({ title: "Client created" });
       } else if (dialog === "edit" && editId) {
-        await updateClient.mutateAsync({ id: editId, data: { ...form, status: form.status as any } });
+        await updateClient.mutateAsync({ id: editId, data: payload });
         toast({ title: "Client updated" });
       }
       invalidate(); setDialog(null);
@@ -169,13 +198,39 @@ export default function Clients() {
       </div>
 
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{dialog === "create" ? "Add Client" : "Edit Client"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-client-name" /></div>
-            <div className="space-y-1"><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-client-phone" /></div>
-            <div className="space-y-1"><Label>Address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} data-testid="input-client-address" /></div>
-            <div className="space-y-1"><Label>Connection ID</Label><Input value={form.connectionId} onChange={(e) => setForm({ ...form, connectionId: e.target.value })} placeholder="e.g. CON-001" data-testid="input-client-connection-id" /></div>
+            {/* Row 1: Name + Client Code */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><Label>Name <span className="text-destructive">*</span></Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-client-name" /></div>
+              <div className="space-y-1"><Label>Client Code</Label><Input value={form.clientCode} onChange={(e) => setForm({ ...form, clientCode: e.target.value })} placeholder="e.g. CL-001" /></div>
+            </div>
+            {/* Row 2: PPPoE ID + Package */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><Label>PPPoE ID</Label><Input value={form.pppoeId} onChange={(e) => setForm({ ...form, pppoeId: e.target.value })} placeholder="e.g. user@isp" /></div>
+              <div className="space-y-1"><Label>Package</Label><Input value={form.package} onChange={(e) => setForm({ ...form, package: e.target.value })} placeholder="e.g. 10 Mbps" /></div>
+            </div>
+            {/* Row 3: Monthly Bill + Phone */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><Label>Monthly Bill (৳)</Label><Input type="number" value={form.monthlyBill} onChange={(e) => setForm({ ...form, monthlyBill: e.target.value })} placeholder="e.g. 500" /></div>
+              <div className="space-y-1"><Label>Phone <span className="text-destructive">*</span></Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-client-phone" /></div>
+            </div>
+            {/* Row 4: Email */}
+            <div className="space-y-1"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="e.g. client@email.com" /></div>
+            {/* Row 5: Address */}
+            <div className="space-y-1"><Label>Address <span className="text-destructive">*</span></Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} data-testid="input-client-address" /></div>
+            {/* Row 6: Zone + Sub-zone */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><Label>Zone</Label><Input value={form.zone} onChange={(e) => setForm({ ...form, zone: e.target.value })} placeholder="e.g. North" /></div>
+              <div className="space-y-1"><Label>Sub-zone</Label><Input value={form.subZone} onChange={(e) => setForm({ ...form, subZone: e.target.value })} placeholder="e.g. Sector-3" /></div>
+            </div>
+            {/* Row 7: TJ/Box + Connection ID */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><Label>TJ/Box</Label><Input value={form.tjBox} onChange={(e) => setForm({ ...form, tjBox: e.target.value })} placeholder="e.g. TJ-01" /></div>
+              <div className="space-y-1"><Label>Connection ID <span className="text-destructive">*</span></Label><Input value={form.connectionId} onChange={(e) => setForm({ ...form, connectionId: e.target.value })} placeholder="e.g. CON-001" data-testid="input-client-connection-id" /></div>
+            </div>
+            {/* Row 8: Status */}
             <div className="space-y-1">
               <Label>Status</Label>
               <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>

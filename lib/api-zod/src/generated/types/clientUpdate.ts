@@ -9,8 +9,16 @@ import type { ClientUpdateStatus } from './clientUpdateStatus';
 
 export interface ClientUpdate {
   name?: string;
+  clientCode?: string;
+  pppoeId?: string;
+  package?: string;
+  monthlyBill?: number;
   phone?: string;
   address?: string;
+  email?: string;
+  zone?: string;
+  subZone?: string;
+  tjBox?: string;
   connectionId?: string;
   status?: ClientUpdateStatus;
   isCompany?: boolean;
