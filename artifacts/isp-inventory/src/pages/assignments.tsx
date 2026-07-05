@@ -630,7 +630,7 @@ export default function Assignments() {
   const [search, setSearch] = useState("");
   const [saleTypeFilter, setSaleTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [recipientTypeFilter, setRecipientTypeFilter] = useState<"all" | "client" | "walkin" | "internal">("all");
+  const [recipientTypeFilter, setRecipientTypeFilter] = useState<"all" | "client" | "walkin" | "internal" | "due">("all");
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<{ ids: number[]; label: string } | null>(null);
@@ -877,6 +877,7 @@ export default function Assignments() {
     const aIsClient   = !!a.clientId;
     const matchRecipientType =
       recipientTypeFilter === "all" ||
+      recipientTypeFilter === "due" ||
       (recipientTypeFilter === "client"   && aIsClient) ||
       (recipientTypeFilter === "walkin"   && aIsWalkin) ||
       (recipientTypeFilter === "internal" && aIsInternal);
@@ -945,6 +946,14 @@ export default function Assignments() {
     paymentsByGroup.get(key)!.push(p);
   }
 
+  const displayGroups = recipientTypeFilter === "due"
+    ? filteredGroups.filter((g) => {
+        const total = g.items.reduce((s, a) => s + (a.amount ?? 0), 0);
+        const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
+        return Math.max(0, total - paid) > 0;
+      })
+    : filteredGroups;
+
   const totalActive = (assignments ?? []).filter((a) => a.status === "active").length;
   const totalRevenue = (assignments ?? []).reduce((s, a) => s + (a.amount ?? 0), 0);
 
@@ -996,23 +1005,31 @@ export default function Assignments() {
           }
           return keys.size;
         };
+        const dueCount = filteredGroups.filter((g) => {
+          const total = g.items.reduce((s, a) => s + (a.amount ?? 0), 0);
+          const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
+          return Math.max(0, total - paid) > 0;
+        }).length;
         const counts = {
           all:      countGroups(() => true),
           client:   countGroups((a) => !!a.clientId),
           walkin:   countGroups((a) => !a.clientId && !!a.walkinName && !isInternalAssignment(a)),
           internal: countGroups((a) => isInternalAssignment(a)),
+          due:      dueCount,
         };
         const tabs = [
-          { value: "all" as const,      label: "All",                        icon: <Filter className="h-4 w-4" />, color: "blue"   },
-          { value: "client" as const,   label: "Company Client",             icon: <Users  className="h-4 w-4" />, color: "violet" },
-          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User   className="h-4 w-4" />, color: "amber"  },
-          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" />, color: "emerald"},
+          { value: "all" as const,      label: "All",                        icon: <Filter    className="h-4 w-4" />, color: "blue"   },
+          { value: "client" as const,   label: "Company Client",             icon: <Users     className="h-4 w-4" />, color: "violet" },
+          { value: "walkin" as const,   label: "Walk-in / বাইরের ব্যক্তি",  icon: <User      className="h-4 w-4" />, color: "amber"  },
+          { value: "internal" as const, label: "Network / Internal Use",     icon: <Server    className="h-4 w-4" />, color: "emerald"},
+          { value: "due" as const,      label: "Due",                        icon: <Banknote  className="h-4 w-4" />, color: "rose"   },
         ] as const;
         const colorMap = {
           blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",          inactive: "border-blue-200 bg-blue-50/60 text-blue-400 hover:border-blue-400 hover:text-blue-600"       },
           violet:  { active: "border-violet-500 bg-violet-50 text-violet-600",    inactive: "border-violet-200 bg-violet-50/60 text-violet-400 hover:border-violet-400 hover:text-violet-600" },
           amber:   { active: "border-amber-500 bg-amber-50 text-amber-600",       inactive: "border-amber-200 bg-amber-50/60 text-amber-400 hover:border-amber-400 hover:text-amber-600"      },
           emerald: { active: "border-emerald-500 bg-emerald-50 text-emerald-600", inactive: "border-emerald-200 bg-emerald-50/60 text-emerald-400 hover:border-emerald-400 hover:text-emerald-600" },
+          rose:    { active: "border-rose-500 bg-rose-50 text-rose-600",          inactive: "border-rose-200 bg-rose-50/60 text-rose-400 hover:border-rose-400 hover:text-rose-600"           },
         } as const;
         return (
           <div className="flex gap-2 flex-wrap">
@@ -1073,13 +1090,13 @@ export default function Assignments() {
               <Skeleton className="h-5 w-full" />
             </div>
           ))
-        ) : filteredGroups.length === 0 ? (
+        ) : displayGroups.length === 0 ? (
           <div className="bg-card border rounded-lg text-center py-12 text-muted-foreground">
             <Link2 className="h-8 w-8 mx-auto mb-2 opacity-30" />
             No assignments found
           </div>
         ) : (
-          filteredGroups.map((group) => {
+          displayGroups.map((group) => {
             const isOpen = expandedGroups.has(group.key);
             const isWalkin = group.isWalkin;
             const allActive = group.items.every((a) => a.status === "active");
