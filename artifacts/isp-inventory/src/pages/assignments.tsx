@@ -630,6 +630,7 @@ export default function Assignments() {
   const [search, setSearch] = useState("");
   const [saleTypeFilter, setSaleTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [recipientTypeFilter, setRecipientTypeFilter] = useState<"all" | "client" | "walkin" | "internal">("all");
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<{ ids: number[]; label: string } | null>(null);
@@ -871,7 +872,15 @@ export default function Assignments() {
       (a.client?.connectionId ?? "").toLowerCase().includes(q);
     const matchSale = saleTypeFilter === "all" || a.saleType === saleTypeFilter;
     const matchStatus = statusFilter === "all" || a.status === statusFilter;
-    return matchSearch && matchSale && matchStatus;
+    const aIsInternal = !a.clientId && (a.walkinName ?? "").startsWith("[Internal]");
+    const aIsWalkin   = !a.clientId && !!a.walkinName && !aIsInternal;
+    const aIsClient   = !!a.clientId;
+    const matchRecipientType =
+      recipientTypeFilter === "all" ||
+      (recipientTypeFilter === "client"   && aIsClient) ||
+      (recipientTypeFilter === "walkin"   && aIsWalkin) ||
+      (recipientTypeFilter === "internal" && aIsInternal);
+    return matchSearch && matchSale && matchStatus && matchRecipientType;
   });
 
   // Group assignments: same installDate + recipient + employee → one accordion card
@@ -955,6 +964,33 @@ export default function Assignments() {
             <Plus className="h-4 w-4 mr-2" /> Assign Products
           </Button>
         )}
+      </div>
+
+      {/* Recipient type tabs */}
+      <div className="flex gap-2 flex-wrap">
+        {(
+          [
+            { value: "client",   label: "Company Client",          icon: <Users  className="h-4 w-4" /> },
+            { value: "walkin",   label: "Walk-in / বাইরের ব্যক্তি", icon: <User   className="h-4 w-4" /> },
+            { value: "internal", label: "Network / Internal Use",   icon: <Server className="h-4 w-4" /> },
+          ] as const
+        ).map(({ value, label, icon }) => {
+          const active = recipientTypeFilter === value;
+          return (
+            <button
+              key={value}
+              onClick={() => setRecipientTypeFilter(active ? "all" : value)}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-sm font-medium transition-colors
+                ${active
+                  ? "border-primary bg-primary/5 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                }`}
+            >
+              {icon}
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Filters */}
