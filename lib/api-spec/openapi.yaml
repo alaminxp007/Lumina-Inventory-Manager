@@ -1078,6 +1078,17 @@ components:
           type: number
         salePrice:
           type: number
+        unit:
+          type: string
+          enum: [pcs, meter]
+        meterStart:
+          type: ["number", "null"]
+        meterEnd:
+          type: ["number", "null"]
+        lengthMeters:
+          type: ["number", "null"]
+        usedMeters:
+          type: number
         status:
           type: string
           enum: [in_stock, assigned, sold, damaged]
@@ -1164,6 +1175,17 @@ components:
           type: number
         salePrice:
           type: number
+        unit:
+          type: string
+          enum: [pcs, meter]
+        meterStart:
+          type: ["number", "null"]
+        meterEnd:
+          type: ["number", "null"]
+        lengthMeters:
+          type: ["number", "null"]
+        usedMeters:
+          type: number
         status:
           type: string
           enum: [in_stock, assigned, sold, damaged]
@@ -1204,6 +1226,15 @@ components:
           type: number
         salePrice:
           type: number
+        unit:
+          type: string
+          enum: [pcs, meter]
+        meterStart:
+          type: ["number", "null"]
+        meterEnd:
+          type: ["number", "null"]
+        lengthMeters:
+          type: ["number", "null"]
         notes:
           type: ["string", "null"]
 
@@ -1238,6 +1269,15 @@ components:
           type: number
         salePrice:
           type: number
+        unit:
+          type: string
+          enum: [pcs, meter]
+        meterStart:
+          type: ["number", "null"]
+        meterEnd:
+          type: ["number", "null"]
+        lengthMeters:
+          type: ["number", "null"]
         status:
           type: string
           enum: [in_stock, assigned, sold, damaged]

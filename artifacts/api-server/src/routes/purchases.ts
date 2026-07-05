@@ -32,6 +32,8 @@ function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
       salePrice: Number(p.salePrice),
       status: p.status,
       unit: p.unit ?? "pcs",
+      meterStart: p.meterStart != null ? Number(p.meterStart) : null,
+      meterEnd: p.meterEnd != null ? Number(p.meterEnd) : null,
       lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
       usedMeters: Number(p.usedMeters ?? 0),
       notes: p.notes,
@@ -104,6 +106,8 @@ router.post("/purchases", async (req, res) => {
       purchasePrice?: number;
       salePrice?: number;
       unit?: string;
+      meterStart?: number | null;
+      meterEnd?: number | null;
       lengthMeters?: number | null;
       notes?: string | null;
     }>;
@@ -196,7 +200,11 @@ router.post("/purchases", async (req, res) => {
         purchasePrice: String(item.purchasePrice ?? 0),
         salePrice: String(item.salePrice ?? 0),
         unit: (item.unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
-        lengthMeters: item.lengthMeters != null ? String(item.lengthMeters) : null,
+        meterStart: item.meterStart != null ? String(item.meterStart) : null,
+        meterEnd: item.meterEnd != null ? String(item.meterEnd) : null,
+        lengthMeters: item.meterStart != null && item.meterEnd != null
+          ? String(Math.abs(item.meterEnd - item.meterStart))
+          : (item.lengthMeters != null ? String(item.lengthMeters) : null),
         notes: item.notes ?? null,
       }))
     )

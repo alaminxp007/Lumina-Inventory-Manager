@@ -7,6 +7,7 @@
  */
 import type { ProductInputCategory } from './productInputCategory';
 import type { ProductInputCondition } from './productInputCondition';
+import type { ProductInputUnit } from './productInputUnit';
 
 export interface ProductInput {
   name: string;
@@ -29,6 +30,13 @@ export interface ProductInput {
   macAddress?: string | null;
   purchasePrice: number;
   salePrice: number;
+  unit?: ProductInputUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
   /** @nullable */
   notes?: string | null;
 }

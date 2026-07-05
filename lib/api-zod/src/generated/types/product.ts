@@ -8,6 +8,7 @@
 import type { ProductCategoryProperty } from './productCategoryProperty';
 import type { ProductCondition } from './productCondition';
 import type { ProductStatus } from './productStatus';
+import type { ProductUnit } from './productUnit';
 import type { Vendor } from './vendor';
 
 export interface Product {
@@ -35,6 +36,14 @@ export interface Product {
   macAddress?: string | null;
   purchasePrice: number;
   salePrice: number;
+  unit?: ProductUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
+  usedMeters?: number;
   status: ProductStatus;
   /** @nullable */
   notes?: string | null;

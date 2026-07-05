@@ -181,6 +181,14 @@ export const PurchaseEntryProductCondition = {
   used: 'used',
 } as const;
 
+export type PurchaseEntryProductUnit = typeof PurchaseEntryProductUnit[keyof typeof PurchaseEntryProductUnit];
+
+
+export const PurchaseEntryProductUnit = {
+  pcs: 'pcs',
+  meter: 'meter',
+} as const;
+
 export type PurchaseEntryProductStatus = typeof PurchaseEntryProductStatus[keyof typeof PurchaseEntryProductStatus];
 
 
@@ -211,6 +219,14 @@ export interface PurchaseEntryProduct {
   macAddress?: string | null;
   purchasePrice?: number;
   salePrice?: number;
+  unit?: PurchaseEntryProductUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
+  usedMeters?: number;
   status?: PurchaseEntryProductStatus;
   /** @nullable */
   notes?: string | null;
@@ -260,6 +276,14 @@ export const ProductCondition = {
   used: 'used',
 } as const;
 
+export type ProductUnit = typeof ProductUnit[keyof typeof ProductUnit];
+
+
+export const ProductUnit = {
+  pcs: 'pcs',
+  meter: 'meter',
+} as const;
+
 export type ProductStatus = typeof ProductStatus[keyof typeof ProductStatus];
 
 
@@ -295,6 +319,14 @@ export interface Product {
   macAddress?: string | null;
   purchasePrice: number;
   salePrice: number;
+  unit?: ProductUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
+  usedMeters?: number;
   status: ProductStatus;
   /** @nullable */
   notes?: string | null;
@@ -315,6 +347,14 @@ export type ProductInputCondition = typeof ProductInputCondition[keyof typeof Pr
 export const ProductInputCondition = {
   new: 'new',
   used: 'used',
+} as const;
+
+export type ProductInputUnit = typeof ProductInputUnit[keyof typeof ProductInputUnit];
+
+
+export const ProductInputUnit = {
+  pcs: 'pcs',
+  meter: 'meter',
 } as const;
 
 export interface ProductInput {
@@ -338,6 +378,13 @@ export interface ProductInput {
   macAddress?: string | null;
   purchasePrice: number;
   salePrice: number;
+  unit?: ProductInputUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
   /** @nullable */
   notes?: string | null;
 }
@@ -356,6 +403,14 @@ export type ProductUpdateCondition = typeof ProductUpdateCondition[keyof typeof 
 export const ProductUpdateCondition = {
   new: 'new',
   used: 'used',
+} as const;
+
+export type ProductUpdateUnit = typeof ProductUpdateUnit[keyof typeof ProductUpdateUnit];
+
+
+export const ProductUpdateUnit = {
+  pcs: 'pcs',
+  meter: 'meter',
 } as const;
 
 export type ProductUpdateStatus = typeof ProductUpdateStatus[keyof typeof ProductUpdateStatus];
@@ -389,6 +444,13 @@ export interface ProductUpdate {
   macAddress?: string | null;
   purchasePrice?: number;
   salePrice?: number;
+  unit?: ProductUpdateUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
   status?: ProductUpdateStatus;
   /** @nullable */
   notes?: string | null;

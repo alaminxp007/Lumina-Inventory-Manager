@@ -22,6 +22,8 @@ export const productsTable = pgTable("products", {
   condition: text("condition", { enum: ["new", "used"] }).notNull().default("new"),
   status: text("status", { enum: ["in_stock", "assigned", "sold", "damaged"] }).notNull().default("in_stock"),
   unit: text("unit", { enum: ["pcs", "meter"] }).notNull().default("pcs"),
+  meterStart: numeric("meter_start", { precision: 10, scale: 2 }),
+  meterEnd: numeric("meter_end", { precision: 10, scale: 2 }),
   lengthMeters: numeric("length_meters", { precision: 10, scale: 2 }),
   usedMeters: numeric("used_meters", { precision: 10, scale: 2 }).notNull().default("0"),
   notes: text("notes"),

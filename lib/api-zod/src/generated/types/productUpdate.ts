@@ -8,6 +8,7 @@
 import type { ProductUpdateCategory } from './productUpdateCategory';
 import type { ProductUpdateCondition } from './productUpdateCondition';
 import type { ProductUpdateStatus } from './productUpdateStatus';
+import type { ProductUpdateUnit } from './productUpdateUnit';
 
 export interface ProductUpdate {
   name?: string;
@@ -30,6 +31,13 @@ export interface ProductUpdate {
   macAddress?: string | null;
   purchasePrice?: number;
   salePrice?: number;
+  unit?: ProductUpdateUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
   status?: ProductUpdateStatus;
   /** @nullable */
   notes?: string | null;

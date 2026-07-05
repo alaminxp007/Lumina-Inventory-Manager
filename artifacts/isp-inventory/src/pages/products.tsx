@@ -58,7 +58,7 @@ type ProductRow = {
   hasSerialMac: boolean; quantity: number;
   serialEntries: SerialEntry[];
   purchasePrice: string; salePrice: string; notes: string;
-  lengthMeters: string;
+  meterStart: string; meterEnd: string;
 };
 
 function makeProductRow(): ProductRow {
@@ -68,8 +68,15 @@ function makeProductRow(): ProductRow {
     condition: "new", hasSerialMac: false, quantity: 1,
     serialEntries: [{ serial: "", mac: "" }],
     purchasePrice: "", salePrice: "", notes: "",
-    lengthMeters: "",
+    meterStart: "", meterEnd: "",
   };
+}
+
+/** Derived length in meters from start/end; 0 if not set */
+function derivedLength(meterStart: string, meterEnd: string): number {
+  const s = Number(meterStart);
+  const e = Number(meterEnd);
+  return meterStart !== "" && meterEnd !== "" && !isNaN(s) && !isNaN(e) ? Math.abs(e - s) : 0;
 }
 
 function makeEntries(n: number): SerialEntry[] {
@@ -780,7 +787,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
   type EditedProduct = {
     name: string; brand: string; model: string;
     purchasePrice: string; salePrice: string;
-    condition: string; lengthMeters: string; notes: string;
+    condition: string; meterStart: string; meterEnd: string; notes: string;
     hasSerial: boolean; serialNumber: string; macAddress: string;
   };
   const [products, setProducts] = useState<Record<number, EditedProduct>>(() => {
@@ -795,7 +802,8 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
         purchasePrice: String(p.purchasePrice ?? 0),
         salePrice: String(p.salePrice ?? 0),
         condition: (p as any).condition ?? "new",
-        lengthMeters: String((p as any).lengthMeters ?? ""),
+        meterStart: (p as any).meterStart != null ? String((p as any).meterStart) : "",
+        meterEnd: (p as any).meterEnd != null ? String((p as any).meterEnd) : "",
         notes: (p as any).notes ?? "",
         hasSerial: !!(sn || mac),
         serialNumber: sn,
@@ -903,6 +911,7 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
         entry.products.map(async (p) => {
           const ep = products[p.id];
           if (!ep) return;
+          const pIsFiber = (p as any).unit === "meter" || (p as any).category === "fiber";
           const res = await fetch(`/api/products/${p.id}`, {
             method: "PATCH",
             headers,
@@ -913,7 +922,10 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
               purchasePrice: Number(ep.purchasePrice) || 0,
               salePrice: Number(ep.salePrice) || 0,
               condition: ep.condition,
-              ...(ep.lengthMeters !== "" ? { lengthMeters: Number(ep.lengthMeters) } : {}),
+              ...(pIsFiber ? {
+                meterStart: ep.meterStart !== "" ? Number(ep.meterStart) : null,
+                meterEnd: ep.meterEnd !== "" ? Number(ep.meterEnd) : null,
+              } : {}),
               notes: ep.notes || null,
               serialNumber: ep.hasSerial && ep.serialNumber.trim() ? ep.serialNumber.trim() : null,
               macAddress: ep.hasSerial && ep.macAddress.trim() ? ep.macAddress.trim() : null,
@@ -1012,8 +1024,9 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
                 const ep = products[p.id];
                 if (!ep) return null;
                 const isFiber = (p as any).unit === "meter" || (p as any).category === "fiber";
-                const perMeter = isFiber && Number(ep.lengthMeters) > 0 && Number(ep.purchasePrice) > 0
-                  ? (Number(ep.purchasePrice) / Number(ep.lengthMeters)).toFixed(2)
+                const epDerivedLen = derivedLength(ep.meterStart, ep.meterEnd);
+                const perMeter = isFiber && epDerivedLen > 0 && Number(ep.purchasePrice) > 0
+                  ? (Number(ep.purchasePrice) / epDerivedLen).toFixed(2)
                   : null;
 
                 return (
@@ -1039,14 +1052,26 @@ function EditPurchaseDialog({ entry, vendors, cats, onClose, onSaved }: {
                         <div className="space-y-1">
                           <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
                             <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1">FIBER</span>
-                            Length (m)
+                            Meter Range
                           </Label>
-                          <Input
-                            type="number" min={0} step={0.1}
-                            value={ep.lengthMeters}
-                            onChange={(e) => setProductField(p.id, "lengthMeters", e.target.value)}
-                            className="h-7 text-xs w-24"
-                          />
+                          <div className="flex items-center gap-1">
+                            <Input
+                              type="number" min={0}
+                              value={ep.meterStart}
+                              onChange={(e) => setProductField(p.id, "meterStart", e.target.value)}
+                              placeholder="Start" className="h-7 text-xs w-20"
+                            />
+                            <span className="text-muted-foreground text-xs">–</span>
+                            <Input
+                              type="number" min={0}
+                              value={ep.meterEnd}
+                              onChange={(e) => setProductField(p.id, "meterEnd", e.target.value)}
+                              placeholder="End" className="h-7 text-xs w-20"
+                            />
+                          </div>
+                          {epDerivedLen > 0 && (
+                            <p className="text-[10px] text-blue-600 font-medium">= {epDerivedLen} m</p>
+                          )}
                         </div>
                       )}
                       <div className="space-y-1">
@@ -1330,14 +1355,25 @@ function ProductRowEditor({
         </div>
       </div>
 
-      {/* Quantity / Length + Prices */}
+      {/* Quantity / Meter range + Prices */}
       <div className="grid grid-cols-3 gap-2">
         {row.productType === "fiber" ? (
           <div className="space-y-1">
-            <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Length (meters)</Label>
-            <Input type="number" min={1} value={row.lengthMeters}
-              onChange={(e) => set({ lengthMeters: e.target.value })}
-              placeholder="e.g. 500" className="h-8 text-xs" />
+            <Label className="text-xs flex items-center gap-1"><Hash className="h-3 w-3" />Meter Range</Label>
+            <div className="flex items-center gap-1">
+              <Input type="number" min={0} value={row.meterStart}
+                onChange={(e) => set({ meterStart: e.target.value })}
+                placeholder="Start" className="h-8 text-xs w-full" />
+              <span className="text-muted-foreground text-xs shrink-0">–</span>
+              <Input type="number" min={0} value={row.meterEnd}
+                onChange={(e) => set({ meterEnd: e.target.value })}
+                placeholder="End" className="h-8 text-xs w-full" />
+            </div>
+            {derivedLength(row.meterStart, row.meterEnd) > 0 && (
+              <p className="text-[10px] text-blue-600 font-medium">
+                = {derivedLength(row.meterStart, row.meterEnd)} m total
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-1">
@@ -1363,9 +1399,9 @@ function ProductRowEditor({
         <div className="flex gap-4 text-[10px] text-muted-foreground bg-muted/30 rounded px-2 py-1 flex-wrap">
           <span>Buy: <strong className="text-foreground">{fmtCurrency(buyTotal)}</strong></span>
           <span>Sell: <strong className="text-foreground">{fmtCurrency(sellTotal)}</strong></span>
-          {row.productType === "fiber" && Number(row.lengthMeters) > 0 && Number(row.purchasePrice) > 0 && (
+          {row.productType === "fiber" && derivedLength(row.meterStart, row.meterEnd) > 0 && Number(row.purchasePrice) > 0 && (
             <span className="text-blue-600 font-medium">
-              ≈ <strong>{(Number(row.purchasePrice) / Number(row.lengthMeters)).toFixed(2)} ৳/m</strong>
+              ≈ <strong>{(Number(row.purchasePrice) / derivedLength(row.meterStart, row.meterEnd)).toFixed(2)} ৳/m</strong>
             </span>
           )}
           {sellTotal > 0 && row.productType !== "fiber" && (
@@ -1374,9 +1410,9 @@ function ProductRowEditor({
               {buyTotal > 0 && ` (${Math.round(((sellTotal - buyTotal) / buyTotal) * 100)}%)`}
             </span>
           )}
-          {sellTotal > 0 && row.productType === "fiber" && Number(row.salePrice) > 0 && Number(row.lengthMeters) > 0 && (
+          {sellTotal > 0 && row.productType === "fiber" && Number(row.salePrice) > 0 && derivedLength(row.meterStart, row.meterEnd) > 0 && (
             <span className="text-purple-600 font-medium">
-              Sell: <strong>{(Number(row.salePrice) / Number(row.lengthMeters)).toFixed(2)} ৳/m</strong>
+              Sell: <strong>{(Number(row.salePrice) / derivedLength(row.meterStart, row.meterEnd)).toFixed(2)} ৳/m</strong>
             </span>
           )}
         </div>
@@ -1882,7 +1918,8 @@ export default function Products() {
       const subCategoryText = selectedSub?.name ?? selectedCat?.name ?? row.productType;
 
       if (row.productType === "fiber") {
-        // Fiber: single row with meter unit and length
+        // Fiber: single row with meter unit and start/end meter range
+        const dl = derivedLength(row.meterStart, row.meterEnd);
         items.push({
           name: row.name, brand: row.brand || null, model: row.model || null,
           category: row.productType, subCategory: subCategoryText,
@@ -1893,7 +1930,9 @@ export default function Products() {
           purchasePrice: Number(row.purchasePrice) || 0,
           salePrice: Number(row.salePrice) || 0,
           unit: "meter",
-          lengthMeters: Number(row.lengthMeters) || null,
+          meterStart: row.meterStart !== "" ? Number(row.meterStart) : null,
+          meterEnd: row.meterEnd !== "" ? Number(row.meterEnd) : null,
+          lengthMeters: dl > 0 ? dl : null,
           notes: row.notes || null,
         });
       } else if (row.hasSerialMac && row.quantity > 1) {

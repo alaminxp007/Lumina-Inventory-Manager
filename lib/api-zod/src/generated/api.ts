@@ -181,6 +181,11 @@ export const ListPurchasesResponseItem = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number().optional(),
   "salePrice": zod.number().optional(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']).optional(),
   "notes": zod.string().nullish()
 }))
@@ -244,6 +249,11 @@ export const CreatePurchaseResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number().optional(),
   "salePrice": zod.number().optional(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']).optional(),
   "notes": zod.string().nullish()
 }))
@@ -288,6 +298,11 @@ export const GetPurchaseResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number().optional(),
   "salePrice": zod.number().optional(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']).optional(),
   "notes": zod.string().nullish()
 }))
@@ -339,6 +354,11 @@ export const ListProductsResponseItem = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -363,6 +383,10 @@ export const CreateProductBody = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -391,6 +415,11 @@ export const CreateProductResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -429,6 +458,11 @@ export const GetProductResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -456,6 +490,10 @@ export const UpdateProductBody = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number().optional(),
   "salePrice": zod.number().optional(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']).optional(),
   "notes": zod.string().nullish()
 })
@@ -485,6 +523,11 @@ export const UpdateProductResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -589,6 +632,11 @@ export const GetClientResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -799,6 +847,11 @@ export const ListAssignmentsResponseItem = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -877,6 +930,11 @@ export const CreateAssignmentResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -948,6 +1006,11 @@ export const GetAssignmentResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -1028,6 +1091,11 @@ export const UpdateAssignmentResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -1139,6 +1207,11 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -1204,6 +1277,10 @@ export const BulkCreateProductsBody = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
   "notes": zod.string().nullish()
 }))
 })
@@ -1233,6 +1310,11 @@ export const BulkCreateProductsResponseItem = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
@@ -1363,6 +1445,11 @@ export const GlobalSearchResponse = zod.object({
   "macAddress": zod.string().nullish(),
   "purchasePrice": zod.number(),
   "salePrice": zod.number(),
+  "unit": zod.enum(['pcs', 'meter']).optional(),
+  "meterStart": zod.number().nullish(),
+  "meterEnd": zod.number().nullish(),
+  "lengthMeters": zod.number().nullish(),
+  "usedMeters": zod.number().optional(),
   "status": zod.enum(['in_stock', 'assigned', 'sold', 'damaged']),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()

@@ -25,6 +25,8 @@ function formatProduct(p: any, vendor?: any) {
     salePrice: Number(p.salePrice),
     status: p.status,
     unit: p.unit ?? "pcs",
+    meterStart: p.meterStart != null ? Number(p.meterStart) : null,
+    meterEnd: p.meterEnd != null ? Number(p.meterEnd) : null,
     lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
     usedMeters: Number(p.usedMeters ?? 0),
     notes: p.notes,
@@ -57,8 +59,13 @@ router.post("/products", async (req, res) => {
   const {
     name, category, subCategory, categoryId, subCategoryId,
     vendorId, serialNumber, macAddress,
-    purchasePrice, salePrice, condition, unit, lengthMeters, notes,
+    purchasePrice, salePrice, condition, unit, meterStart, meterEnd, lengthMeters, notes,
   } = req.body;
+
+  // Auto-calculate lengthMeters from start/end if provided
+  const resolvedLength = meterStart != null && meterEnd != null
+    ? Math.abs(Number(meterEnd) - Number(meterStart))
+    : (lengthMeters != null ? Number(lengthMeters) : null);
 
   const [product] = await db
     .insert(productsTable)
@@ -75,7 +82,9 @@ router.post("/products", async (req, res) => {
       purchasePrice: String(purchasePrice ?? 0),
       salePrice: String(salePrice ?? 0),
       unit: (unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
-      lengthMeters: lengthMeters != null ? String(lengthMeters) : null,
+      meterStart: meterStart != null ? String(meterStart) : null,
+      meterEnd: meterEnd != null ? String(meterEnd) : null,
+      lengthMeters: resolvedLength != null ? String(resolvedLength) : null,
       notes: notes ?? null,
     })
     .returning();
@@ -158,15 +167,23 @@ router.patch("/products/:id", async (req, res) => {
   const allowed = [
     "name", "brand", "model", "category", "subCategory", "categoryId", "subCategoryId",
     "condition", "vendorId", "serialNumber", "macAddress",
-    "purchasePrice", "salePrice", "status", "unit", "lengthMeters", "usedMeters", "notes",
+    "purchasePrice", "salePrice", "status", "unit", "meterStart", "meterEnd", "lengthMeters", "usedMeters", "notes",
   ];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
-      if (key === "purchasePrice" || key === "salePrice" || key === "usedMeters" || key === "lengthMeters") {
-        updates[key] = String(req.body[key]);
+      if (["purchasePrice", "salePrice", "usedMeters", "meterStart", "meterEnd", "lengthMeters"].includes(key)) {
+        updates[key] = req.body[key] != null ? String(req.body[key]) : null;
       } else {
         updates[key] = req.body[key];
       }
+    }
+  }
+  // If meterStart/meterEnd were updated, recalculate lengthMeters
+  if (updates.meterStart !== undefined || updates.meterEnd !== undefined) {
+    const start = updates.meterStart ?? (await db.select({ v: productsTable.meterStart }).from(productsTable).where(eq(productsTable.id, id)).then(r => r[0]?.v));
+    const end   = updates.meterEnd   ?? (await db.select({ v: productsTable.meterEnd   }).from(productsTable).where(eq(productsTable.id, id)).then(r => r[0]?.v));
+    if (start != null && end != null) {
+      updates.lengthMeters = String(Math.abs(Number(end) - Number(start)));
     }
   }
 

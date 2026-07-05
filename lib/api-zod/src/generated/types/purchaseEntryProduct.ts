@@ -7,6 +7,7 @@
  */
 import type { PurchaseEntryProductCondition } from './purchaseEntryProductCondition';
 import type { PurchaseEntryProductStatus } from './purchaseEntryProductStatus';
+import type { PurchaseEntryProductUnit } from './purchaseEntryProductUnit';
 
 export interface PurchaseEntryProduct {
   id?: number;
@@ -28,6 +29,14 @@ export interface PurchaseEntryProduct {
   macAddress?: string | null;
   purchasePrice?: number;
   salePrice?: number;
+  unit?: PurchaseEntryProductUnit;
+  /** @nullable */
+  meterStart?: number | null;
+  /** @nullable */
+  meterEnd?: number | null;
+  /** @nullable */
+  lengthMeters?: number | null;
+  usedMeters?: number;
   status?: PurchaseEntryProductStatus;
   /** @nullable */
   notes?: string | null;
