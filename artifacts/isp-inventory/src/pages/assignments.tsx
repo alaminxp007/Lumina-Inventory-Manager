@@ -1016,17 +1016,17 @@ export default function Assignments() {
                 <button
                   key={value}
                   onClick={() => setRecipientTypeFilter(value)}
-                  className={`inline-flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-full border text-sm font-medium transition-colors
+                  className={`inline-flex flex-col items-center gap-0 px-3 py-1 rounded-full border text-xs font-medium transition-colors
                     ${active
                       ? "border-primary bg-primary/5 text-primary"
                       : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
                     }`}
                 >
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1">
                     {icon}
                     {label}
                   </span>
-                  <span className={`text-xs font-semibold leading-none ${active ? "text-primary" : "text-muted-foreground"}`}>
+                  <span className={`text-[11px] font-semibold leading-tight ${active ? "text-primary" : "text-muted-foreground"}`}>
                     {counts[value]}
                   </span>
                 </button>
