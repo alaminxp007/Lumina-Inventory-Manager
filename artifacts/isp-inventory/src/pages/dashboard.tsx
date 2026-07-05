@@ -159,7 +159,9 @@ export default function Dashboard() {
     productDetails: { name: string; count: number }[];
   }>({
     queryKey: ["dashboardCharts"],
-    queryFn:  () => fetch("/api/dashboard/charts").then((r) => r.json()),
+    queryFn:  () => fetch("/api/dashboard/charts", {
+      headers: { Authorization: `Bearer ${localStorage.getItem("isp_token")}` },
+    }).then((r) => r.json()),
   });
 
   const statsAny        = stats as any;

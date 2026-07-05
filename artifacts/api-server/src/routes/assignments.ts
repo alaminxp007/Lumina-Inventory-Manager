@@ -1,20 +1,55 @@
-import { Router } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
 import { assignmentsTable, productsTable, clientsTable, employeesTable, productCategoriesTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { sendTelegramNotification } from "../lib/telegram";
 
 const router = Router();
 
-function isFiberProduct(p: { unit: string; category: string }) {
-  return p.unit === "meter" || p.category === "fiber";
+// ─── RBAC helpers ────────────────────────────────────────────────────────────
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const role = (req as any).user?.role;
+  if (role !== "admin" && role !== "super_admin") {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
 }
 
-/** Add N months to a YYYY-MM-DD string, return YYYY-MM-DD */
-function addMonths(dateStr: string, months: number): string {
+function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
+  const role = (req as any).user?.role;
+  if (role !== "super_admin") {
+    return res.status(403).json({ error: "Super-admin access required" });
+  }
+  next();
+}
+
+// ─── Date helpers ─────────────────────────────────────────────────────────────
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidDate(dateStr: string): boolean {
+  if (!DATE_RE.test(dateStr)) return false;
   const d = new Date(dateStr + "T00:00:00Z");
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d.toISOString().split("T")[0];
+  return !isNaN(d.getTime());
+}
+
+/**
+ * Add N calendar months to a YYYY-MM-DD string, preserving intent:
+ * Jan 31 + 1 month → Feb 28/29, not Mar 2/3.
+ */
+function addMonths(dateStr: string, months: number): string {
+  const src = new Date(dateStr + "T00:00:00Z");
+  const targetMonth = src.getUTCMonth() + months;
+  const targetYear  = src.getUTCFullYear() + Math.floor(targetMonth / 12);
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+  // Last day of target month (Day-0 trick)
+  const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+  const day = Math.min(src.getUTCDate(), lastDay);
+  return new Date(Date.UTC(targetYear, normalizedMonth, day)).toISOString().split("T")[0];
+}
+
+function clampWarranty(v: any): number {
+  const n = Number(v);
+  return isNaN(n) ? 0 : Math.max(0, Math.min(Math.floor(n), 120));
 }
 
 /** Look up warrantyMonths from the category linked to a product (subCategoryId → categoryId → 0) */
@@ -27,6 +62,10 @@ async function getWarrantyMonths(product: { subCategoryId?: number | null; categ
     .where(eq(productCategoriesTable.id, catId))
     .limit(1);
   return cat?.warrantyMonths ?? 0;
+}
+
+function isFiberProduct(p: { unit: string; category: string }) {
+  return p.unit === "meter" || p.category === "fiber";
 }
 
 function formatRow(row: any) {
@@ -92,13 +131,14 @@ function formatRow(row: any) {
   };
 }
 
+// ─── GET /assignments ─────────────────────────────────────────────────────────
 router.get("/assignments", async (req, res) => {
   const { clientId, employeeId, status, saleType } = req.query;
   const conditions = [];
-  if (clientId) conditions.push(eq(assignmentsTable.clientId, Number(clientId)));
-  if (employeeId) conditions.push(eq(assignmentsTable.employeeId, Number(employeeId)));
-  if (status) conditions.push(eq(assignmentsTable.status, status as string));
-  if (saleType) conditions.push(eq(assignmentsTable.saleType, saleType as string));
+  if (clientId)    conditions.push(eq(assignmentsTable.clientId, Number(clientId)));
+  if (employeeId)  conditions.push(eq(assignmentsTable.employeeId, Number(employeeId)));
+  if (status)      conditions.push(eq(assignmentsTable.status, status as string));
+  if (saleType)    conditions.push(eq(assignmentsTable.saleType, saleType as string));
 
   const rows = await db
     .select()
@@ -112,68 +152,83 @@ router.get("/assignments", async (req, res) => {
   res.json(rows.map(formatRow));
 });
 
-// POST /assignments — single assignment (backwards compat)
-router.post("/assignments", async (req, res) => {
+// ─── POST /assignments — single (admin+) ─────────────────────────────────────
+router.post("/assignments", requireAdmin, async (req, res) => {
   const { productId, clientId, walkinName, walkinPhone, employeeId, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
     return res.status(400).json({ error: "productId, employeeId, and installDate are required" });
   }
+  if (!isValidDate(installDate)) {
+    return res.status(400).json({ error: "installDate must be a valid YYYY-MM-DD date" });
+  }
   if (!clientId && !walkinName) {
     return res.status(400).json({ error: "Either clientId or walkinName is required" });
   }
 
-  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, Number(productId)));
-  if (!product) return res.status(404).json({ error: "Product not found" });
-  if (product.status !== "in_stock") return res.status(409).json({ error: "Product is not in stock" });
+  // Atomic: lock the product row and validate inside a transaction
+  const result = await db.transaction(async (tx) => {
+    // Lock the product row for update to prevent concurrent assignment races
+    const [product] = await tx
+      .select()
+      .from(productsTable)
+      .where(eq(productsTable.id, Number(productId)))
+      .for("update");
 
-  const fiber = isFiberProduct(product);
-  let resolvedMeters: number | null = null;
+    if (!product) return { error: "Product not found", status: 404 };
+    if (product.status !== "in_stock") return { error: "Product is not in stock", status: 409 };
 
-  if (fiber) {
-    const meters = Number(metersAssigned);
-    if (!metersAssigned || isNaN(meters) || meters <= 0) {
-      return res.status(400).json({ error: "metersAssigned is required and must be > 0 for fiber products" });
+    const fiber = isFiberProduct(product);
+    let resolvedMeters: number | null = null;
+
+    if (fiber) {
+      const meters = Number(metersAssigned);
+      if (!metersAssigned || isNaN(meters) || meters <= 0) {
+        return { error: "metersAssigned is required and must be > 0 for fiber products", status: 400 };
+      }
+      const remaining = Number(product.lengthMeters ?? 0) - Number(product.usedMeters ?? 0);
+      if (meters > remaining) {
+        return { error: `Only ${remaining}m remaining on this drum (requested ${meters}m)`, status: 409 };
+      }
+      resolvedMeters = meters;
     }
-    const lengthM = Number(product.lengthMeters ?? 0);
-    const usedM = Number(product.usedMeters ?? 0);
-    const remaining = lengthM - usedM;
-    if (meters > remaining) {
-      return res.status(409).json({ error: `Only ${remaining}m remaining on this drum (requested ${meters}m)` });
+
+    const warrantyMonths = await getWarrantyMonths(product);
+    const warrantyExpiresOn = warrantyMonths > 0 ? addMonths(installDate, warrantyMonths) : null;
+
+    const [assignment] = await tx
+      .insert(assignmentsTable)
+      .values({
+        productId: Number(productId),
+        clientId: clientId ? Number(clientId) : null,
+        walkinName: walkinName || null,
+        walkinPhone: walkinPhone || null,
+        employeeId: Number(employeeId),
+        saleType: saleType ?? "paid",
+        amount: amount != null ? String(amount) : null,
+        installDate,
+        metersAssigned: resolvedMeters != null ? String(resolvedMeters) : null,
+        warrantyMonths,
+        warrantyExpiresOn,
+        notes: notes ?? null,
+      })
+      .returning();
+
+    if (fiber && resolvedMeters != null) {
+      const newUsed = Number(product.usedMeters ?? 0) + resolvedMeters;
+      const depleted = newUsed >= Number(product.lengthMeters ?? 0);
+      await tx.update(productsTable)
+        .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
+        .where(eq(productsTable.id, Number(productId)));
+    } else {
+      await tx.update(productsTable).set({ status: "assigned" }).where(eq(productsTable.id, Number(productId)));
     }
-    resolvedMeters = meters;
-  }
 
-  // Auto-fill warranty from product's category
-  const warrantyMonths = await getWarrantyMonths(product);
-  const warrantyExpiresOn = warrantyMonths > 0 ? addMonths(installDate, warrantyMonths) : null;
+    return { assignment };
+  });
 
-  const [assignment] = await db
-    .insert(assignmentsTable)
-    .values({
-      productId: Number(productId),
-      clientId: clientId ? Number(clientId) : null,
-      walkinName: walkinName || null,
-      walkinPhone: walkinPhone || null,
-      employeeId: Number(employeeId),
-      saleType: saleType ?? "paid",
-      amount: amount != null ? String(amount) : null,
-      installDate,
-      metersAssigned: resolvedMeters != null ? String(resolvedMeters) : null,
-      warrantyMonths,
-      warrantyExpiresOn,
-      notes: notes ?? null,
-    })
-    .returning();
-
-  if (fiber && resolvedMeters != null) {
-    const newUsed = Number(product.usedMeters ?? 0) + resolvedMeters;
-    const depleted = newUsed >= Number(product.lengthMeters ?? 0);
-    await db.update(productsTable)
-      .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
-      .where(eq(productsTable.id, Number(productId)));
-  } else {
-    await db.update(productsTable).set({ status: "assigned" }).where(eq(productsTable.id, Number(productId)));
+  if ("error" in result) {
+    return res.status(result.status).json({ error: result.error });
   }
 
   const rows = await db
@@ -182,19 +237,18 @@ router.post("/assignments", async (req, res) => {
     .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
     .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
     .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
-    .where(eq(assignmentsTable.id, assignment.id));
+    .where(eq(assignmentsTable.id, result.assignment.id));
 
   const formatted = formatRow(rows[0]);
 
-  // Fire-and-forget Telegram notification
-  const recipient = formatted.client?.name ?? formatted.walkinName ?? "Walk-in";
+  const recipient   = formatted.client?.name ?? formatted.walkinName ?? "Walk-in";
   const productName = formatted.product
     ? [formatted.product.name, formatted.product.brand, formatted.product.model].filter(Boolean).join(" ")
     : "Product";
-  const amtLine = formatted.saleType === "paid" && formatted.amount
-    ? `\n💰 Amount: ৳${formatted.amount}`
-    : "\n🎁 Free";
-  const warrantyLine = warrantyMonths > 0 ? `\n🛡️ Warranty: ${warrantyMonths} month(s) — expires ${warrantyExpiresOn}` : "";
+  const amtLine     = formatted.saleType === "paid" && formatted.amount
+    ? `\n💰 Amount: ৳${formatted.amount}` : "\n🎁 Free";
+  const wm          = formatted.warrantyMonths ?? 0;
+  const warrantyLine = wm > 0 ? `\n🛡️ Warranty: ${wm} month(s) — expires ${formatted.warrantyExpiresOn}` : "";
   sendTelegramNotification(
     `🔌 <b>New Assignment</b>\n` +
     `📦 Product: ${productName}\n` +
@@ -205,8 +259,8 @@ router.post("/assignments", async (req, res) => {
   res.status(201).json(formatted);
 });
 
-// POST /assignments/bulk — assign multiple products with per-product pricing
-router.post("/assignments/bulk", async (req, res) => {
+// ─── POST /assignments/bulk — atomic multi-product (admin+) ───────────────────
+router.post("/assignments/bulk", requireAdmin, async (req, res) => {
   const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, installDate, notes } = req.body as {
     items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
@@ -224,112 +278,129 @@ router.post("/assignments/bulk", async (req, res) => {
   if (!employeeId || !installDate) {
     return res.status(400).json({ error: "employeeId and installDate are required" });
   }
+  if (!isValidDate(installDate)) {
+    return res.status(400).json({ error: "installDate must be a valid YYYY-MM-DD date" });
+  }
   if (!clientId && !walkinName) {
     return res.status(400).json({ error: "Either clientId or walkinName is required" });
   }
 
+  // Reject duplicate productIds in a single bulk request
   const productIds = items.map((i) => i.productId);
-
-  const products = await db
-    .select()
-    .from(productsTable)
-    .where(inArray(productsTable.id, productIds));
-
-  if (products.length !== productIds.length) {
-    return res.status(404).json({ error: "Some products not found" });
+  const uniqueIds = new Set(productIds);
+  if (uniqueIds.size !== productIds.length) {
+    return res.status(400).json({ error: "Duplicate productId entries are not allowed in a bulk request" });
   }
 
-  const productMap = new Map(products.map((p) => [p.id, p]));
+  const result = await db.transaction(async (tx) => {
+    // Lock all product rows for update (sorted to prevent deadlock)
+    const sortedIds = [...uniqueIds].sort((a, b) => a - b);
+    const products = await tx
+      .select()
+      .from(productsTable)
+      .where(inArray(productsTable.id, sortedIds))
+      .for("update");
 
-  // Validate all products
-  for (const item of items) {
-    const product = productMap.get(item.productId)!;
-    if (product.status !== "in_stock") {
-      return res.status(409).json({
-        error: `Product "${product.name}" is not in stock`,
-        products: [{ id: product.id, name: product.name, status: product.status }],
-      });
+    if (products.length !== sortedIds.length) {
+      return { error: "Some products not found", status: 404 };
     }
-    if (isFiberProduct(product)) {
-      const meters = Number(item.metersAssigned);
-      if (!item.metersAssigned || isNaN(meters) || meters <= 0) {
-        return res.status(400).json({ error: `metersAssigned is required for fiber product "${product.name}"` });
-      }
-      const remaining = Number(product.lengthMeters ?? 0) - Number(product.usedMeters ?? 0);
-      if (meters > remaining) {
-        return res.status(409).json({ error: `Only ${remaining}m remaining on drum "${product.name}" (requested ${meters}m)` });
-      }
-    }
-  }
 
-  // Fetch warranty months for each product (parallel)
-  const warrantyMap = new Map<number, number>();
-  await Promise.all(
-    products.map(async (p) => {
-      const wm = await getWarrantyMonths(p);
-      warrantyMap.set(p.id, wm);
-    })
-  );
+    const productMap = new Map(products.map((p) => [p.id, p]));
 
-  // Insert assignments
-  const insertedAssignments = await db
-    .insert(assignmentsTable)
-    .values(
-      items.map((item) => {
-        const wm = warrantyMap.get(item.productId) ?? 0;
+    // Validate all products
+    for (const item of items) {
+      const product = productMap.get(item.productId)!;
+      if (product.status !== "in_stock") {
         return {
-          productId: item.productId,
-          clientId: clientId ? Number(clientId) : null,
-          walkinName: walkinName || null,
-          walkinPhone: walkinPhone || null,
-          walkinAddress: walkinAddress || null,
-          employeeId: Number(employeeId),
-          saleType: item.saleType,
-          amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
-          installDate,
-          metersAssigned: item.metersAssigned != null ? String(item.metersAssigned) : null,
-          warrantyMonths: wm,
-          warrantyExpiresOn: wm > 0 ? addMonths(installDate, wm) : null,
-          notes: notes ?? null,
+          error: `Product "${product.name}" is not in stock`,
+          products: [{ id: product.id, name: product.name, status: product.status }],
+          status: 409,
         };
-      })
-    )
-    .returning();
-
-  // Update products — fiber: update usedMeters; equipment: set assigned
-  for (const item of items) {
-    const product = productMap.get(item.productId)!;
-    if (isFiberProduct(product)) {
-      const addMeters = Number(item.metersAssigned);
-      const newUsed = Number(product.usedMeters ?? 0) + addMeters;
-      const depleted = newUsed >= Number(product.lengthMeters ?? 0);
-      await db.update(productsTable)
-        .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
-        .where(eq(productsTable.id, product.id));
-    } else {
-      await db.update(productsTable)
-        .set({ status: "assigned" })
-        .where(eq(productsTable.id, product.id));
+      }
+      if (isFiberProduct(product)) {
+        const meters = Number(item.metersAssigned);
+        if (!item.metersAssigned || isNaN(meters) || meters <= 0) {
+          return { error: `metersAssigned is required for fiber product "${product.name}"`, status: 400 };
+        }
+        const remaining = Number(product.lengthMeters ?? 0) - Number(product.usedMeters ?? 0);
+        if (meters > remaining) {
+          return { error: `Only ${remaining}m remaining on drum "${product.name}" (requested ${meters}m)`, status: 409 };
+        }
+      }
     }
+
+    // Fetch warranty months per product (can use tx or outer db — read-only)
+    const warrantyMap = new Map<number, number>();
+    await Promise.all(
+      products.map(async (p) => {
+        const wm = await getWarrantyMonths(p);
+        warrantyMap.set(p.id, wm);
+      })
+    );
+
+    // Insert all assignments
+    const insertedAssignments = await tx
+      .insert(assignmentsTable)
+      .values(
+        items.map((item) => {
+          const wm = warrantyMap.get(item.productId) ?? 0;
+          return {
+            productId: item.productId,
+            clientId: clientId ? Number(clientId) : null,
+            walkinName: walkinName || null,
+            walkinPhone: walkinPhone || null,
+            walkinAddress: walkinAddress || null,
+            employeeId: Number(employeeId),
+            saleType: item.saleType,
+            amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
+            installDate,
+            metersAssigned: item.metersAssigned != null ? String(item.metersAssigned) : null,
+            warrantyMonths: wm,
+            warrantyExpiresOn: wm > 0 ? addMonths(installDate, wm) : null,
+            notes: notes ?? null,
+          };
+        })
+      )
+      .returning();
+
+    // Update products inside the same transaction
+    for (const item of items) {
+      const product = productMap.get(item.productId)!;
+      if (isFiberProduct(product)) {
+        const addMeters = Number(item.metersAssigned);
+        const newUsed   = Number(product.usedMeters ?? 0) + addMeters;
+        const depleted  = newUsed >= Number(product.lengthMeters ?? 0);
+        await tx.update(productsTable)
+          .set({ usedMeters: String(newUsed), status: depleted ? "assigned" : "in_stock" })
+          .where(eq(productsTable.id, product.id));
+      } else {
+        await tx.update(productsTable)
+          .set({ status: "assigned" })
+          .where(eq(productsTable.id, product.id));
+      }
+    }
+
+    return { insertedIds: insertedAssignments.map((a) => a.id) };
+  });
+
+  if ("error" in result) {
+    return res.status(result.status).json({ error: result.error, ...(result as any).products ? { products: (result as any).products } : {} });
   }
 
-  // Return all created assignments with joins
   const rows = await db
     .select()
     .from(assignmentsTable)
     .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
     .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
     .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
-    .where(inArray(assignmentsTable.id, insertedAssignments.map((a) => a.id)));
+    .where(inArray(assignmentsTable.id, result.insertedIds));
 
   const formatted = rows.map(formatRow);
 
-  // Fire-and-forget Telegram notification for bulk
-  const recipient = formatted[0]?.client?.name ?? formatted[0]?.walkinName ?? "Walk-in";
+  const recipient      = formatted[0]?.client?.name ?? formatted[0]?.walkinName ?? "Walk-in";
   const productSummary = formatted
     .map((f) => f.product ? [f.product.name, f.product.brand, f.product.model].filter(Boolean).join(" ") : "Product")
-    .slice(0, 5)
-    .join(", ") + (formatted.length > 5 ? ` +${formatted.length - 5} more` : "");
+    .slice(0, 5).join(", ") + (formatted.length > 5 ? ` +${formatted.length - 5} more` : "");
   const totalAmount = formatted
     .filter((f) => f.saleType === "paid" && f.amount)
     .reduce((s, f) => s + Number(f.amount), 0);
@@ -345,6 +416,7 @@ router.post("/assignments/bulk", async (req, res) => {
   res.status(201).json(formatted);
 });
 
+// ─── GET /assignments/:id ─────────────────────────────────────────────────────
 router.get("/assignments/:id", async (req, res) => {
   const id = Number(req.params.id);
   const rows = await db
@@ -359,22 +431,30 @@ router.get("/assignments/:id", async (req, res) => {
   res.json(formatRow(rows[0]));
 });
 
-router.patch("/assignments/:id", async (req, res) => {
+// ─── PATCH /assignments/:id — (admin+) ───────────────────────────────────────
+router.patch("/assignments/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths"];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
-      updates[key] = key === "amount" && req.body[key] != null ? String(req.body[key]) : req.body[key];
+      if (key === "amount") updates[key] = req.body[key] != null ? String(req.body[key]) : null;
+      else if (key === "warrantyMonths") updates[key] = clampWarranty(req.body[key]);
+      else if (key === "installDate") {
+        if (!isValidDate(req.body[key])) {
+          return res.status(400).json({ error: "installDate must be a valid YYYY-MM-DD date" });
+        }
+        updates[key] = req.body[key];
+      }
+      else updates[key] = req.body[key];
     }
   }
 
-  // If installDate or warrantyMonths changed, recalculate warrantyExpiresOn
+  // Recalculate warrantyExpiresOn if date or months changed
   if (updates.installDate !== undefined || updates.warrantyMonths !== undefined) {
-    // Fetch current record to fill in whichever field wasn't updated
     const [current] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
     if (current) {
-      const wm = updates.warrantyMonths !== undefined ? Number(updates.warrantyMonths) : (current.warrantyMonths ?? 0);
+      const wm      = updates.warrantyMonths !== undefined ? Number(updates.warrantyMonths) : (current.warrantyMonths ?? 0);
       const dateStr = updates.installDate ?? current.installDate;
       updates.warrantyExpiresOn = wm > 0 ? addMonths(dateStr, wm) : null;
     }
@@ -387,7 +467,6 @@ router.patch("/assignments/:id", async (req, res) => {
     if (assignment) {
       const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
       if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
-        // Restore usedMeters for fiber return
         const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
         await db.update(productsTable)
           .set({ usedMeters: String(restored), status: "in_stock" })
@@ -410,10 +489,10 @@ router.patch("/assignments/:id", async (req, res) => {
   res.json(formatRow(rows[0]));
 });
 
-router.delete("/assignments/:id", async (req, res) => {
+// ─── DELETE /assignments/:id — (super_admin only) ─────────────────────────────
+router.delete("/assignments/:id", requireSuperAdmin, async (req, res) => {
   const id = Number(req.params.id);
 
-  // Restore product status before deleting
   const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
   if (assignment && assignment.status !== "returned") {
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));

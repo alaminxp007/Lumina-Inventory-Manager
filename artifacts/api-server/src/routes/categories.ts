@@ -1,9 +1,18 @@
-import { Router } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
 import { productCategoriesTable } from "@workspace/db";
 import { eq, and, isNull } from "drizzle-orm";
 
 const router = Router();
+
+// ─── RBAC helpers ────────────────────────────────────────────────────────────
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const role = (req as any).user?.role;
+  if (role !== "admin" && role !== "super_admin") {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
+}
 
 function formatCategory(c: any) {
   return {
@@ -14,6 +23,11 @@ function formatCategory(c: any) {
     warrantyMonths: c.warrantyMonths ?? 0,
     createdAt: c.createdAt?.toISOString(),
   };
+}
+
+function clampWarranty(v: any): number {
+  const n = Number(v);
+  return isNaN(n) ? 0 : Math.max(0, Math.min(n, 120));
 }
 
 router.get("/categories", async (req, res) => {
@@ -36,7 +50,7 @@ router.get("/categories", async (req, res) => {
   res.json(rows.map(formatCategory));
 });
 
-router.post("/categories", async (req, res) => {
+router.post("/categories", requireAdmin, async (req, res) => {
   const { name, productType, parentId, warrantyMonths } = req.body;
   if (!name || !productType) {
     return res.status(400).json({ error: "name and productType are required" });
@@ -48,7 +62,7 @@ router.post("/categories", async (req, res) => {
       name,
       productType,
       parentId: parentId ?? null,
-      warrantyMonths: warrantyMonths != null ? Number(warrantyMonths) : 0,
+      warrantyMonths: clampWarranty(warrantyMonths),
     })
     .returning();
 
@@ -62,13 +76,13 @@ router.get("/categories/:id", async (req, res) => {
   res.json(formatCategory(cat));
 });
 
-router.patch("/categories/:id", async (req, res) => {
+router.patch("/categories/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const { name, productType, warrantyMonths } = req.body;
   const updates: Record<string, any> = {};
   if (name !== undefined) updates.name = name;
   if (productType !== undefined) updates.productType = productType;
-  if (warrantyMonths !== undefined) updates.warrantyMonths = Number(warrantyMonths);
+  if (warrantyMonths !== undefined) updates.warrantyMonths = clampWarranty(warrantyMonths);
 
   const [cat] = await db
     .update(productCategoriesTable)
@@ -79,7 +93,7 @@ router.patch("/categories/:id", async (req, res) => {
   res.json(formatCategory(cat));
 });
 
-router.delete("/categories/:id", async (req, res) => {
+router.delete("/categories/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(productCategoriesTable).where(eq(productCategoriesTable.parentId, id));
   await db.delete(productCategoriesTable).where(eq(productCategoriesTable.id, id));
