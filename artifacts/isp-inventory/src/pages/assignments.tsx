@@ -137,6 +137,7 @@ async function createPayment(data: {
   accountNumber?: string;
   transactionId?: string;
   notes?: string;
+  receivedById?: number | null;
 }): Promise<PaymentRecord> {
   const token = localStorage.getItem("isp_token");
   const res = await fetch("/api/payments", {
@@ -658,6 +659,7 @@ export default function Assignments() {
     accountNumber: string;
     transactionId: string;
     notes: string;
+    receivedById: number | null;
   };
   const [payDialog, setPayDialog] = useState<PayDialogState | null>(null);
 
@@ -1205,6 +1207,7 @@ export default function Assignments() {
                           accountNumber: "",
                           transactionId: "",
                           notes: "",
+                          receivedById: user?.id ?? null,
                         })}
                       >
                         <Banknote className="h-3 w-3" />
@@ -1818,6 +1821,26 @@ export default function Assignments() {
                   </div>
                 )}
 
+                {/* Received by */}
+                <div className="space-y-1.5">
+                  <Label>Received by <span className="text-destructive">*</span></Label>
+                  <Select
+                    value={payDialog.receivedById != null ? String(payDialog.receivedById) : ""}
+                    onValueChange={(v) => setPayDialog((d) => d ? { ...d, receivedById: v ? Number(v) : null } : d)}
+                  >
+                    <SelectTrigger className="h-8 text-sm">
+                      <SelectValue placeholder="কে payment নিয়েছে..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(employees ?? []).map((emp) => (
+                        <SelectItem key={emp.id} value={String(emp.id)}>
+                          {emp.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 {/* Notes */}
                 <div className="space-y-1.5">
                   <Label>Notes (optional)</Label>
@@ -1887,6 +1910,7 @@ export default function Assignments() {
                     accountNumber: payDialog.accountNumber.trim() || undefined,
                     transactionId: payDialog.transactionId.trim() || undefined,
                     notes: payDialog.notes || undefined,
+                    receivedById: payDialog.receivedById ?? undefined,
                   });
                   const totalCredited = amt + disc;
                   toast({ title: `${fmtCurrency(totalCredited)} credited ✓` });

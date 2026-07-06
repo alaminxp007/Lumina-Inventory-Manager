@@ -17,6 +17,7 @@ export const paymentsTable = pgTable("payments", {
   accountNumber: text("account_number"),
   transactionId: text("transaction_id"),
   notes: text("notes"),
+  receivedById: integer("received_by_id").references(() => employeesTable.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

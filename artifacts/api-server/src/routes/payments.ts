@@ -34,7 +34,7 @@ router.get("/payments", requireAuth, async (req, res) => {
 
 // POST /payments — record a payment for a group
 router.post("/payments", requireAuth, async (req, res) => {
-  const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, discount, method, accountNumber, transactionId, notes } = req.body as {
+  const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, discount, method, accountNumber, transactionId, notes, receivedById } = req.body as {
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
@@ -46,6 +46,7 @@ router.post("/payments", requireAuth, async (req, res) => {
     accountNumber?: string;
     transactionId?: string;
     notes?: string;
+    receivedById?: number | null;
   };
 
   if (!employeeId || !installDate) {
@@ -104,6 +105,7 @@ router.post("/payments", requireAuth, async (req, res) => {
       accountNumber: accountNumber || null,
       transactionId: transactionId || null,
       notes: notes || null,
+      receivedById: receivedById ? Number(receivedById) : null,
     })
     .returning();
 
