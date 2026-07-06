@@ -1131,7 +1131,14 @@ export default function Assignments() {
                         ? <User className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                         : <Users className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
                     <span className="min-w-0">
-                      <span className="font-medium text-sm block truncate">{group.recipientName}</span>
+                      <span className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-medium text-sm truncate">{group.recipientName}</span>
+                        {group.isInternal
+                          ? <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0">Network</span>
+                          : isWalkin
+                            ? <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200 shrink-0">Walk-in</span>
+                            : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 shrink-0">Client</span>}
+                      </span>
                       {group.recipientSub && (
                         <span className="text-xs text-muted-foreground block truncate">{group.recipientSub}</span>
                       )}
