@@ -454,10 +454,11 @@ router.get("/assignments/:id", async (req, res) => {
 router.patch("/assignments/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
-  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths", "agentId"];
+  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths", "agentId", "agentCommission"];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
       if (key === "amount") updates[key] = req.body[key] != null ? String(req.body[key]) : null;
+      else if (key === "agentCommission") updates[key] = req.body[key] != null && req.body[key] !== "" ? String(req.body[key]) : null;
       else if (key === "warrantyMonths") updates[key] = clampWarranty(req.body[key]);
       else if (key === "installDate") {
         if (!isValidDate(req.body[key])) {

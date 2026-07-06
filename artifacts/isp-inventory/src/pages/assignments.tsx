@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server, ShieldCheck, ShieldOff,
+  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server, ShieldCheck, ShieldOff, PackagePlus,
 } from "lucide-react";
 
 // ─── Warranty helpers ─────────────────────────────────────────────────────────
@@ -398,10 +398,11 @@ function ProductSelector({
 
 // ─── Edit Assignment Dialog ───────────────────────────────────────────────────
 
-function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
+function EditAssignmentDialog({ assignment: a, onClose, onSaved, agents }: {
   assignment: Record<string, any>;
   onClose: () => void;
   onSaved: () => void;
+  agents: Array<{ id: number; name: string; type: string; commissionType: string; commissionValue: number }>;
 }) {
   const { toast } = useToast();
   const updateAssignment = useUpdateAssignment();
@@ -420,6 +421,8 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
   const [walkinPhone, setWalkinPhone] = useState(a.walkinPhone ?? "");
   const [walkinAddress, setWalkinAddress] = useState(a.walkinAddress ?? "");
   const [warrantyMonths, setWarrantyMonths] = useState(String(a.warrantyMonths ?? 0));
+  const [agentId, setAgentId]         = useState(a.agentId != null ? String(a.agentId) : "");
+  const [agentCommission, setAgentCommission] = useState(a.agentCommission != null ? String(a.agentCommission) : "");
   const [saving, setSaving]           = useState(false);
   const [amountError, setAmountError] = useState("");
 
@@ -455,6 +458,8 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
           warrantyMonths: Number(warrantyMonths) || 0,
           // Internal: walkinName is the sentinel — never overwrite it
           ...(isWalkin ? { walkinName, walkinPhone, walkinAddress } : {}),
+          agentId: agentId ? Number(agentId) : null,
+          agentCommission: agentId && agentCommission ? Number(agentCommission) : null,
         },
       });
       toast({ title: "Assignment আপডেট হয়েছে ✓" });
@@ -597,6 +602,54 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
             </div>
           </div>
 
+          {/* Agent / Commission */}
+          {!isInternal && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Agent / Reseller</Label>
+                <Select
+                  value={agentId || "__none"}
+                  onValueChange={(v) => {
+                    if (v === "__none") { setAgentId(""); setAgentCommission(""); return; }
+                    const agent = agents.find((a) => String(a.id) === v);
+                    const saleAmt = Number(amount) || 0;
+                    const calc = agent
+                      ? agent.commissionType === "percent"
+                        ? Math.round(saleAmt * Number(agent.commissionValue) / 100)
+                        : Number(agent.commissionValue)
+                      : 0;
+                    setAgentId(v);
+                    setAgentCommission(calc > 0 ? String(calc) : "");
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="— কোনো agent নেই —" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">— কোনো agent নেই —</SelectItem>
+                    {agents.map((ag) => (
+                      <SelectItem key={ag.id} value={String(ag.id)}>
+                        {ag.name}{ag.type === "external" ? " (Reseller)" : " (Employee)"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {agentId && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Commission (৳)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="যেমন: 500"
+                    value={agentCommission}
+                    onChange={(e) => setAgentCommission(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Notes */}
           <div className="space-y-1">
             <Label className="text-xs">Notes</Label>
@@ -717,6 +770,25 @@ export default function Assignments() {
     setSelectedProductIds(new Set());
     setFreeProductIds(new Set());
     setFiberMeters({});
+    setCommissionAutoFilled(false);
+    setDialog(true);
+  }
+
+  function openAddToGroup(group: { clientId: number | null; walkinName: string; walkinPhone: string; recipientAddress: string; employeeId: number; installDate: string; isWalkin: boolean; isInternal: boolean }) {
+    setForm({
+      ...makeForm(),
+      recipientType: group.isInternal ? "network" : group.isWalkin ? "walkin" : "client",
+      clientId: group.clientId ? String(group.clientId) : "",
+      walkinName: group.walkinName ?? "",
+      walkinPhone: group.walkinPhone ?? "",
+      walkinAddress: group.recipientAddress ?? "",
+      employeeId: String(group.employeeId),
+      installDate: group.installDate,
+    });
+    setSelectedProductIds(new Set());
+    setFreeProductIds(new Set());
+    setFiberMeters({});
+    setCommissionAutoFilled(false);
     setDialog(true);
   }
 
@@ -1274,6 +1346,15 @@ export default function Assignments() {
                         onClick={() => toggleGroup(group.key)}
                       >
                         <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canCreate && !group.isInternal && (
+                      <Button size="sm" variant="ghost"
+                        className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                        title="এই invoice-এ product যোগ করুন"
+                        onClick={() => openAddToGroup(group)}
+                      >
+                        <PackagePlus className="h-3.5 w-3.5" />
                       </Button>
                     )}
                     {canDelete && (
@@ -2036,6 +2117,7 @@ export default function Assignments() {
           assignment={editAssignment}
           onClose={() => setEditAssignment(null)}
           onSaved={() => { setEditAssignment(null); invalidate(); }}
+          agents={activeAgents}
         />
       )}
 
