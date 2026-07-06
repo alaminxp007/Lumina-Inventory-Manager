@@ -949,14 +949,14 @@ export default function Assignments() {
 
   const displayGroups = saleTypeFilter === "due"
     ? filteredGroups.filter((g) => {
-        const total = g.items.reduce((s, a) => s + (a.amount ?? 0), 0);
-        const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
+        const total = g.items.reduce((s, a) => s + Number(a.amount ?? 0), 0);
+        const paid  = (paymentsByGroup.get(g.key) ?? []).reduce((s, p) => s + Number(p.amount ?? 0) + Number(p.discount ?? 0), 0);
         return Math.max(0, total - paid) > 0;
       })
     : filteredGroups;
 
   const totalActive = (assignments ?? []).filter((a) => a.status === "active").length;
-  const totalRevenue = (assignments ?? []).reduce((s, a) => s + (a.amount ?? 0), 0);
+  const totalRevenue = (assignments ?? []).reduce((s, a) => s + Number(a.amount ?? 0), 0);
 
   return (
     <div className="space-y-4">
@@ -1101,7 +1101,7 @@ export default function Assignments() {
             const groupTotal = canonicalGroupTotals.get(group.key) ?? 0;
             const freeItems = group.items.filter((a) => a.saleType === "free");
             const groupPayments = paymentsByGroup.get(group.key) ?? [];
-            const paidAmount = groupPayments.reduce((s, p) => s + p.amount + (p.discount ?? 0), 0);
+            const paidAmount = groupPayments.reduce((s, p) => s + Number(p.amount ?? 0) + Number(p.discount ?? 0), 0);
             const dueAmount = Math.max(0, groupTotal - paidAmount);
 
             return (

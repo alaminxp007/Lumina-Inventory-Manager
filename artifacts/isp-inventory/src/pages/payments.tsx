@@ -208,12 +208,14 @@ export default function PaymentsPage() {
   const stats = useMemo(() => {
     let total = 0, cash = 0, bkash = 0, nagad = 0, bank = 0, discounts = 0;
     for (const p of filtered) {
-      total += p.amount + (p.discount ?? 0);
-      discounts += p.discount ?? 0;
-      if (p.method === "cash")  cash  += p.amount;
-      if (p.method === "bkash") bkash += p.amount;
-      if (p.method === "nagad") nagad += p.amount;
-      if (p.method === "bank")  bank  += p.amount;
+      const amt  = Number(p.amount  ?? 0);
+      const disc = Number(p.discount ?? 0);
+      total    += amt + disc;
+      discounts += disc;
+      if (p.method === "cash")  cash  += amt;
+      if (p.method === "bkash") bkash += amt;
+      if (p.method === "nagad") nagad += amt;
+      if (p.method === "bank")  bank  += amt;
     }
     return { total, cash, bkash, nagad, bank, discounts, count: filtered.length };
   }, [filtered]);
