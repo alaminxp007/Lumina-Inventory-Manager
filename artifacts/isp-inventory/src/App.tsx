@@ -14,6 +14,7 @@ import ClientDetail from "@/pages/client-detail";
 import Employees from "@/pages/employees";
 import Assignments from "@/pages/assignments";
 import PaymentsPage from "@/pages/payments";
+import AgentsPage from "@/pages/agents";
 import SearchPage from "@/pages/search";
 import Categories from "@/pages/categories";
 import SettingsGeneral from "@/pages/settings-general";
@@ -63,6 +64,7 @@ function Router() {
       <Route path="/employees" component={() => <ProtectedRoute component={Employees} />} />
       <Route path="/assignments" component={() => <ProtectedRoute component={Assignments} />} />
       <Route path="/payments" component={() => <ProtectedRoute component={PaymentsPage} />} />
+      <Route path="/agents" component={() => <ProtectedRoute component={AgentsPage} />} />
       <Route path="/categories" component={() => <ProtectedRoute component={Categories} />} />
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route path="/settings/general" component={() => <ProtectedRoute component={SettingsGeneral} />} />

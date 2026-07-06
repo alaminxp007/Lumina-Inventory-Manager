@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { productsTable } from "./products";
 import { clientsTable } from "./clients";
 import { employeesTable } from "./employees";
+import { agentsTable } from "./agents";
 
 export const assignmentsTable = pgTable("assignments", {
   id: serial("id").primaryKey(),
@@ -13,6 +14,7 @@ export const assignmentsTable = pgTable("assignments", {
   walkinPhone: text("walkin_phone"),
   walkinAddress: text("walkin_address"),
   employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  agentId: integer("agent_id").references(() => agentsTable.id, { onDelete: "set null" }),
   saleType: text("sale_type", { enum: ["paid", "free"] }).notNull().default("paid"),
   amount: numeric("amount", { precision: 12, scale: 2 }),
   installDate: date("install_date", { mode: "string" }).notNull(),

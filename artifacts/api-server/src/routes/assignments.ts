@@ -155,7 +155,7 @@ router.get("/assignments", async (req, res) => {
 
 // ─── POST /assignments — single (admin+) ─────────────────────────────────────
 router.post("/assignments", requireAdmin, async (req, res) => {
-  const { productId, clientId, walkinName, walkinPhone, employeeId, saleType, amount, installDate, notes, metersAssigned } = req.body;
+  const { productId, clientId, walkinName, walkinPhone, employeeId, agentId, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
     return res.status(400).json({ error: "productId, employeeId, and installDate are required" });
@@ -205,6 +205,7 @@ router.post("/assignments", requireAdmin, async (req, res) => {
         walkinName: walkinName || null,
         walkinPhone: walkinPhone || null,
         employeeId: Number(employeeId),
+        agentId: agentId ? Number(agentId) : null,
         saleType: saleType ?? "paid",
         amount: amount != null ? String(amount) : null,
         installDate,
@@ -262,13 +263,14 @@ router.post("/assignments", requireAdmin, async (req, res) => {
 
 // ─── POST /assignments/bulk — atomic multi-product (admin+) ───────────────────
 router.post("/assignments/bulk", requireAdmin, async (req, res) => {
-  const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, installDate, notes } = req.body as {
+  const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, agentId, installDate, notes } = req.body as {
     items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
     walkinName?: string;
     walkinPhone?: string;
     walkinAddress?: string;
     employeeId: number;
+    agentId?: number | null;
     installDate: string;
     notes?: string | null;
   };
@@ -352,6 +354,7 @@ router.post("/assignments/bulk", requireAdmin, async (req, res) => {
             walkinPhone: walkinPhone || null,
             walkinAddress: walkinAddress || null,
             employeeId: Number(employeeId),
+            agentId: agentId ? Number(agentId) : null,
             saleType: item.saleType,
             amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
             installDate,
@@ -436,7 +439,7 @@ router.get("/assignments/:id", async (req, res) => {
 router.patch("/assignments/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
-  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths"];
+  const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "warrantyMonths", "agentId"];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
       if (key === "amount") updates[key] = req.body[key] != null ? String(req.body[key]) : null;

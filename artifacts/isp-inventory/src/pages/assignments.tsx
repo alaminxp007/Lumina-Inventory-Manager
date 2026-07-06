@@ -185,6 +185,7 @@ type FormState = {
   walkinAddress: string;
   networkLocation: string;
   employeeId: string;
+  agentId: string;
   installDate: string;
   notes: string;
 };
@@ -195,6 +196,7 @@ function makeForm(): FormState {
     clientId: "", walkinName: "", walkinPhone: "", walkinAddress: "",
     networkLocation: "",
     employeeId: "",
+    agentId: "",
     installDate: new Date().toISOString().split("T")[0],
     notes: "",
   };
@@ -805,6 +807,7 @@ export default function Assignments() {
         walkinPhone: form.recipientType === "walkin" ? form.walkinPhone.trim() || undefined : undefined,
         walkinAddress: form.recipientType === "walkin" ? form.walkinAddress.trim() || undefined : undefined,
         employeeId: Number(form.employeeId),
+        agentId: form.agentId ? Number(form.agentId) : null,
         installDate: form.installDate,
         notes: form.notes || null,
       });
@@ -1663,6 +1666,9 @@ export default function Assignments() {
                   className="h-9" />
               </div>
             </div>
+
+            {/* Agent / Reseller (optional) */}
+            <AgentSelector value={form.agentId} onChange={(v) => setForm((f) => ({ ...f, agentId: v }))} />
 
             <div className="space-y-1">
               <Label className="text-xs">Notes</Label>
