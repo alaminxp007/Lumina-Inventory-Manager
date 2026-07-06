@@ -1679,10 +1679,10 @@ function EquipmentSummaryPanel({ products }: { products: any[] }) {
       </button>
 
       {open && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[280px] overflow-y-auto">
           <table className="w-full text-xs">
-            <thead>
-              <tr className="border-t border-b bg-emerald-50/40 text-emerald-800">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-t border-b bg-emerald-50 text-emerald-800">
                 <th className="text-left px-4 py-2 font-medium">Equipment</th>
                 <th className="text-center px-3 py-2 font-medium">Total (pcs)</th>
                 <th className="text-center px-3 py-2 font-medium">
@@ -1772,7 +1772,7 @@ function FiberSummaryPanel({ products, onRefresh }: { products: any[]; onRefresh
       </button>
 
       {open && (
-        <div>
+        <div className="max-h-[320px] overflow-y-auto">
           {fiberItems.map((item, i) => {
             const key = [item.name, item.brand ?? "", item.model ?? ""].join("|").toLowerCase();
             const remaining = item.totalMeters - item.usedMeters;
