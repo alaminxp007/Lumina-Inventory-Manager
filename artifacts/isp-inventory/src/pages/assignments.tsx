@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useListAssignments,
   useUpdateAssignment,
@@ -647,6 +647,7 @@ export default function Assignments() {
   const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
   const [fiberMeters, setFiberMeters] = useState<Record<number, string>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [commissionAutoFilled, setCommissionAutoFilled] = useState(false);
 
   // ── Payment state ──
   type PayDialogState = {
@@ -680,7 +681,7 @@ export default function Assignments() {
       const token = localStorage.getItem("isp_token");
       const res = await fetch("/api/agents", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!res.ok) return [];
-      return res.json() as Promise<Array<{ id: number; name: string; type: string; status: string }>>;
+      return res.json() as Promise<Array<{ id: number; name: string; type: string; status: string; commissionType: string; commissionValue: number }>>;
     },
   });
   const activeAgents = (agentList ?? []).filter((a) => a.status === "active");
@@ -767,6 +768,17 @@ export default function Assignments() {
   const totalSalePrice = selectedProducts.reduce((s, p) => s + effectivePrice(p), 0);
   const paidTotal = paidProducts.reduce((s, p) => s + effectivePrice(p), 0);
   const freeCount = freeProductIds.size;
+
+  // Auto-recalculate commission when paidTotal changes (only if it was auto-filled, not manually edited)
+  useEffect(() => {
+    if (!commissionAutoFilled || !form.agentId) return;
+    const agent = (agentList ?? []).find((a) => String(a.id) === form.agentId);
+    if (!agent) return;
+    const calculated = agent.commissionType === "percent"
+      ? Math.round(paidTotal * Number(agent.commissionValue) / 100)
+      : Number(agent.commissionValue);
+    setForm((f) => ({ ...f, agentCommission: calculated > 0 ? String(calculated) : "" }));
+  }, [paidTotal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     if (selectedProductIds.size === 0) {
@@ -1689,7 +1701,21 @@ export default function Assignments() {
                 <Label className="text-xs">Agent / Reseller (optional)</Label>
                 <Select
                   value={form.agentId || "__none"}
-                  onValueChange={(v) => setForm((f) => ({ ...f, agentId: v === "__none" ? "" : v, agentCommission: "" }))}
+                  onValueChange={(v) => {
+                    if (v === "__none") {
+                      setForm((f) => ({ ...f, agentId: "", agentCommission: "" }));
+                      setCommissionAutoFilled(false);
+                      return;
+                    }
+                    const agent = (agentList ?? []).find((a) => String(a.id) === v);
+                    const calculated = agent
+                      ? agent.commissionType === "percent"
+                        ? Math.round(paidTotal * Number(agent.commissionValue) / 100)
+                        : Number(agent.commissionValue)
+                      : 0;
+                    setForm((f) => ({ ...f, agentId: v, agentCommission: calculated > 0 ? String(calculated) : "" }));
+                    setCommissionAutoFilled(true);
+                  }}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder="কোনো agent নেই" />
@@ -1706,14 +1732,28 @@ export default function Assignments() {
               </div>
               {form.agentId && (
                 <div className="space-y-1">
-                  <Label className="text-xs">এই sale-এ commission (৳)</Label>
+                  <Label className="text-xs flex items-center gap-1.5">
+                    এই sale-এ commission (৳)
+                    {commissionAutoFilled && form.agentId && (() => {
+                      const agent = (agentList ?? []).find((a) => String(a.id) === form.agentId);
+                      if (!agent) return null;
+                      return (
+                        <span className="text-[10px] font-normal text-muted-foreground">
+                          — auto: {agent.commissionType === "percent" ? `${agent.commissionValue}%` : `৳${agent.commissionValue} fixed`}
+                        </span>
+                      );
+                    })()}
+                  </Label>
                   <Input
                     type="number"
                     min="0"
                     step="1"
                     placeholder="যেমন: 500"
                     value={form.agentCommission}
-                    onChange={(e) => setForm((f) => ({ ...f, agentCommission: e.target.value }))}
+                    onChange={(e) => {
+                      setCommissionAutoFilled(false);
+                      setForm((f) => ({ ...f, agentCommission: e.target.value }));
+                    }}
                     className="h-9"
                   />
                 </div>
