@@ -17,6 +17,7 @@ import {
   HardDrive,
   SlidersHorizontal,
   UserCircle,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ const MAIN_NAV = [
   { href: "/dashboard",   label: "Dashboard",   icon: Activity },
   { href: "/products",    label: "Inventory",   icon: Box },
   { href: "/assignments", label: "Assignments", icon: Link2 },
+  { href: "/payments",    label: "Payments",    icon: Wallet },
   { href: "/clients",     label: "Clients",     icon: Users },
 ];
 
