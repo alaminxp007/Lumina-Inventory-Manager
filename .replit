@@ -30,7 +30,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "PORT=8080 pnpm --filter @workspace/api-server run start"
+args = "PORT=8080 bash scripts/start-api.sh"
 waitForPort = 8080
 
 [workflows.workflow.metadata]
