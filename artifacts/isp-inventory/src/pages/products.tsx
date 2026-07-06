@@ -2002,23 +2002,25 @@ export default function Products() {
     } catch { toast({ title: "Error deleting entry", variant: "destructive" }); }
   }
 
-  const filtered = (purchases ?? []).filter((e) => {
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return (
-      (e.invoiceNumber ?? "").toLowerCase().includes(q) ||
-      (e.vendor?.name ?? "").toLowerCase().includes(q) ||
-      (e.addedBy?.name ?? "").toLowerCase().includes(q) ||
-      e.products.some(
-        (p) =>
-          (p.name ?? "").toLowerCase().includes(q) ||
-          (p.brand ?? "").toLowerCase().includes(q) ||
-          (p.model ?? "").toLowerCase().includes(q) ||
-          (p.serialNumber ?? "").toLowerCase().includes(q) ||
-          (p.macAddress ?? "").toLowerCase().includes(q)
-      )
-    );
-  });
+  const filtered = (purchases ?? [])
+    .filter((e) => {
+      if (!search) return true;
+      const q = search.toLowerCase();
+      return (
+        (e.invoiceNumber ?? "").toLowerCase().includes(q) ||
+        (e.vendor?.name ?? "").toLowerCase().includes(q) ||
+        (e.addedBy?.name ?? "").toLowerCase().includes(q) ||
+        e.products.some(
+          (p) =>
+            (p.name ?? "").toLowerCase().includes(q) ||
+            (p.brand ?? "").toLowerCase().includes(q) ||
+            (p.model ?? "").toLowerCase().includes(q) ||
+            (p.serialNumber ?? "").toLowerCase().includes(q) ||
+            (p.macAddress ?? "").toLowerCase().includes(q)
+        )
+      );
+    })
+    .sort((a, b) => b.id - a.id);
 
   const totalProducts = (purchases ?? []).reduce((s, e) => s + e.products.length, 0);
   const totalPurchasesValue = (purchases ?? []).reduce(
