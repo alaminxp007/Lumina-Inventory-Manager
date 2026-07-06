@@ -1707,8 +1707,8 @@ export default function Assignments() {
 
       {/* ── Payment Dialog ── */}
       <Dialog open={!!payDialog?.open} onOpenChange={(open) => !open && setPayDialog(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md flex flex-col max-h-[92vh]">
+          <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center gap-2">
               <Banknote className="h-5 w-5 text-emerald-600" />
               Payment নেওয়া
@@ -1726,7 +1726,7 @@ export default function Assignments() {
               (!needsAcctFields || !amt || payDialog.accountNumber.trim().length > 0);
 
             return (
-              <div className="space-y-4">
+              <div className="space-y-4 overflow-y-auto flex-1 pr-1">
                 {/* Recipient & due */}
                 <div className="bg-muted/30 rounded-lg px-4 py-3 text-sm space-y-1">
                   <div className="flex justify-between">
@@ -1881,7 +1881,7 @@ export default function Assignments() {
               </div>
             );
           })()}
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
             <Button
               disabled={payCreate.isPending || (() => {
