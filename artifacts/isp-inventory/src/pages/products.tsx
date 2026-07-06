@@ -2065,11 +2065,11 @@ export default function Products() {
           size="sm"
           className="h-9 gap-1.5 text-xs whitespace-nowrap"
           onClick={() => setSortOrder((o) => o === "desc" ? "asc" : "desc")}
-          title={sortOrder === "desc" ? "নতুন উপরে (ক্লিক করুন পুরনো উপরে দেখতে)" : "পুরনো উপরে (ক্লিক করুন নতুন উপরে দেখতে)"}
+          title={sortOrder === "desc" ? "Newest first (click for oldest first)" : "Oldest first (click for newest first)"}
         >
           {sortOrder === "desc"
-            ? <><ArrowDown className="h-3.5 w-3.5" /> নতুন উপরে</>
-            : <><ArrowUp className="h-3.5 w-3.5" /> পুরনো উপরে</>}
+            ? <><ArrowDown className="h-3.5 w-3.5" /> Newest First</>
+            : <><ArrowUp className="h-3.5 w-3.5" /> Oldest First</>}
         </Button>
       </div>
 
