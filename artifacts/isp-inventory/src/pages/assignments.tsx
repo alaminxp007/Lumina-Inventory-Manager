@@ -75,6 +75,8 @@ async function createBulkAssignment(data: {
   walkinPhone?: string;
   walkinAddress?: string;
   employeeId: number;
+  agentId?: number | null;
+  agentCommission?: number | null;
   installDate: string;
   notes?: string | null;
 }) {
@@ -186,6 +188,7 @@ type FormState = {
   networkLocation: string;
   employeeId: string;
   agentId: string;
+  agentCommission: string;
   installDate: string;
   notes: string;
 };
@@ -197,6 +200,7 @@ function makeForm(): FormState {
     networkLocation: "",
     employeeId: "",
     agentId: "",
+    agentCommission: "",
     installDate: new Date().toISOString().split("T")[0],
     notes: "",
   };
@@ -670,6 +674,17 @@ export default function Assignments() {
     queryFn: fetchPayments,
   });
 
+  const { data: agentList } = useQuery({
+    queryKey: ["agents"],
+    queryFn: async () => {
+      const token = localStorage.getItem("isp_token");
+      const res = await fetch("/api/agents", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) return [];
+      return res.json() as Promise<Array<{ id: number; name: string; type: string; status: string }>>;
+    },
+  });
+  const activeAgents = (agentList ?? []).filter((a) => a.status === "active");
+
   const payCreate = useMutation({ mutationFn: createPayment });
   const payDelete = useMutation({ mutationFn: deletePayment });
 
@@ -808,6 +823,7 @@ export default function Assignments() {
         walkinAddress: form.recipientType === "walkin" ? form.walkinAddress.trim() || undefined : undefined,
         employeeId: Number(form.employeeId),
         agentId: form.agentId ? Number(form.agentId) : null,
+        agentCommission: form.agentId && form.agentCommission ? Number(form.agentCommission) : null,
         installDate: form.installDate,
         notes: form.notes || null,
       });
@@ -1668,7 +1684,41 @@ export default function Assignments() {
             </div>
 
             {/* Agent / Reseller (optional) */}
-            <AgentSelector value={form.agentId} onChange={(v) => setForm((f) => ({ ...f, agentId: v }))} />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Agent / Reseller (optional)</Label>
+                <Select
+                  value={form.agentId || "__none"}
+                  onValueChange={(v) => setForm((f) => ({ ...f, agentId: v === "__none" ? "" : v, agentCommission: "" }))}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="কোনো agent নেই" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">— কোনো agent নেই —</SelectItem>
+                    {activeAgents.map((a) => (
+                      <SelectItem key={a.id} value={String(a.id)}>
+                        {a.name}{a.type === "external" ? " (Reseller)" : " (Employee)"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {form.agentId && (
+                <div className="space-y-1">
+                  <Label className="text-xs">এই sale-এ commission (৳)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="যেমন: 500"
+                    value={form.agentCommission}
+                    onChange={(e) => setForm((f) => ({ ...f, agentCommission: e.target.value }))}
+                    className="h-9"
+                  />
+                </div>
+              )}
+            </div>
 
             <div className="space-y-1">
               <Label className="text-xs">Notes</Label>

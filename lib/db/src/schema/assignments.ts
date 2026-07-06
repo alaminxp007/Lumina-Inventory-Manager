@@ -22,6 +22,7 @@ export const assignmentsTable = pgTable("assignments", {
   metersAssigned: numeric("meters_assigned", { precision: 10, scale: 2 }),
   warrantyMonths: integer("warranty_months").notNull().default(0),
   warrantyExpiresOn: date("warranty_expires_on", { mode: "string" }),
+  agentCommission: numeric("agent_commission", { precision: 10, scale: 2 }),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

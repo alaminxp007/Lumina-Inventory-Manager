@@ -127,6 +127,8 @@ function formatRow(row: any) {
     metersAssigned: a.metersAssigned != null ? Number(a.metersAssigned) : null,
     warrantyMonths: a.warrantyMonths ?? 0,
     warrantyExpiresOn: a.warrantyExpiresOn ?? null,
+    agentId: a.agentId ?? null,
+    agentCommission: a.agentCommission != null ? Number(a.agentCommission) : null,
     notes: a.notes,
     createdAt: a.createdAt?.toISOString(),
   };
@@ -155,7 +157,7 @@ router.get("/assignments", async (req, res) => {
 
 // ─── POST /assignments — single (admin+) ─────────────────────────────────────
 router.post("/assignments", requireAdmin, async (req, res) => {
-  const { productId, clientId, walkinName, walkinPhone, employeeId, agentId, saleType, amount, installDate, notes, metersAssigned } = req.body;
+  const { productId, clientId, walkinName, walkinPhone, employeeId, agentId, agentCommission, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
     return res.status(400).json({ error: "productId, employeeId, and installDate are required" });
@@ -206,6 +208,7 @@ router.post("/assignments", requireAdmin, async (req, res) => {
         walkinPhone: walkinPhone || null,
         employeeId: Number(employeeId),
         agentId: agentId ? Number(agentId) : null,
+        agentCommission: agentCommission != null ? String(agentCommission) : null,
         saleType: saleType ?? "paid",
         amount: amount != null ? String(amount) : null,
         installDate,
@@ -263,7 +266,7 @@ router.post("/assignments", requireAdmin, async (req, res) => {
 
 // ─── POST /assignments/bulk — atomic multi-product (admin+) ───────────────────
 router.post("/assignments/bulk", requireAdmin, async (req, res) => {
-  const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, agentId, installDate, notes } = req.body as {
+  const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, agentId, agentCommission, installDate, notes } = req.body as {
     items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
     walkinName?: string;
@@ -271,6 +274,7 @@ router.post("/assignments/bulk", requireAdmin, async (req, res) => {
     walkinAddress?: string;
     employeeId: number;
     agentId?: number | null;
+    agentCommission?: number | null;
     installDate: string;
     notes?: string | null;
   };
@@ -341,11 +345,21 @@ router.post("/assignments/bulk", requireAdmin, async (req, res) => {
       })
     );
 
+    // Distribute agentCommission equally across items (rounded to 2 decimals; remainder on first item)
+    const commissionPerItem: (string | null)[] = items.map(() => null);
+    if (agentId && agentCommission != null && agentCommission > 0) {
+      const perItem = Math.floor((agentCommission / items.length) * 100) / 100;
+      const remainder = Math.round((agentCommission - perItem * items.length) * 100) / 100;
+      for (let i = 0; i < items.length; i++) {
+        commissionPerItem[i] = String(i === 0 ? perItem + remainder : perItem);
+      }
+    }
+
     // Insert all assignments
     const insertedAssignments = await tx
       .insert(assignmentsTable)
       .values(
-        items.map((item) => {
+        items.map((item, i) => {
           const wm = warrantyMap.get(item.productId) ?? 0;
           return {
             productId: item.productId,
@@ -355,6 +369,7 @@ router.post("/assignments/bulk", requireAdmin, async (req, res) => {
             walkinAddress: walkinAddress || null,
             employeeId: Number(employeeId),
             agentId: agentId ? Number(agentId) : null,
+            agentCommission: commissionPerItem[i],
             saleType: item.saleType,
             amount: item.saleType === "free" ? null : (item.amount != null ? String(item.amount) : null),
             installDate,

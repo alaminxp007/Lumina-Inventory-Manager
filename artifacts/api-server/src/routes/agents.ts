@@ -29,6 +29,7 @@ router.get("/agents", async (_req, res) => {
         id: assignmentsTable.id,
         agentId: assignmentsTable.agentId,
         amount: assignmentsTable.amount,
+        agentCommission: assignmentsTable.agentCommission,
         installDate: assignmentsTable.installDate,
         clientId: assignmentsTable.clientId,
         walkinName: assignmentsTable.walkinName,
@@ -42,7 +43,8 @@ router.get("/agents", async (_req, res) => {
     const sales = allSales.filter((s) => s.agentId === agent.id);
     const payments = allPayments.filter((p) => p.agentId === agent.id);
     const totalSales = sales.reduce((sum, s) => sum + Number(s.amount ?? 0), 0);
-    const totalCommission = sales.reduce((sum, s) => sum + calcCommission(agent, Number(s.amount ?? 0)), 0);
+    const totalCommission = sales.reduce((sum, s) =>
+      sum + (s.agentCommission != null ? Number(s.agentCommission) : calcCommission(agent, Number(s.amount ?? 0))), 0);
     const totalPaid = payments.reduce((sum, p) => sum + Number(p.commissionAmount), 0);
     return {
       ...formatAgent(agent),
@@ -103,6 +105,7 @@ router.get("/agents/:id", async (req, res) => {
         id: assignmentsTable.id,
         agentId: assignmentsTable.agentId,
         amount: assignmentsTable.amount,
+        agentCommission: assignmentsTable.agentCommission,
         installDate: assignmentsTable.installDate,
         clientId: assignmentsTable.clientId,
         walkinName: assignmentsTable.walkinName,
@@ -117,7 +120,8 @@ router.get("/agents/:id", async (req, res) => {
   ]);
 
   const totalSales = sales.reduce((sum, s) => sum + Number(s.amount ?? 0), 0);
-  const totalCommission = sales.reduce((sum, s) => sum + calcCommission(agent, Number(s.amount ?? 0)), 0);
+  const totalCommission = sales.reduce((sum, s) =>
+    sum + (s.agentCommission != null ? Number(s.agentCommission) : calcCommission(agent, Number(s.amount ?? 0))), 0);
   const totalPaid = payments.reduce((sum, p) => sum + Number(p.commissionAmount), 0);
 
   res.json({
@@ -130,7 +134,7 @@ router.get("/agents/:id", async (req, res) => {
     sales: sales.map((s) => ({
       ...s,
       amount: Number(s.amount ?? 0),
-      commission: Math.round(calcCommission(agent, Number(s.amount ?? 0)) * 100) / 100,
+      commission: Math.round((s.agentCommission != null ? Number(s.agentCommission) : calcCommission(agent, Number(s.amount ?? 0))) * 100) / 100,
     })),
     payments: payments.map(formatPayment),
   });
