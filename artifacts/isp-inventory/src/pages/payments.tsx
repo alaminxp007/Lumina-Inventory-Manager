@@ -1,18 +1,25 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useListEmployees, useListClients } from "@workspace/api-client-react";
+import { useListEmployees, useListClients, useListAssignments } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
   Banknote, Search, Trash2, TrendingUp, Wallet,
-  Smartphone, Building2, CalendarDays, User, Filter,
+  Smartphone, Building2, CalendarDays, User, Filter, Plus,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -36,6 +43,24 @@ interface Payment {
   createdAt: string;
 }
 
+type PayDialogState = {
+  open: boolean;
+  recipientName: string;
+  clientId: number | null;
+  walkinName: string;
+  walkinPhone: string;
+  employeeId: number;
+  installDate: string;
+  due: number;
+  amount: string;
+  discount: string;
+  method: PaymentMethod;
+  accountNumber: string;
+  transactionId: string;
+  notes: string;
+  receivedById: number | null;
+};
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fmtCurrency(n: number) {
@@ -54,6 +79,37 @@ function authFetch(url: string) {
 async function fetchPayments(): Promise<Payment[]> {
   const res = await authFetch("/api/payments");
   if (!res.ok) throw new Error("Failed to fetch payments");
+  return res.json();
+}
+
+async function createPayment(data: {
+  clientId?: number | null;
+  walkinName?: string;
+  walkinPhone?: string;
+  employeeId: number;
+  installDate: string;
+  amount: number;
+  discount?: number;
+  method: PaymentMethod;
+  accountNumber?: string;
+  transactionId?: string;
+  notes?: string;
+  receivedById?: number | null;
+}) {
+  const token = localStorage.getItem("isp_token");
+  const res = await fetch("/api/payments", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(data),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Request failed" }));
+    throw err;
+  }
   return res.json();
 }
 
@@ -130,6 +186,13 @@ function SummaryCard({
   );
 }
 
+// ── Group key helper ──────────────────────────────────────────────────────────
+
+function recipientKey(clientId: number | null | undefined, walkinPhone: string | null | undefined, walkinName: string | null | undefined) {
+  if (clientId) return `client:${clientId}`;
+  return `walkin:${walkinPhone || walkinName || ""}`;
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function PaymentsPage() {
@@ -143,9 +206,40 @@ export default function PaymentsPage() {
   });
   const { data: employees = [] } = useListEmployees();
   const { data: clients = [] } = useListClients();
+  const { data: assignments = [] } = useListAssignments({} as any);
 
-  const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e.name])), [employees]);
-  const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c.name])), [clients]);
+  const empMap    = useMemo(() => new Map(employees.map((e) => [e.id, e.name])),    [employees]);
+  const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c.name])),      [clients]);
+  const clientPppoeMap = useMemo(() => new Map(clients.map((c) => [c.id, (c as any).pppoeId as string | undefined])), [clients]);
+
+  // ── Due calculations ──────────────────────────────────────────────────────
+  // Total owed per recipient group (from assignments)
+  const assignmentTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of assignments as any[]) {
+      if (a.saleType !== "paid" || !a.amount) continue;
+      const key = recipientKey(a.clientId ?? null, a.walkinPhone ?? null, a.walkinName ?? null);
+      map.set(key, (map.get(key) ?? 0) + Number(a.amount));
+    }
+    return map;
+  }, [assignments]);
+
+  // Total paid per recipient group (from ALL payments, unfiltered)
+  const paymentTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of payments) {
+      const key = recipientKey(p.clientId, p.walkinPhone, p.walkinName);
+      map.set(key, (map.get(key) ?? 0) + Number(p.amount ?? 0) + Number(p.discount ?? 0));
+    }
+    return map;
+  }, [payments]);
+
+  function getDue(clientId: number | null, walkinPhone: string | null, walkinName: string | null) {
+    const key = recipientKey(clientId, walkinPhone, walkinName);
+    const owed = assignmentTotals.get(key) ?? 0;
+    const paid = paymentTotals.get(key) ?? 0;
+    return Math.max(0, owed - paid);
+  }
 
   // ── Filters ──────────────────────────────────────────────────────────────
   const [search, setSearch] = useState("");
@@ -154,10 +248,13 @@ export default function PaymentsPage() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [payDialog, setPayDialog] = useState<PayDialogState | null>(null);
 
   const canDelete = user?.role === "super_admin" || user?.role === "admin";
+  const canCreate = user?.role === "super_admin" || user?.role === "admin" || user?.role === "employee";
+  const isSuperAdmin = user?.role === "super_admin";
 
-  // ── Delete ────────────────────────────────────────────────────────────────
+  // ── Mutations ────────────────────────────────────────────────────────────
   const deleteMut = useMutation({
     mutationFn: deletePayment,
     onSuccess: () => {
@@ -170,6 +267,19 @@ export default function PaymentsPage() {
     },
   });
 
+  const payCreate = useMutation({
+    mutationFn: createPayment,
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ["/api/payments"] });
+      const total = (vars.amount ?? 0) + (vars.discount ?? 0);
+      toast({ title: `${fmtCurrency(total)} credited ✓` });
+      setPayDialog(null);
+    },
+    onError: (e: any) => {
+      toast({ title: e?.error || "Error saving payment", variant: "destructive" });
+    },
+  });
+
   // ── Filtering logic ───────────────────────────────────────────────────────
   const filtered = useMemo(() => {
     const range = datePreset === "all" && (customFrom || customTo)
@@ -178,12 +288,9 @@ export default function PaymentsPage() {
 
     return payments
       .filter((p) => {
-        // method
         if (methodFilter !== "all" && p.method !== methodFilter) return false;
-        // date
         if (range.from && p.installDate < range.from) return false;
         if (range.to   && p.installDate > range.to)   return false;
-        // search
         if (search) {
           const q = search.toLowerCase();
           const recipientName = p.clientId
@@ -236,6 +343,12 @@ export default function PaymentsPage() {
     { key: "bank",  label: "Bank" },
   ];
 
+  // ── Grid column template ──────────────────────────────────────────────────
+  // Recipient | Date | Method | Amount | Due | Pay | [Delete]
+  const gridCols = canDelete
+    ? "grid-cols-[1fr_auto_auto_auto_auto_auto_auto]"
+    : "grid-cols-[1fr_auto_auto_auto_auto_auto]";
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
@@ -284,7 +397,6 @@ export default function PaymentsPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
-        {/* Date presets */}
         <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground ml-1 shrink-0" />
           {PRESETS.map((p) => (
@@ -301,29 +413,16 @@ export default function PaymentsPage() {
             </button>
           ))}
         </div>
-
-        {/* Custom date range */}
         <div className="flex items-center gap-1.5">
-          <Input
-            type="date"
-            className="h-8 text-xs w-36"
-            value={customFrom}
-            onChange={(e) => { setCustomFrom(e.target.value); setDatePreset("all"); }}
-            placeholder="From"
-          />
+          <Input type="date" className="h-8 text-xs w-36" value={customFrom}
+            onChange={(e) => { setCustomFrom(e.target.value); setDatePreset("all"); }} />
           <span className="text-muted-foreground text-xs">–</span>
-          <Input
-            type="date"
-            className="h-8 text-xs w-36"
-            value={customTo}
-            onChange={(e) => { setCustomTo(e.target.value); setDatePreset("all"); }}
-            placeholder="To"
-          />
+          <Input type="date" className="h-8 text-xs w-36" value={customTo}
+            onChange={(e) => { setCustomTo(e.target.value); setDatePreset("all"); }} />
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
-        {/* Method filter */}
         <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
           <Filter className="h-3.5 w-3.5 text-muted-foreground ml-1 shrink-0" />
           {METHODS.map((m) => (
@@ -340,27 +439,23 @@ export default function PaymentsPage() {
             </button>
           ))}
         </div>
-
-        {/* Search */}
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-          <Input
-            className="h-8 pl-9 text-xs"
-            placeholder="Search name, notes, TXN ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <Input className="h-8 pl-9 text-xs" placeholder="Search name, notes, TXN ID..."
+            value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       </div>
 
       {/* Table */}
       <div className="rounded-xl border overflow-hidden">
-        {/* Table header */}
-        <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2 px-4 py-2.5 bg-muted/60 border-b text-xs font-semibold text-muted-foreground">
+        {/* Header */}
+        <div className={`grid ${gridCols} gap-2 px-4 py-2.5 bg-muted/60 border-b text-xs font-semibold text-muted-foreground`}>
           <span>Recipient</span>
-          <span className="w-28 text-right">Date</span>
+          <span className="w-24 text-right">Date</span>
           <span className="w-24 text-center">Method</span>
-          <span className="w-28 text-right">Amount</span>
+          <span className="w-24 text-right">Amount</span>
+          <span className="w-24 text-right">Due</span>
+          {canCreate && <span className="w-20" />}
           {canDelete && <span className="w-8" />}
         </div>
 
@@ -374,14 +469,16 @@ export default function PaymentsPage() {
               const recipientName = p.clientId
                 ? (clientMap.get(p.clientId) ?? `Client #${p.clientId}`)
                 : (p.walkinName ?? "—");
-              const isWalkin = !p.clientId;
+              const isWalkin     = !p.clientId;
               const receiverName = p.receivedById ? (empMap.get(p.receivedById) ?? null) : null;
-              const credited = p.amount + (p.discount ?? 0);
+              const credited     = Number(p.amount ?? 0) + Number(p.discount ?? 0);
+              const currentDue   = getDue(p.clientId, p.walkinPhone, p.walkinName);
+              const pppoeId      = p.clientId ? clientPppoeMap.get(p.clientId) : undefined;
 
               return (
                 <div
                   key={p.id}
-                  className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2 px-4 py-3 items-center hover:bg-muted/30 transition-colors text-sm"
+                  className={`grid ${gridCols} gap-2 px-4 py-3 items-center hover:bg-muted/30 transition-colors text-sm`}
                 >
                   {/* Recipient */}
                   <div className="min-w-0">
@@ -393,6 +490,9 @@ export default function PaymentsPage() {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                      {pppoeId && (
+                        <span className="text-xs font-mono text-primary">{pppoeId}</span>
+                      )}
                       {receiverName && (
                         <span className="text-xs text-muted-foreground">Received by: <span className="text-foreground">{receiverName}</span></span>
                       )}
@@ -409,7 +509,7 @@ export default function PaymentsPage() {
                   </div>
 
                   {/* Date */}
-                  <div className="w-28 text-right text-xs text-muted-foreground whitespace-nowrap">
+                  <div className="w-24 text-right text-xs text-muted-foreground whitespace-nowrap">
                     {fmtDate(p.installDate)}
                   </div>
 
@@ -422,14 +522,54 @@ export default function PaymentsPage() {
                   </div>
 
                   {/* Amount */}
-                  <div className="w-28 text-right">
-                    <div className="font-semibold text-emerald-700">{fmtCurrency(p.amount)}</div>
-                    {(p.discount ?? 0) > 0 && (
+                  <div className="w-24 text-right">
+                    <div className="font-semibold text-emerald-700">{fmtCurrency(Number(p.amount ?? 0))}</div>
+                    {(Number(p.discount ?? 0)) > 0 && (
                       <div className="text-[11px] text-muted-foreground">
-                        +{fmtCurrency(p.discount)} disc · Total {fmtCurrency(credited)}
+                        +{fmtCurrency(Number(p.discount))} disc · {fmtCurrency(credited)}
                       </div>
                     )}
                   </div>
+
+                  {/* Due */}
+                  <div className="w-24 text-right">
+                    {currentDue > 0 ? (
+                      <span className="text-sm font-semibold text-red-600">{fmtCurrency(currentDue)}</span>
+                    ) : (
+                      <span className="text-xs text-emerald-600 font-medium">✓ Paid</span>
+                    )}
+                  </div>
+
+                  {/* Pay button */}
+                  {canCreate && (
+                    <div className="w-20 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant={currentDue > 0 ? "default" : "outline"}
+                        className="h-7 px-2 text-xs gap-1"
+                        onClick={() => setPayDialog({
+                          open: true,
+                          recipientName,
+                          clientId: p.clientId,
+                          walkinName: p.walkinName ?? "",
+                          walkinPhone: p.walkinPhone ?? "",
+                          employeeId: p.employeeId,
+                          installDate: new Date().toISOString().slice(0, 10),
+                          due: currentDue,
+                          amount: currentDue > 0 ? String(currentDue) : "",
+                          discount: "",
+                          method: "cash",
+                          accountNumber: "",
+                          transactionId: "",
+                          notes: "",
+                          receivedById: user?.id ?? null,
+                        })}
+                      >
+                        <Plus className="h-3 w-3" />
+                        {currentDue > 0 ? "Pay" : "Add"}
+                      </Button>
+                    </div>
+                  )}
 
                   {/* Delete */}
                   {canDelete && (
@@ -450,15 +590,242 @@ export default function PaymentsPage() {
 
         {/* Footer total */}
         {filtered.length > 0 && (
-          <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2 px-4 py-2.5 bg-muted/40 border-t text-xs font-semibold">
+          <div className={`grid ${gridCols} gap-2 px-4 py-2.5 bg-muted/40 border-t text-xs font-semibold`}>
             <span className="text-muted-foreground">{filtered.length} transactions</span>
-            <span className="w-28" />
+            <span className="w-24" />
             <span className="w-24 text-center text-muted-foreground">Total</span>
-            <span className="w-28 text-right text-emerald-700">{fmtCurrency(stats.total - stats.discounts)}</span>
+            <span className="w-24 text-right text-emerald-700">{fmtCurrency(stats.total - stats.discounts)}</span>
+            <span className="w-24" />
+            {canCreate && <span className="w-20" />}
             {canDelete && <span className="w-8" />}
           </div>
         )}
       </div>
+
+      {/* ── Payment Dialog ── */}
+      <Dialog open={!!payDialog?.open} onOpenChange={(open) => !open && setPayDialog(null)}>
+        <DialogContent className="max-w-md flex flex-col max-h-[92vh]">
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              <Banknote className="h-5 w-5 text-emerald-600" />
+              Payment নেওয়া
+            </DialogTitle>
+          </DialogHeader>
+          {payDialog && (() => {
+            const amt = Number(payDialog.amount) || 0;
+            const disc = Number(payDialog.discount) || 0;
+            const totalCredited = amt + disc;
+            const newDue = Math.max(0, payDialog.due - totalCredited);
+            const isFullyPaid = newDue === 0 && totalCredited > 0;
+            const needsAcctFields = payDialog.method !== "cash";
+            const canSave = (amt > 0 || disc > 0) &&
+              (!needsAcctFields || !amt || payDialog.accountNumber.trim().length > 0) &&
+              !!payDialog.receivedById;
+
+            return (
+              <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+                {/* Recipient & due */}
+                <div className="bg-muted/30 rounded-lg px-4 py-3 text-sm space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Recipient</span>
+                    <span className="font-medium">{payDialog.recipientName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Remaining due</span>
+                    <span className={`font-semibold ${payDialog.due > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                      {payDialog.due > 0 ? fmtCurrency(payDialog.due) : "✓ No due"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Amount */}
+                <div className="space-y-1.5">
+                  <Label>Amount *</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
+                    <Input
+                      type="number" min={1} step={1} className="pl-8"
+                      value={payDialog.amount}
+                      onChange={(e) => setPayDialog((d) => d ? { ...d, amount: e.target.value } : d)}
+                      placeholder="0"
+                    />
+                  </div>
+                  {payDialog.due > 0 && (
+                    <button type="button" className="text-xs text-blue-600 hover:underline"
+                      onClick={() => setPayDialog((d) => d ? { ...d, amount: String(payDialog.due) } : d)}>
+                      Full due ({fmtCurrency(payDialog.due)})
+                    </button>
+                  )}
+                </div>
+
+                {/* Discount — super_admin only */}
+                {isSuperAdmin && (
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1.5">
+                      Discount
+                      <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">Super Admin</span>
+                    </Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">৳</span>
+                      <Input
+                        type="number" min={0} step={1} className="pl-8"
+                        value={payDialog.discount}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, discount: e.target.value } : d)}
+                        placeholder="0"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Discount + Amount একসাথে due থেকে কাটা হবে</p>
+                  </div>
+                )}
+
+                {/* Payment Method */}
+                <div className="space-y-1.5">
+                  <Label>Payment Method *</Label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(["cash", "bkash", "nagad", "bank"] as PaymentMethod[]).map((m) => (
+                      <button key={m} type="button"
+                        onClick={() => setPayDialog((d) => d ? { ...d, method: m, accountNumber: "", transactionId: "" } : d)}
+                        className={`py-2 rounded-lg border text-xs font-medium transition-colors ${
+                          payDialog.method === m
+                            ? "bg-blue-50 border-blue-400 text-blue-700"
+                            : "border-border text-muted-foreground hover:bg-muted"
+                        }`}>
+                        {METHOD_LABEL[m]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Account + TXN (non-cash) */}
+                {needsAcctFields && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label>Account Number *</Label>
+                      <Input
+                        placeholder={payDialog.method === "bank" ? "Bank account / routing number" : `${METHOD_LABEL[payDialog.method]} account number`}
+                        value={payDialog.accountNumber}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, accountNumber: e.target.value } : d)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Transaction ID (optional)</Label>
+                      <Input
+                        placeholder="TXN / reference number"
+                        value={payDialog.transactionId}
+                        onChange={(e) => setPayDialog((d) => d ? { ...d, transactionId: e.target.value } : d)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Received by */}
+                <div className="space-y-1.5">
+                  <Label>Received by <span className="text-destructive">*</span></Label>
+                  <Select
+                    value={payDialog.receivedById != null ? String(payDialog.receivedById) : ""}
+                    onValueChange={(v) => setPayDialog((d) => d ? { ...d, receivedById: v ? Number(v) : null } : d)}
+                  >
+                    <SelectTrigger className="h-8 text-sm">
+                      <SelectValue placeholder="কে payment নিয়েছে..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {employees.map((emp) => (
+                        <SelectItem key={emp.id} value={String(emp.id)}>
+                          {emp.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Date */}
+                <div className="space-y-1.5">
+                  <Label>Payment Date *</Label>
+                  <Input
+                    type="date"
+                    value={payDialog.installDate}
+                    onChange={(e) => setPayDialog((d) => d ? { ...d, installDate: e.target.value } : d)}
+                    className="h-9"
+                  />
+                </div>
+
+                {/* Notes */}
+                <div className="space-y-1.5">
+                  <Label>Notes (optional)</Label>
+                  <Textarea rows={2} placeholder="বিশেষ কোনো তথ্য..."
+                    value={payDialog.notes}
+                    onChange={(e) => setPayDialog((d) => d ? { ...d, notes: e.target.value } : d)}
+                  />
+                </div>
+
+                {/* Summary */}
+                {(amt > 0 || disc > 0) && (
+                  <div className={`rounded-lg border px-4 py-3 text-sm space-y-1.5 ${isFullyPaid ? "bg-emerald-50 border-emerald-200" : "bg-blue-50 border-blue-200"}`}>
+                    <p className={`text-xs font-semibold mb-1 ${isFullyPaid ? "text-emerald-700" : "text-blue-700"}`}>
+                      Payment Summary
+                    </p>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Cash / Transfer amount</span>
+                      <span className="font-medium">{fmtCurrency(amt)}</span>
+                    </div>
+                    {disc > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-amber-700">Discount</span>
+                        <span className="font-medium text-amber-700">+ {fmtCurrency(disc)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-xs border-t pt-1.5 mt-0.5">
+                      <span className="font-medium">Total credited</span>
+                      <span className="font-semibold">{fmtCurrency(totalCredited)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Due after this payment</span>
+                      <span className={`font-semibold ${isFullyPaid ? "text-emerald-600" : "text-red-600"}`}>
+                        {isFullyPaid ? "✓ Fully Paid" : fmtCurrency(newDue)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+          <DialogFooter className="shrink-0">
+            <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
+            <Button
+              disabled={payCreate.isPending || !payDialog || (() => {
+                if (!payDialog) return true;
+                const a = Number(payDialog.amount) || 0;
+                const d = Number(payDialog.discount) || 0;
+                if (a <= 0 && d <= 0) return true;
+                if (a > 0 && payDialog.method !== "cash" && !payDialog.accountNumber.trim()) return true;
+                if (!payDialog.receivedById) return true;
+                return false;
+              })()}
+              onClick={async () => {
+                if (!payDialog) return;
+                const amt  = Number(payDialog.amount) || 0;
+                const disc = Number(payDialog.discount) || 0;
+                await payCreate.mutateAsync({
+                  clientId: payDialog.clientId,
+                  walkinName: payDialog.walkinName || undefined,
+                  walkinPhone: payDialog.walkinPhone || undefined,
+                  employeeId: payDialog.employeeId,
+                  installDate: payDialog.installDate,
+                  amount: amt,
+                  discount: disc > 0 ? disc : undefined,
+                  method: payDialog.method,
+                  accountNumber: payDialog.accountNumber.trim() || undefined,
+                  transactionId: payDialog.transactionId.trim() || undefined,
+                  notes: payDialog.notes || undefined,
+                  receivedById: payDialog.receivedById ?? undefined,
+                });
+              }}
+            >
+              {payCreate.isPending ? "Saving..." : "Save Payment"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete confirm */}
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
