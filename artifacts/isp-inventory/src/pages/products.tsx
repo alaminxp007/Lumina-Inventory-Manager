@@ -29,6 +29,7 @@ import {
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
   BarChart2, Pencil, Check, Loader2, Printer, Wand2,
+  ArrowUpDown, ArrowUp, ArrowDown,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1844,6 +1845,7 @@ export default function Products() {
   const [dialog, setDialog] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
 
   // Form state
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -2020,7 +2022,7 @@ export default function Products() {
         )
       );
     })
-    .sort((a, b) => b.id - a.id);
+    .sort((a, b) => sortOrder === "desc" ? b.id - a.id : a.id - b.id);
 
   const totalProducts = (purchases ?? []).reduce((s, e) => s + e.products.length, 0);
   const totalPurchasesValue = (purchases ?? []).reduce(
@@ -2051,11 +2053,24 @@ export default function Products() {
         )}
       </div>
 
-      {/* Search */}
-      <div className="relative w-72">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search by invoice, vendor, product, serial..." className="pl-9"
-          value={search} onChange={(e) => setSearch(e.target.value)} />
+      {/* Search + Sort */}
+      <div className="flex items-center gap-2">
+        <div className="relative w-72">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search by invoice, vendor, product, serial..." className="pl-9"
+            value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 gap-1.5 text-xs whitespace-nowrap"
+          onClick={() => setSortOrder((o) => o === "desc" ? "asc" : "desc")}
+          title={sortOrder === "desc" ? "নতুন উপরে (ক্লিক করুন পুরনো উপরে দেখতে)" : "পুরনো উপরে (ক্লিক করুন নতুন উপরে দেখতে)"}
+        >
+          {sortOrder === "desc"
+            ? <><ArrowDown className="h-3.5 w-3.5" /> নতুন উপরে</>
+            : <><ArrowUp className="h-3.5 w-3.5" /> পুরনো উপরে</>}
+        </Button>
       </div>
 
       {/* Summary panels — side by side */}
