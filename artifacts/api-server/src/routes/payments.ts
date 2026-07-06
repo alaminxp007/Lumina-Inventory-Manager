@@ -29,6 +29,7 @@ router.get("/payments", requireAuth, async (req, res) => {
   res.json(rows.map((p) => ({
     ...p,
     amount: Number(p.amount),
+    discount: Number(p.discount ?? 0),
   })));
 });
 
