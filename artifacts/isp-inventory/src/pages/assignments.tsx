@@ -256,7 +256,15 @@ function ProductSelector({
     setCommonSub("all");
   }
 
-  const inStock = products.filter((p) => p.status === "in_stock");
+  const inStock = products.filter((p) => {
+    if (p.status !== "in_stock") return false;
+    // Exclude fiber drums with no meters remaining
+    if (p.unit === "meter" || p.category === "fiber") {
+      const rem = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
+      if (rem <= 0) return false;
+    }
+    return true;
+  });
 
   // top-level cats, optionally restricted by type
   const allTopCats = categories.filter((c) => c.parentId == null);
