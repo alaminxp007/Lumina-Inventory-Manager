@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { agentsTable, agentPaymentsTable, assignmentsTable, clientsTable } from "@workspace/db";
+import { agentsTable, agentPaymentsTable, assignmentsTable, clientsTable, productsTable } from "@workspace/db";
 import { eq, isNotNull, and } from "drizzle-orm";
 
 const router = Router();
@@ -113,8 +113,12 @@ router.get("/agents/:id", async (req, res) => {
         status: assignmentsTable.status,
         saleType: assignmentsTable.saleType,
         createdAt: assignmentsTable.createdAt,
+        productName:  productsTable.name,
+        productBrand: productsTable.brand,
+        productModel: productsTable.model,
       })
       .from(assignmentsTable)
+      .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
       .where(and(eq(assignmentsTable.agentId, id), eq(assignmentsTable.saleType, "paid"), eq(assignmentsTable.status, "active"))),
     db.select().from(agentPaymentsTable).where(eq(agentPaymentsTable.agentId, id)).orderBy(agentPaymentsTable.createdAt),
   ]);

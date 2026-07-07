@@ -89,6 +89,9 @@ type AgentSale = {
   clientId: number | null;
   walkinName: string | null;
   walkinPhone: string | null;
+  productName: string | null;
+  productBrand: string | null;
+  productModel: string | null;
 };
 
 type AgentPayment = {
@@ -499,20 +502,29 @@ export default function AgentsPage() {
                             <p className="text-xs text-muted-foreground">No sales yet</p>
                           ) : (
                             <div className="space-y-1 max-h-48 overflow-y-auto">
-                              {expandDetail.sales.map((s) => (
-                                <div key={s.id} className="flex items-center justify-between text-sm bg-background rounded px-3 py-1.5 border">
-                                  <div>
-                                    <span className="font-medium">
-                                      {s.clientId ? `Client #${s.clientId}` : s.walkinName ?? "Walk-in"}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground ml-2">{s.installDate}</span>
+                              {expandDetail.sales.map((s) => {
+                                const productLabel = [s.productBrand, s.productName, s.productModel]
+                                  .filter(Boolean).join(" ") || null;
+                                return (
+                                  <div key={s.id} className="flex items-start justify-between text-sm bg-background rounded px-3 py-2 border gap-2">
+                                    <div className="min-w-0">
+                                      <span className="font-medium block truncate">
+                                        {s.clientId ? `Client #${s.clientId}` : s.walkinName ?? "Walk-in"}
+                                      </span>
+                                      {productLabel && (
+                                        <span className="text-xs text-primary/80 font-medium block truncate">
+                                          📦 {productLabel}
+                                        </span>
+                                      )}
+                                      <span className="text-xs text-muted-foreground">{s.installDate}</span>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      <div className="text-xs text-muted-foreground">{fmt(s.amount)}</div>
+                                      <div className="text-xs font-semibold text-primary">+{fmt(s.commission)}</div>
+                                    </div>
                                   </div>
-                                  <div className="text-right">
-                                    <div className="text-xs text-muted-foreground">{fmt(s.amount)}</div>
-                                    <div className="text-xs font-semibold text-primary">+{fmt(s.commission)}</div>
-                                  </div>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
                         </div>
