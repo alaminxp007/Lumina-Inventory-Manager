@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { RoleBadge } from "@/components/role-badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useListEmployees, useListClients, useListAssignments } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -210,6 +211,7 @@ export default function PaymentsPage() {
   const { data: assignments = [] } = useListAssignments({} as any);
 
   const empMap    = useMemo(() => new Map(employees.map((e) => [e.id, e.name])),    [employees]);
+  const empRoleMap = useMemo(() => new Map(employees.map((e) => [e.id, (e as any).role as string | undefined])), [employees]);
   const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c.name])),      [clients]);
   const clientPppoeMap = useMemo(() => new Map(clients.map((c) => [c.id, (c as any).pppoeId as string | undefined])), [clients]);
 
@@ -273,7 +275,7 @@ export default function PaymentsPage() {
     type DueGroup = {
       key: string; installDate: string;
       recipientName: string; recipientSub: string;
-      employeeName: string; employeeId: number;
+      employeeName: string; employeeRole: string | undefined; employeeId: number;
       clientId: number | null; walkinName: string; walkinPhone: string;
       isWalkin: boolean; total: number; paid: number; due: number;
     };
@@ -292,6 +294,7 @@ export default function PaymentsPage() {
             ? (a.walkinPhone ?? "")
             : ((a.client as any)?.pppoeId ?? a.client?.connectionId ?? ""),
           employeeName: a.employee?.name ?? "—",
+          employeeRole: (a.employee as any)?.role as string | undefined,
           employeeId: a.employeeId,
           clientId: a.clientId ?? null,
           walkinName: a.walkinName ?? "", walkinPhone: a.walkinPhone ?? "",
@@ -517,7 +520,10 @@ export default function PaymentsPage() {
                           )}
                         </div>
                         {/* Employee */}
-                        <div className="w-28 text-right text-xs text-muted-foreground truncate">{g.employeeName}</div>
+                        <div className="w-32 flex flex-col items-end gap-0.5">
+                          <span className="text-xs text-muted-foreground truncate max-w-full">{g.employeeName}</span>
+                          <RoleBadge role={g.employeeRole} />
+                        </div>
                         {/* Date */}
                         <div className="w-24 text-right text-xs text-muted-foreground whitespace-nowrap">{fmtDate(g.installDate)}</div>
                         {/* Total */}
@@ -725,7 +731,10 @@ export default function PaymentsPage() {
                         <span className="text-xs font-mono text-primary">{pppoeId}</span>
                       )}
                       {receiverName && (
-                        <span className="text-xs text-muted-foreground">Received by: <span className="text-foreground">{receiverName}</span></span>
+                        <span className="text-xs text-muted-foreground inline-flex items-center gap-1 flex-wrap">
+                          Received by: <span className="text-foreground">{receiverName}</span>
+                          <RoleBadge role={p.receivedById ? empRoleMap.get(p.receivedById) : undefined} />
+                        </span>
                       )}
                       {p.accountNumber && (
                         <span className="text-xs text-muted-foreground font-mono">{p.accountNumber}</span>

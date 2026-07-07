@@ -17,6 +17,7 @@ import {
   UserCheck, Gift, Wifi, Server,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleBadge } from "@/components/role-badge";
 import { cn } from "@/lib/utils";
 
 /* ─── helpers ──────────────────────────────────────────────── */
@@ -601,8 +602,9 @@ export default function Dashboard() {
                       </td>
 
                       {/* Assigned by */}
-                      <td className="px-4 py-3 text-sm text-muted-foreground hidden md:table-cell">
-                        {a.employee?.name ?? "—"}
+                      <td className="px-4 py-3 hidden md:table-cell">
+                        <div className="text-sm text-muted-foreground">{a.employee?.name ?? "—"}</div>
+                        <RoleBadge role={(a.employee as any)?.role} />
                       </td>
 
                       {/* Type */}

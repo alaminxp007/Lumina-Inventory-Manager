@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { RoleBadge } from "@/components/role-badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -1092,6 +1093,7 @@ export default function Assignments() {
         recipientSub: isWalkin ? (a.walkinPhone ?? "") : isInternal ? "" : ((a.client as any)?.pppoeId ?? a.client?.connectionId ?? ""),
         recipientAddress: isWalkin ? ((a as any).walkinAddress ?? "") : "",
         employeeName: a.employee?.name ?? "—",
+        employeeRole: (a.employee as any)?.role ?? null,
         employeeId: a.employeeId,
         clientId: a.clientId ?? null,
         walkinName: a.walkinName ?? "",
@@ -1336,8 +1338,9 @@ export default function Assignments() {
                   </span>
 
                   {/* Employee */}
-                  <span className="text-sm text-muted-foreground shrink-0 w-28 text-right truncate">
-                    {group.employeeName}
+                  <span className="shrink-0 w-36 flex flex-col items-end gap-0.5">
+                    <span className="text-sm text-muted-foreground truncate max-w-full">{group.employeeName}</span>
+                    <RoleBadge role={group.employeeRole} />
                   </span>
 
                   {/* Total / Due */}
