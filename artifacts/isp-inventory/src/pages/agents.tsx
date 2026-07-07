@@ -58,14 +58,17 @@ function fmt(n: number) {
 }
 
 function currentPeriod() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 }
 
 function periodLabel(p: string) {
-  const [y, m] = p.split("-");
-  const months = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্ট", "অক্টো", "নভে", "ডিসে"];
-  return `${months[Number(m) - 1]} ${y}`;
+  // Handle both YYYY-MM and YYYY-MM-DD formats
+  if (!p) return p;
+  const date = new Date(p.length === 7 ? p + "-01" : p);
+  if (isNaN(date.getTime())) return p;
+  return p.length === 7
+    ? date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+    : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
 type Agent = {
@@ -749,7 +752,7 @@ export default function AgentsPage() {
               <div className="space-y-1.5">
                 <Label>Period</Label>
                 <Input
-                  type="month"
+                  type="date"
                   value={payForm.period}
                   onChange={(e) => setPayForm((f) => ({ ...f, period: e.target.value }))}
                 />
