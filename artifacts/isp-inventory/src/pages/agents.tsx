@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -417,9 +417,8 @@ export default function AgentsPage() {
               </TableHeader>
               <TableBody>
                 {agents.map((agent) => (
-                  <>
+                  <React.Fragment key={agent.id}>
                     <TableRow
-                      key={agent.id}
                       className="cursor-pointer hover:bg-muted/40"
                       onClick={() => handleExpand(agent)}
                     >
@@ -582,7 +581,7 @@ export default function AgentsPage() {
                         </TableCell>
                       </TableRow>
                     )}
-                  </>
+                  </React.Fragment>
                 ))}
               </TableBody>
             </Table>
