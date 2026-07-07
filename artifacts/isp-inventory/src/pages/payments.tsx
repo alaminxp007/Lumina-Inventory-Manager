@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Banknote, Search, Trash2, TrendingUp, Wallet,
-  Smartphone, Building2, CalendarDays, User, Filter, Plus,
+  Smartphone, Building2, CalendarDays, User, Filter, Plus, AlertCircle,
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -254,6 +255,71 @@ export default function PaymentsPage() {
   const canCreate = user?.role === "super_admin" || user?.role === "admin" || user?.role === "employee";
   const isSuperAdmin = user?.role === "super_admin";
 
+  // ── Outstanding Dues (from assignments) ───────────────────────────────────
+  const [dueSearch, setDueSearch] = useState("");
+
+  const dueGroups = useMemo(() => {
+    // Payment totals per group key (installDate|recipientKey|employeeId)
+    const payByGroup = new Map<string, number>();
+    for (const p of payments) {
+      const rKey = p.clientId
+        ? `client:${p.clientId}`
+        : `walkin:${p.walkinName ?? ""}:${p.walkinPhone ?? ""}`;
+      const gKey = `${p.installDate}|${rKey}|${p.employeeId}`;
+      payByGroup.set(gKey, (payByGroup.get(gKey) ?? 0) + Number(p.amount ?? 0) + Number(p.discount ?? 0));
+    }
+
+    // Aggregate assignment totals per group (same key as assignments page)
+    type DueGroup = {
+      key: string; installDate: string;
+      recipientName: string; recipientSub: string;
+      employeeName: string; employeeId: number;
+      clientId: number | null; walkinName: string; walkinPhone: string;
+      isWalkin: boolean; total: number; paid: number; due: number;
+    };
+    const groupMap = new Map<string, DueGroup>();
+    for (const a of assignments as any[]) {
+      const isInternal = !a.clientId && (a.walkinName ?? "").startsWith("[Internal]");
+      if (isInternal || a.saleType !== "paid" || !a.amount) continue;
+      const iw = !a.clientId && !!a.walkinName;
+      const rKey = iw ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}` : `client:${a.clientId}`;
+      const gKey = `${a.installDate}|${rKey}|${a.employeeId}`;
+      if (!groupMap.has(gKey)) {
+        groupMap.set(gKey, {
+          key: gKey, installDate: a.installDate ?? "",
+          recipientName: a.client?.name ?? a.walkinName ?? "—",
+          recipientSub: iw
+            ? (a.walkinPhone ?? "")
+            : ((a.client as any)?.pppoeId ?? a.client?.connectionId ?? ""),
+          employeeName: a.employee?.name ?? "—",
+          employeeId: a.employeeId,
+          clientId: a.clientId ?? null,
+          walkinName: a.walkinName ?? "", walkinPhone: a.walkinPhone ?? "",
+          isWalkin: iw, total: 0, paid: payByGroup.get(gKey) ?? 0, due: 0,
+        });
+      }
+      groupMap.get(gKey)!.total += Number(a.amount);
+    }
+    return Array.from(groupMap.values())
+      .map((g) => ({ ...g, due: Math.max(0, g.total - g.paid) }))
+      .filter((g) => g.due > 0)
+      .sort((a, b) => b.due - a.due);
+  }, [assignments, payments]);
+
+  const totalOutstandingDue = useMemo(() =>
+    dueGroups.reduce((s, g) => s + g.due, 0), [dueGroups]);
+
+  const filteredDueGroups = useMemo(() => {
+    if (!dueSearch) return dueGroups;
+    const q = dueSearch.toLowerCase();
+    return dueGroups.filter((g) =>
+      g.recipientName.toLowerCase().includes(q) ||
+      g.recipientSub.toLowerCase().includes(q) ||
+      g.employeeName.toLowerCase().includes(q) ||
+      g.installDate.includes(q)
+    );
+  }, [dueGroups, dueSearch]);
+
   // ── Mutations ────────────────────────────────────────────────────────────
   const deleteMut = useMutation({
     mutationFn: deletePayment,
@@ -271,6 +337,7 @@ export default function PaymentsPage() {
     mutationFn: createPayment,
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["/api/payments"] });
+      qc.invalidateQueries({ queryKey: ["payments"] }); // also refresh assignments page
       const total = (vars.amount ?? 0) + (vars.discount ?? 0);
       toast({ title: `${fmtCurrency(total)} credited ✓` });
       setPayDialog(null);
@@ -359,6 +426,170 @@ export default function PaymentsPage() {
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">All received payments — filter by date or method</p>
       </div>
+
+      <Tabs defaultValue="dues">
+        <TabsList>
+          <TabsTrigger value="dues" className="gap-1.5">
+            Outstanding Dues
+            {dueGroups.length > 0 && (
+              <span className="ml-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">{dueGroups.length}</span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="received">Received Payments</TabsTrigger>
+        </TabsList>
+
+        {/* ── Outstanding Dues Tab ── */}
+        <TabsContent value="dues" className="space-y-4 mt-4">
+          {/* Summary */}
+          {dueGroups.length > 0 ? (
+            <div className="rounded-xl border bg-red-50 border-red-200 p-4 flex items-center gap-4">
+              <AlertCircle className="h-6 w-6 text-red-500 shrink-0" />
+              <div className="flex-1">
+                <p className="text-xs text-muted-foreground">Total Outstanding Dues</p>
+                <p className="text-2xl font-bold text-red-600">{fmtCurrency(totalOutstandingDue)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {dueGroups.length} group{dueGroups.length !== 1 ? "s" : ""} with pending payment
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4 flex items-center gap-3">
+              <TrendingUp className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div>
+                <p className="font-semibold text-emerald-700">All dues cleared ✓</p>
+                <p className="text-xs text-muted-foreground">কোনো বকেয়া নেই</p>
+              </div>
+            </div>
+          )}
+
+          {/* Search */}
+          <div className="relative max-w-xs">
+            <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="h-8 pl-9 text-xs"
+              placeholder="Search name, employee..."
+              value={dueSearch}
+              onChange={(e) => setDueSearch(e.target.value)}
+            />
+          </div>
+
+          {/* Dues table */}
+          {(() => {
+            const dueCols = canCreate
+              ? "grid-cols-[1fr_auto_auto_auto_auto_auto_auto]"
+              : "grid-cols-[1fr_auto_auto_auto_auto_auto]";
+            return (
+              <div className="rounded-xl border overflow-hidden">
+                <div className={`grid ${dueCols} gap-2 px-4 py-2.5 bg-muted/60 border-b text-xs font-semibold text-muted-foreground`}>
+                  <span>Recipient</span>
+                  <span className="w-28 text-right">Employee</span>
+                  <span className="w-24 text-right">Date</span>
+                  <span className="w-24 text-right">Total</span>
+                  <span className="w-20 text-right">Paid</span>
+                  <span className="w-24 text-right">Due</span>
+                  {canCreate && <span className="w-20" />}
+                </div>
+
+                {filteredDueGroups.length === 0 ? (
+                  <div className="py-16 text-center text-sm text-muted-foreground">
+                    {dueGroups.length === 0 ? "✓ No outstanding dues" : "No results found"}
+                  </div>
+                ) : (
+                  <div className="divide-y max-h-[520px] overflow-y-auto">
+                    {filteredDueGroups.map((g) => (
+                      <div
+                        key={g.key}
+                        className={`grid ${dueCols} gap-2 px-4 py-3 items-center hover:bg-muted/30 transition-colors text-sm`}
+                      >
+                        {/* Recipient */}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="font-medium truncate">{g.recipientName}</span>
+                            {g.isWalkin ? (
+                              <span className="text-[10px] bg-amber-100 text-amber-700 border border-amber-200 rounded px-1.5 shrink-0">Walk-in</span>
+                            ) : (
+                              <span className="text-[10px] bg-blue-100 text-blue-700 border border-blue-200 rounded px-1.5 shrink-0">Client</span>
+                            )}
+                          </div>
+                          {g.recipientSub && (
+                            <span className="text-xs text-muted-foreground block mt-0.5 ml-5 font-mono">{g.recipientSub}</span>
+                          )}
+                        </div>
+                        {/* Employee */}
+                        <div className="w-28 text-right text-xs text-muted-foreground truncate">{g.employeeName}</div>
+                        {/* Date */}
+                        <div className="w-24 text-right text-xs text-muted-foreground whitespace-nowrap">{fmtDate(g.installDate)}</div>
+                        {/* Total */}
+                        <div className="w-24 text-right text-sm font-medium">{fmtCurrency(g.total)}</div>
+                        {/* Paid */}
+                        <div className="w-20 text-right text-sm">
+                          {g.paid > 0
+                            ? <span className="text-emerald-600">{fmtCurrency(g.paid)}</span>
+                            : <span className="text-muted-foreground">—</span>}
+                        </div>
+                        {/* Due */}
+                        <div className="w-24 text-right">
+                          <span className="font-semibold text-red-600">{fmtCurrency(g.due)}</span>
+                        </div>
+                        {/* Pay button */}
+                        {canCreate && (
+                          <div className="w-20 flex justify-end">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              className="h-7 px-2 text-xs gap-1 bg-blue-600 hover:bg-blue-700"
+                              onClick={() => setPayDialog({
+                                open: true,
+                                recipientName: g.recipientName,
+                                clientId: g.clientId,
+                                walkinName: g.walkinName,
+                                walkinPhone: g.walkinPhone,
+                                employeeId: g.employeeId,
+                                installDate: g.installDate,
+                                due: g.due,
+                                amount: String(g.due),
+                                discount: "",
+                                method: "cash",
+                                accountNumber: "",
+                                transactionId: "",
+                                notes: "",
+                                receivedById: user?.id ?? null,
+                              })}
+                            >
+                              <Banknote className="h-3 w-3" />
+                              Pay
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Footer */}
+                {filteredDueGroups.length > 0 && (
+                  <div className={`grid ${dueCols} gap-2 px-4 py-2.5 bg-muted/40 border-t text-xs font-semibold`}>
+                    <span className="text-muted-foreground">
+                      {filteredDueGroups.length} group{filteredDueGroups.length !== 1 ? "s" : ""}
+                    </span>
+                    <span className="w-28" />
+                    <span className="w-24 text-right text-muted-foreground">Total Due</span>
+                    <span className="w-24" />
+                    <span className="w-20" />
+                    <span className="w-24 text-right text-red-600">
+                      {fmtCurrency(filteredDueGroups.reduce((s, g) => s + g.due, 0))}
+                    </span>
+                    {canCreate && <span className="w-20" />}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </TabsContent>
+
+        {/* ── Received Payments Tab ── */}
+        <TabsContent value="received" className="space-y-4 mt-4">
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -601,6 +832,9 @@ export default function PaymentsPage() {
           </div>
         )}
       </div>
+
+        </TabsContent>
+      </Tabs>
 
       {/* ── Payment Dialog ── */}
       <Dialog open={!!payDialog?.open} onOpenChange={(open) => !open && setPayDialog(null)}>
