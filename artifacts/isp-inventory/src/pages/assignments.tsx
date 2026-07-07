@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useListAssignments,
   useUpdateAssignment,
@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Plus, Trash2, Link2, Search, RotateCcw, X,
   User, Users, ShoppingCart, Package, Filter, Check, Gift,
-  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server, ShieldCheck, ShieldOff,
+  ChevronDown, ChevronRight, Banknote, Clock, Pencil, Server, ShieldCheck, ShieldOff, PackagePlus,
 } from "lucide-react";
 
 // ─── Warranty helpers ─────────────────────────────────────────────────────────
@@ -398,10 +398,11 @@ function ProductSelector({
 
 // ─── Edit Assignment Dialog ───────────────────────────────────────────────────
 
-function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
+function EditAssignmentDialog({ assignment: a, onClose, onSaved, agents }: {
   assignment: Record<string, any>;
   onClose: () => void;
   onSaved: () => void;
+  agents: Array<{ id: number; name: string; type: string; commissionType: string; commissionValue: number }>;
 }) {
   const { toast } = useToast();
   const updateAssignment = useUpdateAssignment();
@@ -420,6 +421,8 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
   const [walkinPhone, setWalkinPhone] = useState(a.walkinPhone ?? "");
   const [walkinAddress, setWalkinAddress] = useState(a.walkinAddress ?? "");
   const [warrantyMonths, setWarrantyMonths] = useState(String(a.warrantyMonths ?? 0));
+  const [agentId, setAgentId]         = useState(a.agentId != null ? String(a.agentId) : "");
+  const [agentCommission, setAgentCommission] = useState(a.agentCommission != null ? String(a.agentCommission) : "");
   const [saving, setSaving]           = useState(false);
   const [amountError, setAmountError] = useState("");
 
@@ -455,6 +458,8 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
           warrantyMonths: Number(warrantyMonths) || 0,
           // Internal: walkinName is the sentinel — never overwrite it
           ...(isWalkin ? { walkinName, walkinPhone, walkinAddress } : {}),
+          agentId: agentId ? Number(agentId) : null,
+          agentCommission: agentId && agentCommission ? Number(agentCommission) : null,
         },
       });
       toast({ title: "Assignment আপডেট হয়েছে ✓" });
@@ -597,6 +602,54 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved }: {
             </div>
           </div>
 
+          {/* Agent / Commission */}
+          {!isInternal && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Agent / Reseller</Label>
+                <Select
+                  value={agentId || "__none"}
+                  onValueChange={(v) => {
+                    if (v === "__none") { setAgentId(""); setAgentCommission(""); return; }
+                    const agent = agents.find((a) => String(a.id) === v);
+                    const saleAmt = Number(amount) || 0;
+                    const calc = agent
+                      ? agent.commissionType === "percent"
+                        ? Math.round(saleAmt * Number(agent.commissionValue) / 100)
+                        : Number(agent.commissionValue)
+                      : 0;
+                    setAgentId(v);
+                    setAgentCommission(calc > 0 ? String(calc) : "");
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="— কোনো agent নেই —" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">— কোনো agent নেই —</SelectItem>
+                    {agents.map((ag) => (
+                      <SelectItem key={ag.id} value={String(ag.id)}>
+                        {ag.name}{ag.type === "external" ? " (Reseller)" : " (Employee)"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {agentId && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Commission (৳)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="যেমন: 500"
+                    value={agentCommission}
+                    onChange={(e) => setAgentCommission(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Notes */}
           <div className="space-y-1">
             <Label className="text-xs">Notes</Label>
@@ -647,6 +700,7 @@ export default function Assignments() {
   const [freeProductIds, setFreeProductIds] = useState<Set<number>>(new Set());
   const [fiberMeters, setFiberMeters] = useState<Record<number, string>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [commissionAutoFilled, setCommissionAutoFilled] = useState(false);
 
   // ── Payment state ──
   type PayDialogState = {
@@ -680,7 +734,7 @@ export default function Assignments() {
       const token = localStorage.getItem("isp_token");
       const res = await fetch("/api/agents", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!res.ok) return [];
-      return res.json() as Promise<Array<{ id: number; name: string; type: string; status: string }>>;
+      return res.json() as Promise<Array<{ id: number; name: string; type: string; status: string; commissionType: string; commissionValue: number }>>;
     },
   });
   const activeAgents = (agentList ?? []).filter((a) => a.status === "active");
@@ -716,6 +770,25 @@ export default function Assignments() {
     setSelectedProductIds(new Set());
     setFreeProductIds(new Set());
     setFiberMeters({});
+    setCommissionAutoFilled(false);
+    setDialog(true);
+  }
+
+  function openAddToGroup(group: { clientId: number | null; walkinName: string; walkinPhone: string; recipientAddress: string; employeeId: number; installDate: string; isWalkin: boolean; isInternal: boolean }) {
+    setForm({
+      ...makeForm(),
+      recipientType: group.isInternal ? "network" : group.isWalkin ? "walkin" : "client",
+      clientId: group.clientId ? String(group.clientId) : "",
+      walkinName: group.walkinName ?? "",
+      walkinPhone: group.walkinPhone ?? "",
+      walkinAddress: group.recipientAddress ?? "",
+      employeeId: String(group.employeeId),
+      installDate: group.installDate,
+    });
+    setSelectedProductIds(new Set());
+    setFreeProductIds(new Set());
+    setFiberMeters({});
+    setCommissionAutoFilled(false);
     setDialog(true);
   }
 
@@ -767,6 +840,17 @@ export default function Assignments() {
   const totalSalePrice = selectedProducts.reduce((s, p) => s + effectivePrice(p), 0);
   const paidTotal = paidProducts.reduce((s, p) => s + effectivePrice(p), 0);
   const freeCount = freeProductIds.size;
+
+  // Auto-recalculate commission when paidTotal changes (only if it was auto-filled, not manually edited)
+  useEffect(() => {
+    if (!commissionAutoFilled || !form.agentId) return;
+    const agent = (agentList ?? []).find((a) => String(a.id) === form.agentId);
+    if (!agent) return;
+    const calculated = agent.commissionType === "percent"
+      ? Math.round(paidTotal * Number(agent.commissionValue) / 100)
+      : Number(agent.commissionValue);
+    setForm((f) => ({ ...f, agentCommission: calculated > 0 ? String(calculated) : "" }));
+  }, [paidTotal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     if (selectedProductIds.size === 0) {
@@ -1264,6 +1348,15 @@ export default function Assignments() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
+                    {canCreate && !group.isInternal && (
+                      <Button size="sm" variant="ghost"
+                        className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                        title="এই invoice-এ product যোগ করুন"
+                        onClick={() => openAddToGroup(group)}
+                      >
+                        <PackagePlus className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     {canDelete && (
                       <Button size="sm" variant="ghost"
                         className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
@@ -1693,19 +1786,14 @@ export default function Assignments() {
                     const newAgentId = v === "__none" ? "" : v;
                     if (newAgentId) {
                       const agent = activeAgents.find((a) => String(a.id) === newAgentId) as any;
-                      // Priority 1: sum product-level default commissions
                       const productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
                       if (productTotal > 0) {
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: String(productTotal) }));
                       } else if (agent) {
-                        // Priority 2: agent's own rate × total sale price
                         const saleTotal = selectedProducts.reduce((sum, p) => sum + effectivePrice(p), 0);
-                        let auto = 0;
-                        if (agent.commissionType === "percent") {
-                          auto = Math.round(saleTotal * Number(agent.commissionValue)) / 100;
-                        } else {
-                          auto = Number(agent.commissionValue);
-                        }
+                        const auto = agent.commissionType === "percent"
+                          ? Math.round(saleTotal * Number(agent.commissionValue)) / 100
+                          : Number(agent.commissionValue);
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: auto > 0 ? String(auto) : "" }));
                       } else {
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: "" }));
@@ -1729,21 +1817,20 @@ export default function Assignments() {
                 </Select>
               </div>
               {form.agentId && (() => {
-                const agent = activeAgents.find((a) => String(a.id) === form.agentId) as any;
-                const productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
-                let hint = "";
-                if (productTotal > 0) {
-                  hint = "— product default";
-                } else if (agent) {
-                  hint = agent.commissionType === "percent"
-                    ? `— auto: ${Number(agent.commissionValue)}%`
-                    : `— fixed: ৳${Number(agent.commissionValue)}`;
-                }
+                const _agent = activeAgents.find((a) => String(a.id) === form.agentId) as any;
+                const _productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
+                const _hint = _productTotal > 0
+                  ? "— product default"
+                  : _agent
+                    ? _agent.commissionType === "percent"
+                      ? `— auto: ${Number(_agent.commissionValue)}%`
+                      : `— fixed: ৳${Number(_agent.commissionValue)}`
+                    : "";
                 return (
                   <div className="space-y-1">
                     <Label className="text-xs">
                       এই sale-এ commission (৳)
-                      {hint && <span className="ml-1 text-muted-foreground font-normal">{hint}</span>}
+                      {_hint && <span className="ml-1 text-muted-foreground font-normal">{_hint}</span>}
                     </Label>
                     <Input
                       type="number"
@@ -2035,6 +2122,7 @@ export default function Assignments() {
           assignment={editAssignment}
           onClose={() => setEditAssignment(null)}
           onSaved={() => { setEditAssignment(null); invalidate(); }}
+          agents={activeAgents}
         />
       )}
 
