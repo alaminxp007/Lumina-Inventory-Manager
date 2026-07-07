@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { RoleBadge } from "@/components/role-badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -415,11 +416,9 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
           </span>
         )}
 
-        <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
+        <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0 flex-wrap">
           <User className="h-3 w-3" />{entry.addedBy?.name ?? "System"}
-          {entry.addedBy?.role && (
-            <span className="text-[10px] text-muted-foreground/60">({entry.addedBy.role.replace("_", " ")})</span>
-          )}
+          {entry.addedBy?.role && <RoleBadge role={entry.addedBy.role} />}
         </span>
 
         <div className="flex items-center gap-3 ml-auto shrink-0">

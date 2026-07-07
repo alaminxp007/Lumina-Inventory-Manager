@@ -2,11 +2,11 @@
 -- Requires vendors and categories to be seeded first.
 
 -- ── Purchase Entries ─────────────────────────────────────────────────────────
-INSERT INTO purchase_entries (id, invoice_number, purchase_date, vendor_id, notes) VALUES
-  (1, '001', '2026-07-03', 1, 'Received from warehouse'),
-  (2, '002', '2026-07-03', 2, 'Received from warehouse'),
-  (3, '003', '2026-07-04', 2, NULL),
-  (4, '004', '2026-07-04', 2, NULL)
+INSERT INTO purchase_entries (id, invoice_number, purchase_date, vendor_id, added_by_id, notes) VALUES
+  (1, '001', '2026-07-03', 1, 1, 'Received from warehouse'),
+  (2, '002', '2026-07-03', 2, 1, 'Received from warehouse'),
+  (3, '003', '2026-07-04', 2, 1, NULL),
+  (4, '004', '2026-07-04', 2, 1, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval('purchase_entries_id_seq', (SELECT MAX(id) FROM purchase_entries));
