@@ -1789,17 +1789,21 @@ export default function Assignments() {
                       const productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
                       if (productTotal > 0) {
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: String(productTotal) }));
+                        setCommissionAutoFilled(true);
                       } else if (agent) {
                         const saleTotal = selectedProducts.reduce((sum, p) => sum + effectivePrice(p), 0);
                         const auto = agent.commissionType === "percent"
-                          ? Math.round(saleTotal * Number(agent.commissionValue)) / 100
+                          ? Math.round(saleTotal * Number(agent.commissionValue) / 100)
                           : Number(agent.commissionValue);
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: auto > 0 ? String(auto) : "" }));
+                        setCommissionAutoFilled(true);
                       } else {
                         setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: "" }));
+                        setCommissionAutoFilled(false);
                       }
                     } else {
                       setForm((f) => ({ ...f, agentId: "", agentCommission: "" }));
+                      setCommissionAutoFilled(false);
                     }
                   }}
                 >
@@ -1819,13 +1823,15 @@ export default function Assignments() {
               {form.agentId && (() => {
                 const _agent = activeAgents.find((a) => String(a.id) === form.agentId) as any;
                 const _productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
-                const _hint = _productTotal > 0
-                  ? "— product default"
-                  : _agent
-                    ? _agent.commissionType === "percent"
-                      ? `— auto: ${Number(_agent.commissionValue)}%`
-                      : `— fixed: ৳${Number(_agent.commissionValue)}`
-                    : "";
+                const _hint = commissionAutoFilled
+                  ? _productTotal > 0
+                    ? "— product default"
+                    : _agent
+                      ? _agent.commissionType === "percent"
+                        ? `— auto: ${Number(_agent.commissionValue)}%`
+                        : `— fixed: ৳${Number(_agent.commissionValue)}`
+                      : ""
+                  : "";
                 return (
                   <div className="space-y-1">
                     <Label className="text-xs">
@@ -1838,7 +1844,10 @@ export default function Assignments() {
                       step="1"
                       placeholder="যেমন: 500"
                       value={form.agentCommission}
-                      onChange={(e) => setForm((f) => ({ ...f, agentCommission: e.target.value }))}
+                      onChange={(e) => {
+                        setCommissionAutoFilled(false);
+                        setForm((f) => ({ ...f, agentCommission: e.target.value }));
+                      }}
                       className="h-9"
                     />
                   </div>
