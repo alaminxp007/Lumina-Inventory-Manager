@@ -179,7 +179,7 @@ router.get("/agent-payments", async (req, res) => {
 
 // POST /agent-payments — record commission payment
 router.post("/agent-payments", async (req, res) => {
-  const { agentId, period, salesAmount, commissionAmount, method, accountNumber, transactionId, notes } = req.body as {
+  const { agentId, period, salesAmount, commissionAmount, method, accountNumber, transactionId, notes, paidAt } = req.body as {
     agentId: number;
     period: string;
     salesAmount?: number;
@@ -188,6 +188,7 @@ router.post("/agent-payments", async (req, res) => {
     accountNumber?: string;
     transactionId?: string;
     notes?: string;
+    paidAt?: string;
   };
 
   if (!agentId || !commissionAmount) return res.status(400).json({ error: "agentId and commissionAmount are required" });
@@ -203,7 +204,7 @@ router.post("/agent-payments", async (req, res) => {
       accountNumber: accountNumber || null,
       transactionId: transactionId || null,
       notes: notes || null,
-      paidAt: new Date(),
+      paidAt: paidAt ? new Date(paidAt) : new Date(),
     })
     .returning();
 

@@ -141,6 +141,9 @@ export default function AgentsPage() {
     period: currentPeriod(),
     commissionAmount: "",
     method: "cash",
+    payDate: new Date().toISOString().slice(0, 10),
+    accountNumber: "",
+    transactionId: "",
     notes: "",
   });
   const [paying, setPaying] = useState(false);
@@ -255,7 +258,7 @@ export default function AgentsPage() {
   async function openPay(a: Agent) {
     setPayAgent(a);
     setDetailLoading(true);
-    setPayForm({ period: currentPeriod(), commissionAmount: String(a.totalDue), method: "cash", notes: "" });
+    setPayForm({ period: currentPeriod(), commissionAmount: String(a.totalDue), method: "cash", payDate: new Date().toISOString().slice(0, 10), accountNumber: "", transactionId: "", notes: "" });
     try {
       const d = await fetchDetail(a.id);
       setDetail(d);
@@ -285,6 +288,9 @@ export default function AgentsPage() {
           salesAmount: detail?.totalSales ?? 0,
           commissionAmount: amt,
           method: payForm.method,
+          paidAt: payForm.payDate || new Date().toISOString().slice(0, 10),
+          accountNumber: payForm.accountNumber || null,
+          transactionId: payForm.transactionId || null,
           notes: payForm.notes || null,
         }),
       });
@@ -774,8 +780,17 @@ export default function AgentsPage() {
               </div>
 
               <div className="space-y-1.5">
+                <Label>Payment Date</Label>
+                <Input
+                  type="date"
+                  value={payForm.payDate}
+                  onChange={(e) => setPayForm((f) => ({ ...f, payDate: e.target.value }))}
+                />
+              </div>
+
+              <div className="space-y-1.5">
                 <Label>Payment Method</Label>
-                <Select value={payForm.method} onValueChange={(v) => setPayForm((f) => ({ ...f, method: v }))}>
+                <Select value={payForm.method} onValueChange={(v) => setPayForm((f) => ({ ...f, method: v, accountNumber: "", transactionId: "" }))}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -787,6 +802,27 @@ export default function AgentsPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {payForm.method !== "cash" && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label>Account Number</Label>
+                    <Input
+                      placeholder={payForm.method === "bank" ? "Bank account no." : `${payForm.method === "bkash" ? "bKash" : "Nagad"} number`}
+                      value={payForm.accountNumber}
+                      onChange={(e) => setPayForm((f) => ({ ...f, accountNumber: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Transaction ID</Label>
+                    <Input
+                      placeholder="e.g. TXN123456"
+                      value={payForm.transactionId}
+                      onChange={(e) => setPayForm((f) => ({ ...f, transactionId: e.target.value }))}
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="space-y-1.5">
                 <Label>Notes</Label>
