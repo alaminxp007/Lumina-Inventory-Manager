@@ -254,7 +254,7 @@ function InventoryTab() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip content={<ChartTooltip />} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
                 <Bar dataKey="count" name="Items" fill="#3b82f6" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -450,7 +450,7 @@ function PaymentTab() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
-                <Tooltip content={<ChartTooltip />} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
                 <Bar dataKey="paid" name="Paid"        fill="#10b981" radius={[3, 3, 0, 0]} />
                 <Bar dataKey="due"  name="Outstanding" fill="#f87171" radius={[3, 3, 0, 0]} />
               </BarChart>
