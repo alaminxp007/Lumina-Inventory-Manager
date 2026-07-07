@@ -424,14 +424,26 @@ function ProductSelector({
                     {p.brand && <span className="text-muted-foreground font-normal"> · {p.brand}</span>}
                     {p.model && <span className="text-muted-foreground font-normal"> {p.model}</span>}
                   </div>
-                  <div className="text-muted-foreground flex gap-2">
+                  <div className="text-muted-foreground flex gap-2 flex-wrap">
                     <span>{p.subCategory}</span>
                     {p.serialNumber && <span className="font-mono">S/N: {p.serialNumber}</span>}
                     {p.macAddress && <span className="font-mono">MAC: {p.macAddress}</span>}
+                    {(p.unit === "meter" || p.category === "fiber") && (() => {
+                      const rem = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
+                      return (
+                        <span className={`font-medium ${rem <= 0 ? "text-red-500" : "text-blue-600"}`}>
+                          {rem}m বাকি
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-medium text-emerald-700">{fmtCurrency(p.salePrice ?? 0)}</div>
+                  {(p.unit === "meter" || p.category === "fiber") && (() => {
+                    const perM = p.lengthMeters ? Math.round((Number(p.salePrice ?? 0) / Number(p.lengthMeters)) * 100) / 100 : 0;
+                    return perM > 0 ? <div className="text-[10px] text-muted-foreground">{fmtCurrency(perM)}/m</div> : null;
+                  })()}
                 </div>
               </div>
             );
