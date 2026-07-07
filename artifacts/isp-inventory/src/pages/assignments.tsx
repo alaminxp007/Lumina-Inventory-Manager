@@ -230,22 +230,30 @@ function ProductSelector({
   const [catFilter, setCatFilter] = useState("all");
   const [subCatFilter, setSubCatFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [commonSub, setCommonSub] = useState<"all" | "onu" | "tj" | "patchcord" | "fiber">("all");
 
-  // Keywords that identify "common" ISP products
-  const COMMON_KEYWORDS = ["onu", "tj", "patch cord", "patchcord", "2 core", "2core", "drop cable"];
+  // Per-group keywords for Common Products sub-filter
+  const COMMON_GROUPS = {
+    onu:      ["onu"],
+    tj:       ["tj"],
+    patchcord:["patch cord", "patchcord"],
+    fiber:    ["2 core", "2core", "drop cable"],
+  } as const;
 
-  function isCommonProduct(p: any): boolean {
+  const ALL_COMMON_KW = Object.values(COMMON_GROUPS).flat();
+
+  function matchesCommonGroup(p: any, group: keyof typeof COMMON_GROUPS | "all"): boolean {
     const haystack = [p.name, p.brand, p.model, p.subCategory, p.category]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return COMMON_KEYWORDS.some((kw) => haystack.includes(kw));
+      .filter(Boolean).join(" ").toLowerCase();
+    const kws = group === "all" ? ALL_COMMON_KW : COMMON_GROUPS[group];
+    return kws.some((kw) => haystack.includes(kw));
   }
 
   function handleTypeChange(t: "all" | "equipment" | "fiber" | "common") {
     setTypeFilter(t);
     setCatFilter("all");
     setSubCatFilter("all");
+    setCommonSub("all");
   }
 
   const inStock = products.filter((p) => p.status === "in_stock");
@@ -270,7 +278,7 @@ function ProductSelector({
   const filtered = inStock.filter((p) => {
     // common products quick-filter
     if (typeFilter === "common") {
-      if (!isCommonProduct(p)) return false;
+      if (!matchesCommonGroup(p, commonSub)) return false;
     } else if (typeFilter !== "all") {
       // type filter: restrict by productType of the product's top-level category
       const topCat = allTopCats.find((c) => c.id === p.categoryId);
@@ -328,6 +336,30 @@ function ProductSelector({
         })}
       </div>
 
+      {/* Common Products sub-filter chips */}
+      {typeFilter === "common" && (
+        <div className="flex gap-1.5 flex-wrap">
+          {(["all", "onu", "tj", "patchcord", "fiber"] as const).map((g) => {
+            const labels = { all: "All", onu: "ONU", tj: "TJ", patchcord: "Patch Cord", fiber: "2-core Fiber" };
+            const active = commonSub === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setCommonSub(g)}
+                className={`px-2.5 py-0.5 rounded-full border text-xs font-medium transition-colors ${
+                  active
+                    ? "bg-green-600 border-green-600 text-white"
+                    : "border-green-300 text-green-700 hover:bg-green-50"
+                }`}
+              >
+                {labels[g]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[140px]">
@@ -335,17 +367,19 @@ function ProductSelector({
           <Input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search serial, name, MAC..." className="pl-7 h-8 text-xs" />
         </div>
-        <Select value={catFilter} onValueChange={(v) => { setCatFilter(v); setSubCatFilter("all"); }}>
-          <SelectTrigger className="h-8 text-xs w-36">
-            <Filter className="h-3 w-3 mr-1 text-muted-foreground" />
-            <SelectValue placeholder="Category" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
-            {topCats.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        {subCats.length > 0 && (
+        {typeFilter !== "common" && (
+          <Select value={catFilter} onValueChange={(v) => { setCatFilter(v); setSubCatFilter("all"); }}>
+            <SelectTrigger className="h-8 text-xs w-36">
+              <Filter className="h-3 w-3 mr-1 text-muted-foreground" />
+              <SelectValue placeholder="Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {topCats.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+        {typeFilter !== "common" && subCats.length > 0 && (
           <Select value={subCatFilter} onValueChange={setSubCatFilter}>
             <SelectTrigger className="h-8 text-xs w-36">
               <SelectValue placeholder="Sub-category" />
