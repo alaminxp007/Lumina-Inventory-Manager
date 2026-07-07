@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -21,14 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -354,240 +345,221 @@ export default function AgentsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Users className="h-4 w-4" /> Active Agents
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeCount}</div>
-            <div className="text-xs text-muted-foreground">{agents.length} total registered</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-red-500" /> Total Due
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">{fmt(totalDue)}</div>
-            <div className="text-xs text-muted-foreground">Unpaid commission</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-green-500" /> Total Paid
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">{fmt(totalPaid)}</div>
-            <div className="text-xs text-muted-foreground">Commission paid to date</div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Active Agents */}
+        <div className="rounded-xl border bg-blue-50 border-blue-200 p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-blue-700 mb-2">
+            <Users className="h-4 w-4" /> Active Agents
+          </div>
+          <div className="text-2xl font-bold text-blue-900">{activeCount}</div>
+          <div className="text-xs text-blue-600 mt-0.5">{agents.length} total registered</div>
+        </div>
+        {/* Total Due */}
+        <div className="rounded-xl border bg-red-50 border-red-200 p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-red-700 mb-2">
+            <AlertCircle className="h-4 w-4" /> Total Due
+          </div>
+          <div className="text-2xl font-bold text-red-600">{fmt(totalDue)}</div>
+          <div className="text-xs text-red-500 mt-0.5">Unpaid commission</div>
+        </div>
+        {/* Total Paid */}
+        <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 mb-2">
+            <CheckCircle2 className="h-4 w-4" /> Total Paid
+          </div>
+          <div className="text-2xl font-bold text-emerald-600">{fmt(totalPaid)}</div>
+          <div className="text-xs text-emerald-600 mt-0.5">Commission paid to date</div>
+        </div>
       </div>
 
       {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">Loading...</div>
-          ) : agents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
-              <Handshake className="h-10 w-10 opacity-30" />
-              <p className="text-sm">No agents yet. Add your first agent or reseller.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8"></TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Commission</TableHead>
-                  <TableHead className="text-right">Sales</TableHead>
-                  <TableHead className="text-right">Earned</TableHead>
-                  <TableHead className="text-right">Paid</TableHead>
-                  <TableHead className="text-right">Due</TableHead>
-                  <TableHead className="w-24"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {agents.map((agent) => (
-                  <React.Fragment key={agent.id}>
-                    <TableRow
-                      className="cursor-pointer hover:bg-muted/40"
-                      onClick={() => handleExpand(agent)}
-                    >
-                      <TableCell className="text-muted-foreground">
-                        {expandedId === agent.id ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4" />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{agent.name}</div>
-                        {agent.phone && <div className="text-xs text-muted-foreground">{agent.phone}</div>}
-                        {agent.status === "inactive" && (
-                          <Badge variant="secondary" className="text-xs mt-0.5">Inactive</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={agent.type === "employee"
-                            ? "border-blue-200 text-blue-700 bg-blue-50"
-                            : "border-amber-200 text-amber-700 bg-amber-50"
-                          }
-                        >
-                          {agent.type === "employee" ? "Employee" : "Reseller"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-mono text-sm">
-                          {agent.commissionType === "percent"
-                            ? `${agent.commissionValue}%`
-                            : fmt(agent.commissionValue) + "/sale"
-                          }
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="font-medium">{agent.salesCount}</div>
-                        <div className="text-xs text-muted-foreground">{fmt(agent.totalSales)}</div>
-                      </TableCell>
-                      <TableCell className="text-right font-medium">{fmt(agent.totalCommission)}</TableCell>
-                      <TableCell className="text-right text-green-700">{fmt(agent.totalPaid)}</TableCell>
-                      <TableCell className="text-right">
-                        {agent.totalDue > 0 ? (
-                          <span className="font-semibold text-red-600">{fmt(agent.totalDue)}</span>
-                        ) : (
-                          <span className="text-green-600 text-sm">✓ Clear</span>
-                        )}
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          {agent.totalDue > 0 && (
-                            <Button
-                              size="sm"
-                              variant="default"
-                              className="h-7 px-2 text-xs gap-1"
-                              onClick={(e) => { e.stopPropagation(); openPay(agent); }}
-                            >
-                              <Wallet className="h-3 w-3" />
-                              Pay
-                            </Button>
-                          )}
-                          {isAdmin && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-7 w-7">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => openEdit(agent)}>
-                                  <Pencil className="h-4 w-4 mr-2" /> Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  className="text-red-600"
-                                  onClick={() => handleDelete(agent)}
-                                >
-                                  <Trash2 className="h-4 w-4 mr-2" /> Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+      <div className="rounded-xl border overflow-hidden">
+        {/* Header row */}
+        <div className="grid grid-cols-[auto_1fr_auto_auto_auto_auto_auto_auto_auto] gap-2 px-4 py-2.5 bg-muted/60 border-b text-xs font-semibold text-muted-foreground">
+          <span className="w-5" />
+          <span>Name</span>
+          <span className="w-24">Type</span>
+          <span className="w-24">Commission</span>
+          <span className="w-20 text-right">Sales</span>
+          <span className="w-20 text-right">Earned</span>
+          <span className="w-20 text-right">Paid</span>
+          <span className="w-20 text-right">Due</span>
+          <span className="w-24" />
+        </div>
+
+        {loading ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">Loading agents...</div>
+        ) : agents.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+            <Handshake className="h-10 w-10 opacity-30" />
+            <p className="text-sm">No agents yet. Add your first agent or reseller.</p>
+          </div>
+        ) : (
+          <div className="divide-y">
+            {agents.map((agent) => (
+              <React.Fragment key={agent.id}>
+                {/* Agent row */}
+                <div
+                  className="grid grid-cols-[auto_1fr_auto_auto_auto_auto_auto_auto_auto] gap-2 px-4 py-3 items-center hover:bg-muted/30 transition-colors text-sm cursor-pointer"
+                  onClick={() => handleExpand(agent)}
+                >
+                  <span className="w-5 text-muted-foreground">
+                    {expandedId === agent.id
+                      ? <ChevronDown className="h-4 w-4" />
+                      : <ChevronRight className="h-4 w-4" />}
+                  </span>
+
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{agent.name}</div>
+                    {agent.phone && <div className="text-xs text-muted-foreground">{agent.phone}</div>}
+                    {agent.status === "inactive" && (
+                      <Badge variant="secondary" className="text-[10px] mt-0.5">Inactive</Badge>
+                    )}
+                  </div>
+
+                  <div className="w-24">
+                    <span className={`inline-flex items-center gap-1 text-[11px] font-medium border rounded-full px-2 py-0.5 ${
+                      agent.type === "employee"
+                        ? "border-blue-200 text-blue-700 bg-blue-50"
+                        : "border-amber-200 text-amber-700 bg-amber-50"
+                    }`}>
+                      {agent.type === "employee" ? "Employee" : "Reseller"}
+                    </span>
+                  </div>
+
+                  <div className="w-24">
+                    <span className="font-mono text-xs">
+                      {agent.commissionType === "percent"
+                        ? `${agent.commissionValue}%`
+                        : fmt(agent.commissionValue) + "/sale"}
+                    </span>
+                  </div>
+
+                  <div className="w-20 text-right">
+                    <div className="font-medium">{agent.salesCount}</div>
+                    <div className="text-xs text-muted-foreground">{fmt(agent.totalSales)}</div>
+                  </div>
+
+                  <div className="w-20 text-right font-medium">{fmt(agent.totalCommission)}</div>
+                  <div className="w-20 text-right text-emerald-700 font-medium">{fmt(agent.totalPaid)}</div>
+
+                  <div className="w-20 text-right">
+                    {agent.totalDue > 0
+                      ? <span className="font-semibold text-red-600">{fmt(agent.totalDue)}</span>
+                      : <span className="text-emerald-600 text-xs">✓ Clear</span>}
+                  </div>
+
+                  <div className="w-24 flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    {agent.totalDue > 0 && (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        className="h-7 px-2 text-xs gap-1"
+                        onClick={(e) => { e.stopPropagation(); openPay(agent); }}
+                      >
+                        <Wallet className="h-3 w-3" /> Pay
+                      </Button>
+                    )}
+                    {isAdmin && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => openEdit(agent)}>
+                            <Pencil className="h-4 w-4 mr-2" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => handleDelete(agent)}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
+                </div>
+
+                {/* Expanded detail panel */}
+                {expandedId === agent.id && (
+                  <div className="bg-muted/20 border-t px-6 py-4">
+                    {expandLoading ? (
+                      <div className="text-sm text-muted-foreground py-4 text-center">Loading...</div>
+                    ) : expandDetail ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Sales */}
+                        <div>
+                          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
+                            <ShoppingBag className="h-4 w-4 text-primary" /> Sales ({expandDetail.sales.length})
+                          </h4>
+                          {expandDetail.sales.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No sales yet</p>
+                          ) : (
+                            <div className="space-y-1 max-h-48 overflow-y-auto">
+                              {expandDetail.sales.map((s) => (
+                                <div key={s.id} className="flex items-center justify-between text-sm bg-background rounded px-3 py-1.5 border">
+                                  <div>
+                                    <span className="font-medium">
+                                      {s.clientId ? `Client #${s.clientId}` : s.walkinName ?? "Walk-in"}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground ml-2">{s.installDate}</span>
+                                  </div>
+                                  <div className="text-right">
+                                    <div className="text-xs text-muted-foreground">{fmt(s.amount)}</div>
+                                    <div className="text-xs font-semibold text-primary">+{fmt(s.commission)}</div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
-                      </TableCell>
-                    </TableRow>
 
-                    {/* Expanded detail row */}
-                    {expandedId === agent.id && (
-                      <TableRow key={`${agent.id}-detail`} className="bg-muted/20 hover:bg-muted/20">
-                        <TableCell colSpan={9} className="p-0">
-                          <div className="px-6 py-4 space-y-4">
-                            {expandLoading ? (
-                              <div className="text-sm text-muted-foreground py-4 text-center">Loading...</div>
-                            ) : expandDetail ? (
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {/* Sales */}
-                                <div>
-                                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
-                                    <ShoppingBag className="h-4 w-4 text-primary" /> Sales ({expandDetail.sales.length})
-                                  </h4>
-                                  {expandDetail.sales.length === 0 ? (
-                                    <p className="text-xs text-muted-foreground">No sales yet</p>
-                                  ) : (
-                                    <div className="space-y-1 max-h-48 overflow-y-auto">
-                                      {expandDetail.sales.map((s) => (
-                                        <div key={s.id} className="flex items-center justify-between text-sm bg-background rounded px-3 py-1.5 border">
-                                          <div>
-                                            <span className="font-medium">
-                                              {s.clientId ? `Client #${s.clientId}` : s.walkinName ?? "Walk-in"}
-                                            </span>
-                                            <span className="text-xs text-muted-foreground ml-2">{s.installDate}</span>
-                                          </div>
-                                          <div className="text-right">
-                                            <div className="text-xs text-muted-foreground">{fmt(s.amount)}</div>
-                                            <div className="text-xs font-semibold text-primary">+{fmt(s.commission)}</div>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
+                        {/* Payment history */}
+                        <div>
+                          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
+                            <Wallet className="h-4 w-4 text-emerald-600" /> Payment History ({expandDetail.payments.length})
+                          </h4>
+                          {expandDetail.payments.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No payments yet</p>
+                          ) : (
+                            <div className="space-y-1 max-h-48 overflow-y-auto">
+                              {expandDetail.payments.map((p) => (
+                                <div key={p.id} className="flex items-center justify-between text-sm bg-background rounded px-3 py-1.5 border">
+                                  <div>
+                                    <span className="font-medium">{periodLabel(p.period)}</span>
+                                    <Badge variant="outline" className="ml-2 text-xs px-1 py-0">{p.method}</Badge>
+                                    {p.notes && <div className="text-xs text-muted-foreground">{p.notes}</div>}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-emerald-700">{fmt(p.commissionAmount)}</span>
+                                    {isAdmin && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-6 w-6 text-red-400 hover:text-red-600"
+                                        onClick={() => handleDeletePayment(p.id)}
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </Button>
+                                    )}
+                                  </div>
                                 </div>
-
-                                {/* Payment history */}
-                                <div>
-                                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
-                                    <Wallet className="h-4 w-4 text-green-600" /> Payment History ({expandDetail.payments.length})
-                                  </h4>
-                                  {expandDetail.payments.length === 0 ? (
-                                    <p className="text-xs text-muted-foreground">No payments yet</p>
-                                  ) : (
-                                    <div className="space-y-1 max-h-48 overflow-y-auto">
-                                      {expandDetail.payments.map((p) => (
-                                        <div key={p.id} className="flex items-center justify-between text-sm bg-background rounded px-3 py-1.5 border">
-                                          <div>
-                                            <span className="font-medium">{periodLabel(p.period)}</span>
-                                            <Badge variant="outline" className="ml-2 text-xs px-1 py-0">{p.method}</Badge>
-                                            {p.notes && <div className="text-xs text-muted-foreground">{p.notes}</div>}
-                                          </div>
-                                          <div className="flex items-center gap-2">
-                                            <span className="font-semibold text-green-700">{fmt(p.commissionAmount)}</span>
-                                            {isAdmin && (
-                                              <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-6 w-6 text-red-400 hover:text-red-600"
-                                                onClick={() => handleDeletePayment(p.id)}
-                                              >
-                                                <Trash2 className="h-3 w-3" />
-                                              </Button>
-                                            )}
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Add / Edit Agent Dialog */}
       <Dialog
