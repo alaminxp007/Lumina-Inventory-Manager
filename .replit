@@ -22,7 +22,7 @@ args = "API Server"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Start application"
+args = "artifacts/isp-inventory: web"
 
 [[workflows.workflow]]
 name = "API Server"
@@ -37,13 +37,13 @@ waitForPort = 8080
 outputType = "console"
 
 [[workflows.workflow]]
-name = "Start application"
+name = "artifacts/isp-inventory: web"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "PORT=5000 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev"
-waitForPort = 5000
+waitForPort = 3000
 
 [workflows.workflow.metadata]
 outputType = "webview"
@@ -60,7 +60,7 @@ timeoutMs = 180000
 channel = "stable-25_05"
 
 [[ports]]
-localPort = 5000
+localPort = 3000
 externalPort = 80
 
 [[ports]]
