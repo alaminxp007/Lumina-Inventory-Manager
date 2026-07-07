@@ -38,4 +38,9 @@ app.use("/api", router);
 // Serve uploaded files (logos, etc.) under /api/uploads so Replit proxy routes it correctly
 app.use("/api/uploads", express.static(path.join(__dirname, "../uploads")));
 
+// Root health check — so visiting :8080/ in a browser returns something useful
+app.get("/", (_req, res) => {
+  res.json({ status: "ok", name: "ISP Inventory API", version: "1.0.0" });
+});
+
 export default app;
