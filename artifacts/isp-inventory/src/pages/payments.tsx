@@ -350,7 +350,7 @@ export default function PaymentsPage() {
     : "grid-cols-[1fr_auto_auto_auto_auto_auto]";
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
