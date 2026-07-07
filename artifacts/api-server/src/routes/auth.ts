@@ -11,7 +11,10 @@ function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password + "isp_salt_2024").digest("hex");
 }
 
-const TOKEN_SECRET = process.env.SESSION_SECRET ?? "isp_default_secret_change_me";
+const TOKEN_SECRET = process.env.SESSION_SECRET;
+if (!TOKEN_SECRET) {
+  throw new Error("SESSION_SECRET environment variable is required");
+}
 
 function generateToken(userId: number, role: string): string {
   const payload = JSON.stringify({ userId, role, exp: Date.now() + 86400000 * 7 });

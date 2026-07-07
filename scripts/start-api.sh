@@ -7,12 +7,10 @@ set -e
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$REPO_ROOT/artifacts/api-server/dist/index.mjs"
 
-# ── Build if dist is missing ──────────────────────────────────────────────────
-if [ ! -f "$DIST" ]; then
-  echo "⚙️  No built dist found — building API server..."
-  pnpm --filter @workspace/api-server run build
-  echo "✅ Build complete."
-fi
+# ── Always build to pick up source changes ───────────────────────────────────
+echo "⚙️  Building API server..."
+pnpm --filter @workspace/api-server run build
+echo "✅ Build complete."
 
 # ── DB: push schema + seed if employees table is empty ───────────────────────
 EMPLOYEE_COUNT=$(psql "$DATABASE_URL" -tAc "SELECT COUNT(*) FROM employees;" 2>/dev/null || echo "0")
