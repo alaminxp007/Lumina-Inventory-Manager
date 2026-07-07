@@ -19,6 +19,7 @@ import {
   UserCircle,
   Wallet,
   Handshake,
+  BarChart2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ const MAIN_NAV = [
   { href: "/payments",    label: "Payments",    icon: Wallet },
   { href: "/clients",     label: "Clients",     icon: Users },
   { href: "/agents",      label: "Agents",      icon: Handshake },
+  { href: "/reports",     label: "Reports",     icon: BarChart2 },
 ];
 
 const SETTINGS_NAV = [
