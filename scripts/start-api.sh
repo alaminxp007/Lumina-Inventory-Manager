@@ -26,6 +26,7 @@ if [ "$EMPLOYEE_COUNT" = "0" ]; then
   psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-products.sql"
   psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-clients.sql"
   psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-assignments.sql"
+  psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-agents.sql"
   echo "✅ Database ready."
 fi
 

@@ -59,7 +59,12 @@ VALUES
 
   (11, 18, 1, NULL, NULL, NULL,
    3, 'free', NULL, '2026-07-05', 'active',
-   45.00, 0, NULL, NULL, '2026-07-05 20:27:07.099392+00')
+   45.00, 0, NULL, NULL, '2026-07-05 20:27:07.099392+00'),
+
+  -- ── Client: Sojol Ahmed — Toshin (agent) referred Router ────────────────────
+  (12, 39, 1, NULL, NULL, NULL,
+   3, 'paid', 1600.00, '2026-07-07', 'active',
+   NULL, 12, '2027-07-07', NULL, '2026-07-07 09:38:53.55996+00')
 
 ON CONFLICT (id) DO NOTHING;
 
@@ -68,7 +73,7 @@ SELECT setval('assignments_id_seq', (SELECT MAX(id) FROM assignments));
 -- ── Update product statuses to reflect active assignments ────────────────────
 -- Equipment products that are now assigned
 UPDATE products SET status = 'assigned'
-WHERE id IN (1, 6, 8, 10, 12, 13, 16, 35);
+WHERE id IN (1, 6, 8, 10, 12, 13, 16, 35, 39);
 
 -- ── Update fiber/cable used meters ──────────────────────────────────────────
 -- Fiber-4 Core (product 17): 70m used internally
