@@ -1193,11 +1193,11 @@ export default function Assignments() {
           { value: "internal" as const, label: "Network / Internal Use",     icon: <Server className="h-4 w-4" />, color: "emerald" },
         ] as const;
         const colorMap = {
-          blue:    { active: "border-blue-500 bg-blue-50 text-blue-600",          inactive: "border-blue-200 bg-blue-50/60 text-blue-400 hover:border-blue-400 hover:text-blue-600"       },
-          violet:  { active: "border-violet-500 bg-violet-50 text-violet-600",    inactive: "border-violet-200 bg-violet-50/60 text-violet-400 hover:border-violet-400 hover:text-violet-600" },
-          amber:   { active: "border-amber-500 bg-amber-50 text-amber-600",       inactive: "border-amber-200 bg-amber-50/60 text-amber-400 hover:border-amber-400 hover:text-amber-600"      },
-          emerald: { active: "border-emerald-500 bg-emerald-50 text-emerald-600", inactive: "border-emerald-200 bg-emerald-50/60 text-emerald-400 hover:border-emerald-400 hover:text-emerald-600" },
-          rose:    { active: "border-rose-500 bg-rose-50 text-rose-600",          inactive: "border-rose-200 bg-rose-50/60 text-rose-400 hover:border-rose-400 hover:text-rose-600"           },
+          blue:    { active: "border-blue-600 bg-blue-100 text-blue-700",          inactive: "border-blue-300 bg-blue-50 text-blue-600 hover:border-blue-500 hover:text-blue-700"          },
+          violet:  { active: "border-violet-600 bg-violet-100 text-violet-700",    inactive: "border-violet-300 bg-violet-50 text-violet-600 hover:border-violet-500 hover:text-violet-700"    },
+          amber:   { active: "border-amber-600 bg-amber-100 text-amber-700",       inactive: "border-amber-300 bg-amber-50 text-amber-600 hover:border-amber-500 hover:text-amber-700"          },
+          emerald: { active: "border-emerald-600 bg-emerald-100 text-emerald-700", inactive: "border-emerald-300 bg-emerald-50 text-emerald-600 hover:border-emerald-500 hover:text-emerald-700" },
+          rose:    { active: "border-rose-600 bg-rose-100 text-rose-700",          inactive: "border-rose-300 bg-rose-50 text-rose-600 hover:border-rose-500 hover:text-rose-700"             },
         } as const;
         return (
           <div className="flex gap-2 flex-wrap">
