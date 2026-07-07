@@ -226,12 +226,23 @@ function ProductSelector({
   selectedIds: Set<number>;
   onToggle: (id: number) => void;
 }) {
-  const [typeFilter, setTypeFilter] = useState<"all" | "equipment" | "fiber">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "equipment" | "fiber" | "common">("all");
   const [catFilter, setCatFilter] = useState("all");
   const [subCatFilter, setSubCatFilter] = useState("all");
   const [search, setSearch] = useState("");
 
-  function handleTypeChange(t: "all" | "equipment" | "fiber") {
+  // Keywords that identify "common" ISP products
+  const COMMON_KEYWORDS = ["onu", "tj", "patch cord", "patchcord", "2 core", "2core", "drop cable"];
+
+  function isCommonProduct(p: any): boolean {
+    const haystack = [p.name, p.brand, p.model, p.subCategory, p.category]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return COMMON_KEYWORDS.some((kw) => haystack.includes(kw));
+  }
+
+  function handleTypeChange(t: "all" | "equipment" | "fiber" | "common") {
     setTypeFilter(t);
     setCatFilter("all");
     setSubCatFilter("all");
@@ -241,7 +252,7 @@ function ProductSelector({
 
   // top-level cats, optionally restricted by type
   const allTopCats = categories.filter((c) => c.parentId == null);
-  const topCats = typeFilter === "all"
+  const topCats = (typeFilter === "all" || typeFilter === "common")
     ? allTopCats
     : allTopCats.filter((c) => c.productType === typeFilter);
 
@@ -257,8 +268,11 @@ function ProductSelector({
   const allowedTopCatIds = new Set(topCats.map((c) => c.id));
 
   const filtered = inStock.filter((p) => {
-    // type filter: restrict by productType of the product's top-level category
-    if (typeFilter !== "all") {
+    // common products quick-filter
+    if (typeFilter === "common") {
+      if (!isCommonProduct(p)) return false;
+    } else if (typeFilter !== "all") {
+      // type filter: restrict by productType of the product's top-level category
       const topCat = allTopCats.find((c) => c.id === p.categoryId);
       const productType = topCat?.productType ?? p.productType;
       if (productType !== typeFilter) return false;
@@ -289,11 +303,12 @@ function ProductSelector({
   return (
     <div className="space-y-2">
       {/* Type toggle */}
-      <div className="flex gap-1.5">
-        {(["all", "equipment", "fiber"] as const).map((t) => {
-          const labels = { all: "All Types", equipment: "Product / Equipment", fiber: "Fiber" };
+      <div className="flex gap-1.5 flex-wrap">
+        {(["common", "all", "equipment", "fiber"] as const).map((t) => {
+          const labels = { common: "⚡ Common Products", all: "All Types", equipment: "Product / Equipment", fiber: "Fiber" };
           const active = typeFilter === t;
           const colors = {
+            common: active ? "bg-green-50 border-green-500 text-green-700" : "border-green-300 text-green-700 hover:bg-green-50",
             all: active ? "bg-gray-100 border-gray-400 text-gray-700" : "",
             equipment: active ? "bg-blue-50 border-blue-400 text-blue-700" : "",
             fiber: active ? "bg-orange-50 border-orange-400 text-orange-700" : "",
@@ -304,7 +319,7 @@ function ProductSelector({
               type="button"
               onClick={() => handleTypeChange(t)}
               className={`px-3 py-1 rounded-md border text-xs font-medium transition-colors ${
-                active ? colors[t] : "border-border text-muted-foreground hover:bg-muted"
+                active ? colors[t] : t === "common" ? colors[t] : "border-border text-muted-foreground hover:bg-muted"
               }`}
             >
               {labels[t]}
