@@ -26,6 +26,7 @@ export const productsTable = pgTable("products", {
   meterEnd: numeric("meter_end", { precision: 10, scale: 2 }),
   lengthMeters: numeric("length_meters", { precision: 10, scale: 2 }),
   usedMeters: numeric("used_meters", { precision: 10, scale: 2 }).notNull().default("0"),
+  defaultAgentCommission: numeric("default_agent_commission", { precision: 12, scale: 2 }),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

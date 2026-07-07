@@ -29,6 +29,7 @@ function formatProduct(p: any, vendor?: any) {
     meterEnd: p.meterEnd != null ? Number(p.meterEnd) : null,
     lengthMeters: p.lengthMeters != null ? Number(p.lengthMeters) : null,
     usedMeters: Number(p.usedMeters ?? 0),
+    defaultAgentCommission: p.defaultAgentCommission != null ? Number(p.defaultAgentCommission) : null,
     notes: p.notes,
     createdAt: p.createdAt?.toISOString(),
   };
@@ -59,7 +60,7 @@ router.post("/products", async (req, res) => {
   const {
     name, category, subCategory, categoryId, subCategoryId,
     vendorId, serialNumber, macAddress,
-    purchasePrice, salePrice, condition, unit, meterStart, meterEnd, lengthMeters, notes,
+    purchasePrice, salePrice, defaultAgentCommission, condition, unit, meterStart, meterEnd, lengthMeters, notes,
   } = req.body;
 
   // Auto-calculate lengthMeters from start/end if provided
@@ -81,6 +82,7 @@ router.post("/products", async (req, res) => {
       macAddress: macAddress || null,
       purchasePrice: String(purchasePrice ?? 0),
       salePrice: String(salePrice ?? 0),
+      defaultAgentCommission: defaultAgentCommission != null ? String(defaultAgentCommission) : null,
       unit: (unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
       meterStart: meterStart != null ? String(meterStart) : null,
       meterEnd: meterEnd != null ? String(meterEnd) : null,
@@ -129,6 +131,7 @@ router.post("/products/bulk", async (req, res) => {
         macAddress: item.macAddress || null,
         purchasePrice: String(item.purchasePrice ?? 0),
         salePrice: String(item.salePrice ?? 0),
+        defaultAgentCommission: (item as any).defaultAgentCommission != null ? String((item as any).defaultAgentCommission) : null,
         notes: item.notes ?? null,
       }))
     )
@@ -167,11 +170,11 @@ router.patch("/products/:id", async (req, res) => {
   const allowed = [
     "name", "brand", "model", "category", "subCategory", "categoryId", "subCategoryId",
     "condition", "vendorId", "serialNumber", "macAddress",
-    "purchasePrice", "salePrice", "status", "unit", "meterStart", "meterEnd", "lengthMeters", "usedMeters", "notes",
+    "purchasePrice", "salePrice", "defaultAgentCommission", "status", "unit", "meterStart", "meterEnd", "lengthMeters", "usedMeters", "notes",
   ];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
-      if (["purchasePrice", "salePrice", "usedMeters", "meterStart", "meterEnd", "lengthMeters"].includes(key)) {
+      if (["purchasePrice", "salePrice", "defaultAgentCommission", "usedMeters", "meterStart", "meterEnd", "lengthMeters"].includes(key)) {
         updates[key] = req.body[key] != null ? String(req.body[key]) : null;
       } else {
         updates[key] = req.body[key];

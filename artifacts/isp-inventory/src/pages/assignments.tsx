@@ -1689,7 +1689,15 @@ export default function Assignments() {
                 <Label className="text-xs">Agent / Reseller (optional)</Label>
                 <Select
                   value={form.agentId || "__none"}
-                  onValueChange={(v) => setForm((f) => ({ ...f, agentId: v === "__none" ? "" : v, agentCommission: "" }))}
+                  onValueChange={(v) => {
+                    const newAgentId = v === "__none" ? "" : v;
+                    if (newAgentId) {
+                      const total = selectedProducts.reduce((sum, p) => sum + (Number((p as any).defaultAgentCommission ?? 0)), 0);
+                      setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: total > 0 ? String(total) : "" }));
+                    } else {
+                      setForm((f) => ({ ...f, agentId: "", agentCommission: "" }));
+                    }
+                  }}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder="কোনো agent নেই" />

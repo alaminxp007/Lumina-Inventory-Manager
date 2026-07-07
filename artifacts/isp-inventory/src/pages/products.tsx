@@ -58,7 +58,7 @@ type ProductRow = {
   condition: "new" | "used";
   hasSerialMac: boolean; quantity: number;
   serialEntries: SerialEntry[];
-  purchasePrice: string; salePrice: string; notes: string;
+  purchasePrice: string; salePrice: string; defaultAgentCommission: string; notes: string;
   meterStart: string; meterEnd: string;
 };
 
@@ -68,7 +68,7 @@ function makeProductRow(): ProductRow {
     productType: "equipment", categoryId: "", subCategoryId: "",
     condition: "new", hasSerialMac: false, quantity: 1,
     serialEntries: [{ serial: "", mac: "" }],
-    purchasePrice: "", salePrice: "", notes: "",
+    purchasePrice: "", salePrice: "", defaultAgentCommission: "", notes: "",
     meterStart: "", meterEnd: "",
   };
 }
@@ -1393,6 +1393,12 @@ function ProductRowEditor({
           <Input type="number" value={row.salePrice}
             onChange={(e) => set({ salePrice: e.target.value })} className="h-8 text-xs" />
         </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-violet-700">Agent Commission (৳)</Label>
+          <Input type="number" min={0} placeholder="Optional"
+            value={row.defaultAgentCommission}
+            onChange={(e) => set({ defaultAgentCommission: e.target.value })} className="h-8 text-xs" />
+        </div>
       </div>
 
       {/* Row subtotal */}
@@ -1931,6 +1937,7 @@ export default function Products() {
           serialNumber: null, macAddress: null,
           purchasePrice: Number(row.purchasePrice) || 0,
           salePrice: Number(row.salePrice) || 0,
+          defaultAgentCommission: row.defaultAgentCommission !== "" ? Number(row.defaultAgentCommission) : null,
           unit: "meter",
           meterStart: row.meterStart !== "" ? Number(row.meterStart) : null,
           meterEnd: row.meterEnd !== "" ? Number(row.meterEnd) : null,
@@ -1947,7 +1954,9 @@ export default function Products() {
             condition: row.condition,
             serialNumber: se.serial || null, macAddress: se.mac || null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0,
+            defaultAgentCommission: row.defaultAgentCommission !== "" ? Number(row.defaultAgentCommission) : null,
+            unit: "pcs", notes: row.notes || null,
           });
         }
       } else if (!row.hasSerialMac && row.quantity > 1) {
@@ -1959,7 +1968,9 @@ export default function Products() {
             subCategoryId: row.subCategoryId ? Number(row.subCategoryId) : null,
             condition: row.condition, serialNumber: null, macAddress: null,
             purchasePrice: Number(row.purchasePrice) || 0,
-            salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
+            salePrice: Number(row.salePrice) || 0,
+            defaultAgentCommission: row.defaultAgentCommission !== "" ? Number(row.defaultAgentCommission) : null,
+            unit: "pcs", notes: row.notes || null,
           });
         }
       } else {
@@ -1973,7 +1984,9 @@ export default function Products() {
           serialNumber: row.hasSerialMac ? (se.serial || null) : null,
           macAddress: row.hasSerialMac ? (se.mac || null) : null,
           purchasePrice: Number(row.purchasePrice) || 0,
-          salePrice: Number(row.salePrice) || 0, unit: "pcs", notes: row.notes || null,
+          salePrice: Number(row.salePrice) || 0,
+          defaultAgentCommission: row.defaultAgentCommission !== "" ? Number(row.defaultAgentCommission) : null,
+          unit: "pcs", notes: row.notes || null,
         });
       }
     }

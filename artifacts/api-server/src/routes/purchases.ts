@@ -30,6 +30,7 @@ function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
       macAddress: p.macAddress,
       purchasePrice: Number(p.purchasePrice),
       salePrice: Number(p.salePrice),
+      defaultAgentCommission: p.defaultAgentCommission != null ? Number(p.defaultAgentCommission) : null,
       status: p.status,
       unit: p.unit ?? "pcs",
       meterStart: p.meterStart != null ? Number(p.meterStart) : null,
@@ -105,6 +106,7 @@ router.post("/purchases", async (req, res) => {
       macAddress?: string | null;
       purchasePrice?: number;
       salePrice?: number;
+      defaultAgentCommission?: number | null;
       unit?: string;
       meterStart?: number | null;
       meterEnd?: number | null;
@@ -199,6 +201,7 @@ router.post("/purchases", async (req, res) => {
         macAddress: item.macAddress || null,
         purchasePrice: String(item.purchasePrice ?? 0),
         salePrice: String(item.salePrice ?? 0),
+        defaultAgentCommission: item.defaultAgentCommission != null ? String(item.defaultAgentCommission) : null,
         unit: (item.unit === "meter" ? "meter" : "pcs") as "pcs" | "meter",
         meterStart: item.meterStart != null ? String(item.meterStart) : null,
         meterEnd: item.meterEnd != null ? String(item.meterEnd) : null,
