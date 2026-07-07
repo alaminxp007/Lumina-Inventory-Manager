@@ -1692,8 +1692,24 @@ export default function Assignments() {
                   onValueChange={(v) => {
                     const newAgentId = v === "__none" ? "" : v;
                     if (newAgentId) {
-                      const total = selectedProducts.reduce((sum, p) => sum + (Number((p as any).defaultAgentCommission ?? 0)), 0);
-                      setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: total > 0 ? String(total) : "" }));
+                      const agent = activeAgents.find((a) => String(a.id) === newAgentId) as any;
+                      // Priority 1: sum product-level default commissions
+                      const productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
+                      if (productTotal > 0) {
+                        setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: String(productTotal) }));
+                      } else if (agent) {
+                        // Priority 2: agent's own rate × total sale price
+                        const saleTotal = selectedProducts.reduce((sum, p) => sum + effectivePrice(p), 0);
+                        let auto = 0;
+                        if (agent.commissionType === "percent") {
+                          auto = Math.round(saleTotal * Number(agent.commissionValue)) / 100;
+                        } else {
+                          auto = Number(agent.commissionValue);
+                        }
+                        setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: auto > 0 ? String(auto) : "" }));
+                      } else {
+                        setForm((f) => ({ ...f, agentId: newAgentId, agentCommission: "" }));
+                      }
                     } else {
                       setForm((f) => ({ ...f, agentId: "", agentCommission: "" }));
                     }
@@ -1706,26 +1722,41 @@ export default function Assignments() {
                     <SelectItem value="__none">— কোনো agent নেই —</SelectItem>
                     {activeAgents.map((a) => (
                       <SelectItem key={a.id} value={String(a.id)}>
-                        {a.name}{a.type === "external" ? " (Reseller)" : " (Employee)"}
+                        {a.name}{(a as any).type === "external" ? " (Reseller)" : " (Employee)"}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              {form.agentId && (
-                <div className="space-y-1">
-                  <Label className="text-xs">এই sale-এ commission (৳)</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="যেমন: 500"
-                    value={form.agentCommission}
-                    onChange={(e) => setForm((f) => ({ ...f, agentCommission: e.target.value }))}
-                    className="h-9"
-                  />
-                </div>
-              )}
+              {form.agentId && (() => {
+                const agent = activeAgents.find((a) => String(a.id) === form.agentId) as any;
+                const productTotal = selectedProducts.reduce((sum, p) => sum + Number((p as any).defaultAgentCommission ?? 0), 0);
+                let hint = "";
+                if (productTotal > 0) {
+                  hint = "— product default";
+                } else if (agent) {
+                  hint = agent.commissionType === "percent"
+                    ? `— auto: ${Number(agent.commissionValue)}%`
+                    : `— fixed: ৳${Number(agent.commissionValue)}`;
+                }
+                return (
+                  <div className="space-y-1">
+                    <Label className="text-xs">
+                      এই sale-এ commission (৳)
+                      {hint && <span className="ml-1 text-muted-foreground font-normal">{hint}</span>}
+                    </Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="যেমন: 500"
+                      value={form.agentCommission}
+                      onChange={(e) => setForm((f) => ({ ...f, agentCommission: e.target.value }))}
+                      className="h-9"
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="space-y-1">
