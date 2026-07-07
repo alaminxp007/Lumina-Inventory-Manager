@@ -30,7 +30,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "PORT=8080 pnpm --filter @workspace/api-server run dev"
+args = "PORT=8080 NODE_ENV=development bash scripts/start-api.sh"
 waitForPort = 8080
 
 [workflows.workflow.metadata]
@@ -62,3 +62,7 @@ channel = "stable-25_05"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
