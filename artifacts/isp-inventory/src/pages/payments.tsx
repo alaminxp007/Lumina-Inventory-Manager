@@ -312,6 +312,27 @@ export default function PaymentsPage() {
   const totalOutstandingDue = useMemo(() =>
     dueGroups.reduce((s, g) => s + g.due, 0), [dueGroups]);
 
+  // Fast lookup: groupKey → remaining due (for Received Payments tab)
+  const dueGroupMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of dueGroups) map.set(g.key, g.due);
+    return map;
+  }, [dueGroups]);
+
+  // All valid assignment group keys (including fully-paid ones) so we can
+  // distinguish "✓ Paid" (due=0, group exists) from "—" (payment has no matching group)
+  const allAssignmentGroupKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of assignments as any[]) {
+      const isInternal = !a.clientId && (a.walkinName ?? "").startsWith("[Internal]");
+      if (isInternal || a.saleType !== "paid" || !a.amount) continue;
+      const iw = !a.clientId && !!a.walkinName;
+      const rKey = iw ? `walkin:${a.walkinName}:${a.walkinPhone ?? ""}` : `client:${a.clientId}`;
+      set.add(`${a.installDate}|${rKey}|${a.employeeId}`);
+    }
+    return set;
+  }, [assignments]);
+
   const filteredDueGroups = useMemo(() => {
     if (!dueSearch) return dueGroups;
     const q = dueSearch.toLowerCase();
@@ -709,7 +730,10 @@ export default function PaymentsPage() {
               const isWalkin     = !p.clientId;
               const receiverName = p.receivedById ? (empMap.get(p.receivedById) ?? null) : null;
               const credited     = Number(p.amount ?? 0) + Number(p.discount ?? 0);
-              const currentDue   = getDue(p.clientId, p.walkinPhone, p.walkinName);
+              const _pRKey = p.clientId ? `client:${p.clientId}` : `walkin:${p.walkinName ?? ""}:${p.walkinPhone ?? ""}`;
+              const _pGKey = `${p.installDate}|${_pRKey}|${p.employeeId}`;
+              const groupExists  = allAssignmentGroupKeys.has(_pGKey);
+              const currentDue   = dueGroupMap.get(_pGKey) ?? 0;
               const pppoeId      = p.clientId ? clientPppoeMap.get(p.clientId) : undefined;
 
               return (
@@ -775,8 +799,10 @@ export default function PaymentsPage() {
                   <div className="w-24 text-right">
                     {currentDue > 0 ? (
                       <span className="text-sm font-semibold text-red-600">{fmtCurrency(currentDue)}</span>
-                    ) : (
+                    ) : groupExists ? (
                       <span className="text-xs text-emerald-600 font-medium">✓ Paid</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
                     )}
                   </div>
 
@@ -794,7 +820,9 @@ export default function PaymentsPage() {
                           walkinName: p.walkinName ?? "",
                           walkinPhone: p.walkinPhone ?? "",
                           employeeId: p.employeeId,
-                          installDate: new Date().toISOString().slice(0, 10),
+                          // Use the payment's installDate so any new payment
+                          // targets the same group key and reduces the same due
+                          installDate: p.installDate,
                           due: currentDue,
                           amount: currentDue > 0 ? String(currentDue) : "",
                           discount: "",
