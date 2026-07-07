@@ -432,7 +432,7 @@ function ProductSelector({
                       const rem = Number(p.lengthMeters ?? 0) - Number(p.usedMeters ?? 0);
                       return (
                         <span className={`font-medium ${rem <= 0 ? "text-red-500" : "text-blue-600"}`}>
-                          {rem}m বাকি
+                          {rem}m left
                         </span>
                       );
                     })()}
