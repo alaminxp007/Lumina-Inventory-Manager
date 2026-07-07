@@ -17,4 +17,14 @@ export interface AssignmentUpdate {
   warrantyMonths?: number;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  walkinName?: string | null;
+  /** @nullable */
+  walkinPhone?: string | null;
+  /** @nullable */
+  walkinAddress?: string | null;
+  /** @nullable */
+  agentId?: number | null;
+  /** @nullable */
+  agentCommission?: number | null;
 }
