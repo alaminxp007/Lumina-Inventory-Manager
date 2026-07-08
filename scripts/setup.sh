@@ -20,6 +20,9 @@ psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-categories.sql"
 echo "🌱 Seeding employees (default accounts)..."
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-employees.sql"
 
+echo "🌱 Seeding roles & permissions..."
+psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-roles.sql"
+
 echo "🌱 Seeding vendors..."
 psql "$DATABASE_URL" -f "$SCRIPTS_DIR/seed-vendors.sql"
 

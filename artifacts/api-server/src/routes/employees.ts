@@ -63,14 +63,28 @@ router.post("/employees", requirePermission("team", "add"), async (req, res) => 
   if (blocksPrivilegeEscalation(req)) {
     return res.status(403).json({ error: "Only a super admin can grant super admin access" });
   }
-  const passwordHash = hashPassword(password ?? "changeme123");
   const isSuperAdmin = role === "super_admin";
+  // Every non-super-admin employee must have a valid custom role — otherwise
+  // they silently end up with zero permissions (locked out of the whole app).
+  let resolvedRoleId: number | null = null;
+  if (!isSuperAdmin) {
+    const n = Number(roleId);
+    if (roleId == null || !Number.isInteger(n) || n <= 0) {
+      return res.status(400).json({ error: "A role must be selected for this employee" });
+    }
+    const [existingRole] = await db.select().from(rolesTable).where(eq(rolesTable.id, n)).limit(1);
+    if (!existingRole) {
+      return res.status(400).json({ error: "Selected role does not exist" });
+    }
+    resolvedRoleId = n;
+  }
+  const passwordHash = hashPassword(password ?? "changeme123");
   const [employee] = await db
     .insert(employeesTable)
     .values({
       name, phone, email,
       role: role ?? "employee",
-      roleId: isSuperAdmin ? null : (roleId ?? null),
+      roleId: resolvedRoleId,
       status: status ?? "active",
       passwordHash,
     })
@@ -99,6 +113,24 @@ router.patch("/employees/:id", requirePermission("team", "edit"), async (req, re
     if (req.body[key] !== undefined) updates[key] = req.body[key];
   }
   if (updates.role === "super_admin") updates.roleId = null;
+
+  // Resolve what the employee's role/roleId will be after this update, and
+  // make sure a non-super-admin never ends up with a null/invalid roleId —
+  // that would silently lock them out of the whole app.
+  const finalRole = updates.role ?? target.role;
+  const finalRoleIdRaw = "roleId" in updates ? updates.roleId : target.roleId;
+  if (finalRole !== "super_admin") {
+    const n = Number(finalRoleIdRaw);
+    if (finalRoleIdRaw == null || !Number.isInteger(n) || n <= 0) {
+      return res.status(400).json({ error: "A role must be selected for this employee" });
+    }
+    const [existingRole] = await db.select().from(rolesTable).where(eq(rolesTable.id, n)).limit(1);
+    if (!existingRole) {
+      return res.status(400).json({ error: "Selected role does not exist" });
+    }
+    if ("roleId" in updates) updates.roleId = n;
+  }
+
   if (req.body.password) {
     updates.passwordHash = hashPassword(req.body.password);
   }
