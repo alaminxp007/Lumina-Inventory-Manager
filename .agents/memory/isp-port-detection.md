@@ -31,3 +31,7 @@ Two things are both required for Replit to detect port 8080:
 Workflow command: `PORT=8080 bash scripts/start-api.sh`
 
 **Why:** After GitHub import, there's no easy shell access before workflows start — everything must be self-contained in the workflow itself.
+
+## Frontend workflow waitForPort must match Vite's actual port
+
+The isp-inventory frontend workflow sets `PORT=5000` but if `.replit`'s `waitForPort` for that workflow is left at a stale value (e.g. 3000), Replit times out waiting on the wrong port even though Vite boots fine on 5000. Always keep `waitForPort` equal to the `PORT` env var passed to the dev command. Also: after a fresh GitHub import, `node_modules` is typically absent (gitignored) — run `pnpm install` at the workspace root before restarting workflows, or both the API and frontend workflows fail with `MODULE_NOT_FOUND` / `vite: not found`.

@@ -23,7 +23,7 @@ This installs dependencies, pushes the DB schema, and seeds default accounts. Af
 ## Run & Operate
 
 - `PORT=8080 pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
-- `PORT=3000 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev` — run the frontend (port 3000)
+- `PORT=5000 BASE_PATH=/ pnpm --filter @workspace/isp-inventory run dev` — run the frontend (Vite serves on port 5000)
 - In practice, use the configured workflows — they inject the required env vars automatically.
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
