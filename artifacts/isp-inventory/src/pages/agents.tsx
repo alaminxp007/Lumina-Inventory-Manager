@@ -329,8 +329,6 @@ export default function AgentsPage() {
   const totalPaid = agents.reduce((s, a) => s + a.totalPaid, 0);
   const activeCount = agents.filter((a) => a.status === "active").length;
 
-  const isAdmin = (useAuth() as any).can("agents", "delete");
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -342,7 +340,7 @@ export default function AgentsPage() {
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">Commission tracking for employees and external resellers</p>
         </div>
-        {isAdmin && (
+        {canAdd && (
           <Button onClick={openAdd} className="gap-2">
             <Plus className="h-4 w-4" />
             Add Agent
@@ -466,7 +464,7 @@ export default function AgentsPage() {
                         <Wallet className="h-3 w-3" /> Pay
                       </Button>
                     )}
-                    {isAdmin && (
+                    {(canEdit || canDelete) && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" className="h-7 w-7">
@@ -474,15 +472,19 @@ export default function AgentsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEdit(agent)}>
-                            <Pencil className="h-4 w-4 mr-2" /> Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => handleDelete(agent)}
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" /> Delete
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem onClick={() => openEdit(agent)}>
+                              <Pencil className="h-4 w-4 mr-2" /> Edit
+                            </DropdownMenuItem>
+                          )}
+                          {canDelete && (
+                            <DropdownMenuItem
+                              className="text-red-600"
+                              onClick={() => handleDelete(agent)}
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" /> Delete
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
@@ -550,7 +552,7 @@ export default function AgentsPage() {
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <span className="font-semibold text-emerald-700">{fmt(p.commissionAmount)}</span>
-                                    {isAdmin && (
+                                    {canDelete && (
                                       <Button
                                         variant="ghost"
                                         size="icon"

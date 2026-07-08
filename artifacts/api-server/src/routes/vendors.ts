@@ -50,7 +50,9 @@ router.patch("/vendors/:id", requirePermission("vendors", "edit"), async (req, r
 
 router.delete("/vendors/:id", requirePermission("vendors", "delete"), async (req, res) => {
   const id = Number(req.params.id);
-  await db.delete(vendorsTable).where(eq(vendorsTable.id, id));
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid vendor id" });
+  const [deleted] = await db.delete(vendorsTable).where(eq(vendorsTable.id, id)).returning();
+  if (!deleted) return res.status(404).json({ error: "Vendor not found" });
   res.status(204).send();
 });
 

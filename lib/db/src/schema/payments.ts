@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, text, date, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, text, date, timestamp, index } from "drizzle-orm/pg-core";
 import { clientsTable } from "./clients";
 import { employeesTable } from "./employees";
 
@@ -19,6 +19,9 @@ export const paymentsTable = pgTable("payments", {
   notes: text("notes"),
   receivedById: integer("received_by_id").references(() => employeesTable.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("payments_client_id_idx").on(table.clientId),
+  index("payments_employee_id_idx").on(table.employeeId),
+]);
 
 export type Payment = typeof paymentsTable.$inferSelect;

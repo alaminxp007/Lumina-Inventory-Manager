@@ -148,6 +148,7 @@ router.get("/agents/:id", requirePermission("agents", "view"), async (req, res) 
 // PATCH /agents/:id — update agent
 router.patch("/agents/:id", requirePermission("agents", "edit"), async (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid agent id" });
   const allowed = ["name", "phone", "email", "type", "employeeId", "commissionType", "commissionValue", "notes", "status"];
   const updates: Record<string, any> = {};
   for (const key of allowed) {
@@ -163,7 +164,9 @@ router.patch("/agents/:id", requirePermission("agents", "edit"), async (req, res
 // DELETE /agents/:id — delete agent
 router.delete("/agents/:id", requirePermission("agents", "delete"), async (req, res) => {
   const id = Number(req.params.id);
-  await db.delete(agentsTable).where(eq(agentsTable.id, id));
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid agent id" });
+  const [deleted] = await db.delete(agentsTable).where(eq(agentsTable.id, id)).returning();
+  if (!deleted) return res.status(404).json({ error: "Agent not found" });
   res.json({ success: true });
 });
 
@@ -219,7 +222,9 @@ router.post("/agent-payments", requirePermission("agents", "add"), async (req, r
 // DELETE /agent-payments/:id — delete a payment
 router.delete("/agent-payments/:id", requirePermission("agents", "delete"), async (req, res) => {
   const id = Number(req.params.id);
-  await db.delete(agentPaymentsTable).where(eq(agentPaymentsTable.id, id));
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid payment id" });
+  const [deleted] = await db.delete(agentPaymentsTable).where(eq(agentPaymentsTable.id, id)).returning();
+  if (!deleted) return res.status(404).json({ error: "Payment not found" });
   res.json({ success: true });
 });
 

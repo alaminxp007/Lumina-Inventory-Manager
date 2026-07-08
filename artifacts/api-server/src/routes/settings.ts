@@ -136,18 +136,22 @@ router.post("/settings/telegram/test", requirePermission("general", "edit"), asy
   }
 
   const text = "✅ Lumina Inventory — Telegram notifications are working!";
-  const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
-  });
+  try {
+    const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    });
 
-  if (!tgRes.ok) {
-    const err = await tgRes.text();
-    return res.status(502).json({ error: `Telegram API error: ${err}` });
+    if (!tgRes.ok) {
+      const err = await tgRes.text();
+      return res.status(502).json({ error: `Telegram API error: ${err}` });
+    }
+
+    res.json({ ok: true });
+  } catch (e: any) {
+    return res.status(502).json({ error: `Could not reach Telegram API: ${e?.message ?? "network error"}` });
   }
-
-  res.json({ ok: true });
 });
 
 export default router;

@@ -5,6 +5,13 @@ import { ilike, or, eq } from "drizzle-orm";
 
 const router = Router();
 
+function canView(req: any, moduleKey: string): boolean {
+  const u = req.user;
+  if (!u) return false;
+  if (u.role === "super_admin") return true;
+  return !!u.permissions?.[moduleKey]?.view;
+}
+
 router.get("/search", async (req, res) => {
   const q = (req.query.q as string) ?? "";
   const type = (req.query.type as string) ?? "all";
@@ -13,12 +20,19 @@ router.get("/search", async (req, res) => {
     return res.json({ products: [], clients: [], employees: [] });
   }
 
+  // Only search the sections the requesting user actually has view access
+  // to — otherwise global search would leak data across module boundaries
+  // (e.g. an employee with no "team" access could still find employees).
+  const canProducts = canView(req, "inventory");
+  const canClients = canView(req, "clients");
+  const canEmployees = canView(req, "team");
+
   const pattern = `%${q}%`;
   let products: any[] = [];
   let clients: any[] = [];
   let employees: any[] = [];
 
-  if (type === "all" || type === "product") {
+  if ((type === "all" || type === "product") && canProducts) {
     const rows = await db
       .select()
       .from(productsTable)
@@ -50,7 +64,7 @@ router.get("/search", async (req, res) => {
     }));
   }
 
-  if (type === "all" || type === "client") {
+  if ((type === "all" || type === "client") && canClients) {
     const rows = await db
       .select()
       .from(clientsTable)
@@ -76,7 +90,7 @@ router.get("/search", async (req, res) => {
     }));
   }
 
-  if (type === "all" || type === "employee") {
+  if ((type === "all" || type === "employee") && canEmployees) {
     const rows = await db
       .select()
       .from(employeesTable)

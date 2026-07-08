@@ -50,19 +50,36 @@ router.get("/purchases", requirePermission("inventory", "view"), async (req, res
     .from(purchaseEntriesTable)
     .orderBy(desc(purchaseEntriesTable.createdAt));
 
-  const result = await Promise.all(
-    entries.map(async (entry) => {
-      const [vendor, addedBy, products] = await Promise.all([
-        entry.vendorId
-          ? db.select().from(vendorsTable).where(eq(vendorsTable.id, entry.vendorId)).then((r) => r[0])
-          : Promise.resolve(null),
-        entry.addedById
-          ? db.select().from(employeesTable).where(eq(employeesTable.id, entry.addedById)).then((r) => r[0])
-          : Promise.resolve(null),
-        db.select().from(productsTable).where(eq(productsTable.purchaseEntryId, entry.id)),
-      ]);
-      return formatEntry(entry, vendor, addedBy, products);
-    })
+  if (entries.length === 0) return res.json([]);
+
+  // Batch-fetch related vendors/employees/products in 3 queries total instead
+  // of doing 3 queries per entry (N+1).
+  const vendorIds = [...new Set(entries.map((e) => e.vendorId).filter((v): v is number => v != null))];
+  const addedByIds = [...new Set(entries.map((e) => e.addedById).filter((v): v is number => v != null))];
+  const entryIds = entries.map((e) => e.id);
+
+  const [vendors, addedBys, allProducts] = await Promise.all([
+    vendorIds.length ? db.select().from(vendorsTable).where(inArray(vendorsTable.id, vendorIds)) : Promise.resolve([]),
+    addedByIds.length ? db.select().from(employeesTable).where(inArray(employeesTable.id, addedByIds)) : Promise.resolve([]),
+    db.select().from(productsTable).where(inArray(productsTable.purchaseEntryId, entryIds)),
+  ]);
+
+  const vendorMap = new Map(vendors.map((v) => [v.id, v]));
+  const addedByMap = new Map(addedBys.map((e) => [e.id, e]));
+  const productsByEntry = new Map<number, any[]>();
+  for (const p of allProducts) {
+    if (p.purchaseEntryId == null) continue;
+    if (!productsByEntry.has(p.purchaseEntryId)) productsByEntry.set(p.purchaseEntryId, []);
+    productsByEntry.get(p.purchaseEntryId)!.push(p);
+  }
+
+  const result = entries.map((entry) =>
+    formatEntry(
+      entry,
+      entry.vendorId != null ? vendorMap.get(entry.vendorId) ?? null : null,
+      entry.addedById != null ? addedByMap.get(entry.addedById) ?? null : null,
+      productsByEntry.get(entry.id) ?? []
+    )
   );
 
   res.json(result);

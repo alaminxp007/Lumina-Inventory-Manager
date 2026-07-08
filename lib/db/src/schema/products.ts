@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, numeric, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { vendorsTable } from "./vendors";
@@ -29,7 +29,13 @@ export const productsTable = pgTable("products", {
   defaultAgentCommission: numeric("default_agent_commission", { precision: 12, scale: 2 }),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("products_status_idx").on(table.status),
+  index("products_purchase_entry_id_idx").on(table.purchaseEntryId),
+  index("products_category_id_idx").on(table.categoryId),
+  index("products_sub_category_id_idx").on(table.subCategoryId),
+  index("products_vendor_id_idx").on(table.vendorId),
+]);
 
 export const insertProductSchema = createInsertSchema(productsTable).omit({ id: true, createdAt: true });
 export type InsertProduct = z.infer<typeof insertProductSchema>;
