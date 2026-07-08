@@ -22,6 +22,9 @@ import {
   Banknote, Search, Trash2, TrendingUp, Wallet,
   Smartphone, Building2, CalendarDays, User, Filter, Plus, AlertCircle,
 } from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+} from "recharts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -450,33 +453,76 @@ export default function PaymentsPage() {
         <p className="text-sm text-muted-foreground mt-0.5">All received payments — filter by date or method</p>
       </div>
 
-      <Tabs defaultValue="dues">
+      <Tabs defaultValue="received">
         <TabsList>
+          <TabsTrigger value="received">Received Payments</TabsTrigger>
           <TabsTrigger value="dues" className="gap-1.5">
             Outstanding Dues
             {dueGroups.length > 0 && (
               <span className="ml-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">{dueGroups.length}</span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="received">Received Payments</TabsTrigger>
         </TabsList>
 
         {/* ── Outstanding Dues Tab ── */}
         <TabsContent value="dues" className="space-y-4 mt-4">
-          {/* Summary */}
+          {/* Summary + Chart */}
           {dueGroups.length > 0 ? (
-            <div className="rounded-xl border bg-red-50 border-red-200 p-4 flex items-center gap-4">
-              <AlertCircle className="h-6 w-6 text-red-500 shrink-0" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground">Total Outstanding Dues</p>
-                <p className="text-2xl font-bold text-red-600">{fmtCurrency(totalOutstandingDue)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {dueGroups.length} group{dueGroups.length !== 1 ? "s" : ""} with pending payment
-                </p>
+            <div className="rounded-xl border bg-red-50 border-red-200 p-3 flex items-stretch gap-4">
+              {/* Compact stats */}
+              <div className="flex items-center gap-3 shrink-0">
+                <AlertCircle className="h-5 w-5 text-red-500 shrink-0" />
+                <div>
+                  <p className="text-[11px] text-muted-foreground leading-none mb-1">Total Outstanding</p>
+                  <p className="text-xl font-bold text-red-600 leading-none">{fmtCurrency(totalOutstandingDue)}</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {dueGroups.length} group{dueGroups.length !== 1 ? "s" : ""} pending
+                  </p>
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="w-px bg-red-200 shrink-0" />
+
+              {/* Bar chart — due per recipient */}
+              <div className="flex-1 min-w-0" style={{ height: 72 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={dueGroups.map((g) => ({
+                      name: g.recipientName.length > 12 ? g.recipientName.slice(0, 12) + "…" : g.recipientName,
+                      due: g.due,
+                    }))}
+                    layout="vertical"
+                    margin={{ top: 2, right: 8, left: 4, bottom: 2 }}
+                  >
+                    <XAxis type="number" hide />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={90}
+                      tick={{ fontSize: 11, fill: "#6b7280" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(v: number) => [fmtCurrency(v), "Due"]}
+                      contentStyle={{ fontSize: 11, padding: "2px 8px" }}
+                    />
+                    <Bar dataKey="due" radius={[0, 3, 3, 0]} barSize={14}>
+                      {dueGroups.map((_, i) => (
+                        <Cell
+                          key={i}
+                          fill={["#ef4444", "#f97316", "#eab308"][i % 3]}
+                          fillOpacity={0.8}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4 flex items-center gap-3">
+            <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-3 flex items-center gap-3">
               <TrendingUp className="h-5 w-5 text-emerald-600 shrink-0" />
               <div>
                 <p className="font-semibold text-emerald-700">All dues cleared ✓</p>

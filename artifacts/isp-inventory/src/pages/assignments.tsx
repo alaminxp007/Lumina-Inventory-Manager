@@ -1339,21 +1339,21 @@ export default function Assignments() {
                   </span>
 
                   {/* Employee */}
-                  <span className="shrink-0 w-36 flex flex-col items-end gap-0.5">
+                  <span className="shrink-0 w-36 flex flex-col items-start gap-0.5">
                     <span className="text-sm text-muted-foreground truncate max-w-full">{group.employeeName}</span>
                     <RoleBadge role={group.employeeRole} />
                   </span>
 
                   {/* Total / Due */}
-                  <span className="shrink-0 text-right w-36">
-                    <span className="text-sm font-semibold text-emerald-700 block">
+                  <span className="shrink-0 w-36 flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-emerald-700">
                       {groupTotal > 0 ? fmtCurrency(groupTotal) : freeItems.length === group.items.length ? "Free" : "—"}
                     </span>
                     {dueAmount > 0 && (
-                      <span className="text-xs font-medium text-red-600 block">Due: {fmtCurrency(dueAmount)}</span>
+                      <span className="text-xs font-medium text-red-600">Due: {fmtCurrency(dueAmount)}</span>
                     )}
                     {groupTotal > 0 && dueAmount === 0 && paidAmount > 0 && (
-                      <span className="text-xs text-emerald-600 block">✓ Paid</span>
+                      <span className="text-xs text-emerald-600">✓ Paid</span>
                     )}
                   </span>
 
@@ -1369,7 +1369,7 @@ export default function Assignments() {
 
                   {/* Pay button — stop propagation so it doesn't toggle accordion */}
                   {canCreate && groupTotal > 0 ? (
-                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <span className="shrink-0 w-[90px] flex justify-end" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant={dueAmount > 0 ? "default" : "outline"}
@@ -1398,7 +1398,7 @@ export default function Assignments() {
                       </Button>
                     </span>
                   ) : (
-                    <span className="shrink-0 w-[68px]" aria-hidden />
+                    <span className="shrink-0 w-[90px]" aria-hidden />
                   )}
 
                   {/* Edit / Delete — always visible; per-item for single, expand hint for multi */}
