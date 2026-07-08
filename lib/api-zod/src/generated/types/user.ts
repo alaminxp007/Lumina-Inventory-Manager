@@ -5,6 +5,7 @@
  * ISP Inventory Management System API
  * OpenAPI spec version: 0.1.0
  */
+import type { UserPermissions } from './userPermissions';
 import type { UserRole } from './userRole';
 import type { UserStatus } from './userStatus';
 
@@ -13,6 +14,10 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  roleId?: number | null;
+  roleName?: string | null;
+  isSuperAdmin?: boolean;
+  permissions?: UserPermissions;
   status: UserStatus;
   createdAt?: string;
 }

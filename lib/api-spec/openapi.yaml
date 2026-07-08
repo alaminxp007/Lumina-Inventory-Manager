@@ -87,6 +87,77 @@ paths:
         "200":
           description: Logged out
 
+  # Roles
+  /roles:
+    get:
+      operationId: listRoles
+      tags: [roles]
+      summary: List all roles
+      responses:
+        "200":
+          description: List of roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Role"
+    post:
+      operationId: createRole
+      tags: [roles]
+      summary: Create a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "201":
+          description: Created role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+
+  /roles/{id}:
+    patch:
+      operationId: updateRole
+      tags: [roles]
+      summary: Update a role
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleUpdate"
+      responses:
+        "200":
+          description: Updated role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+    delete:
+      operationId: deleteRole
+      tags: [roles]
+      summary: Delete a role
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   # Vendors
   /vendors:
     get:
@@ -895,11 +966,81 @@ components:
         role:
           type: string
           enum: [super_admin, admin, employee, viewer]
+        roleId:
+          type: integer
+          nullable: true
+        roleName:
+          type: string
+          nullable: true
+        isSuperAdmin:
+          type: boolean
+        permissions:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: boolean
         status:
           type: string
           enum: [active, inactive]
         createdAt:
           type: string
+
+    # Role schemas
+    RolePermissions:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          view:
+            type: boolean
+          add:
+            type: boolean
+          edit:
+            type: boolean
+          delete:
+            type: boolean
+          print:
+            type: boolean
+
+    Role:
+      type: object
+      required: [id, name, permissions, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        permissions:
+          $ref: "#/components/schemas/RolePermissions"
+        createdAt:
+          type: string
+
+    RoleInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        permissions:
+          $ref: "#/components/schemas/RolePermissions"
+
+    RoleUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        permissions:
+          $ref: "#/components/schemas/RolePermissions"
 
     # Vendor schemas
     Vendor:
@@ -1473,6 +1614,12 @@ components:
         role:
           type: string
           enum: [super_admin, admin, employee, viewer]
+        roleId:
+          type: integer
+          nullable: true
+        roleName:
+          type: string
+          nullable: true
         status:
           type: string
           enum: [active, inactive]
@@ -1492,6 +1639,9 @@ components:
         role:
           type: string
           enum: [super_admin, admin, employee, viewer]
+        roleId:
+          type: integer
+          nullable: true
         status:
           type: string
           enum: [active, inactive]
@@ -1510,6 +1660,9 @@ components:
         role:
           type: string
           enum: [super_admin, admin, employee, viewer]
+        roleId:
+          type: integer
+          nullable: true
         status:
           type: string
           enum: [active, inactive]

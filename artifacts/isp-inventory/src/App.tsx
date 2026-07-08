@@ -20,6 +20,7 @@ import Categories from "@/pages/categories";
 import SettingsGeneral from "@/pages/settings-general";
 import SettingsProfile from "@/pages/settings-profile";
 import ReportsPage from "@/pages/reports";
+import RolesPage from "@/pages/roles";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,8 +31,8 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
-  const { user, isLoading } = useAuth();
+function ProtectedRoute({ component: Component, module }: { component: React.ComponentType; module?: string }) {
+  const { user, isLoading, can } = useAuth();
 
   if (isLoading) {
     return (
@@ -43,6 +44,21 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 
   if (!user) {
     return <Redirect to="/login" />;
+  }
+
+  // A module the current user cannot view should be blocked entirely, not
+  // just hidden from the nav — someone could otherwise navigate to it directly.
+  if (module && !can(module, "view")) {
+    return (
+      <Layout>
+        <div className="flex flex-col items-center justify-center py-24 text-center gap-2">
+          <h1 className="text-xl font-semibold">Access restricted</h1>
+          <p className="text-muted-foreground text-sm max-w-sm">
+            You don't have permission to view this page. Contact your administrator if you believe this is a mistake.
+          </p>
+        </div>
+      </Layout>
+    );
   }
 
   return (
@@ -57,20 +73,21 @@ function Router() {
     <Switch>
       <Route path="/" component={() => <Redirect to="/dashboard" />} />
       <Route path="/login" component={Login} />
-      <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
-      <Route path="/products" component={() => <ProtectedRoute component={Products} />} />
-      <Route path="/vendors" component={() => <ProtectedRoute component={Vendors} />} />
-      <Route path="/clients/:id" component={() => <ProtectedRoute component={ClientDetail} />} />
-      <Route path="/clients" component={() => <ProtectedRoute component={Clients} />} />
-      <Route path="/employees" component={() => <ProtectedRoute component={Employees} />} />
-      <Route path="/assignments" component={() => <ProtectedRoute component={Assignments} />} />
-      <Route path="/payments" component={() => <ProtectedRoute component={PaymentsPage} />} />
-      <Route path="/agents" component={() => <ProtectedRoute component={AgentsPage} />} />
-      <Route path="/categories" component={() => <ProtectedRoute component={Categories} />} />
+      <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} module="dashboard" />} />
+      <Route path="/products" component={() => <ProtectedRoute component={Products} module="inventory" />} />
+      <Route path="/vendors" component={() => <ProtectedRoute component={Vendors} module="vendors" />} />
+      <Route path="/clients/:id" component={() => <ProtectedRoute component={ClientDetail} module="clients" />} />
+      <Route path="/clients" component={() => <ProtectedRoute component={Clients} module="clients" />} />
+      <Route path="/employees" component={() => <ProtectedRoute component={Employees} module="team" />} />
+      <Route path="/assignments" component={() => <ProtectedRoute component={Assignments} module="assignments" />} />
+      <Route path="/payments" component={() => <ProtectedRoute component={PaymentsPage} module="payments" />} />
+      <Route path="/agents" component={() => <ProtectedRoute component={AgentsPage} module="agents" />} />
+      <Route path="/categories" component={() => <ProtectedRoute component={Categories} module="categories" />} />
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
-      <Route path="/reports" component={() => <ProtectedRoute component={ReportsPage} />} />
-      <Route path="/settings/general" component={() => <ProtectedRoute component={SettingsGeneral} />} />
+      <Route path="/reports" component={() => <ProtectedRoute component={ReportsPage} module="reports" />} />
+      <Route path="/settings/general" component={() => <ProtectedRoute component={SettingsGeneral} module="general" />} />
       <Route path="/settings/profile" component={() => <ProtectedRoute component={SettingsProfile} />} />
+      <Route path="/settings/roles" component={() => <ProtectedRoute component={RolesPage} module="roles" />} />
       <Route component={NotFound} />
     </Switch>
   );

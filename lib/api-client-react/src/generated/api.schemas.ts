@@ -32,11 +32,17 @@ export const UserStatus = {
   inactive: 'inactive',
 } as const;
 
+export type UserPermissions = {[key: string]: {[key: string]: boolean}};
+
 export interface User {
   id: number;
   name: string;
   email: string;
   role: UserRole;
+  roleId?: number | null;
+  roleName?: string | null;
+  isSuperAdmin?: boolean;
+  permissions?: UserPermissions;
   status: UserStatus;
   createdAt?: string;
 }
@@ -44,6 +50,34 @@ export interface User {
 export interface AuthResponse {
   token: string;
   user: User;
+}
+
+export interface RolePermissions {[key: string]: {
+  view?: boolean;
+  add?: boolean;
+  edit?: boolean;
+  delete?: boolean;
+  print?: boolean;
+}}
+
+export interface Role {
+  id: number;
+  name: string;
+  description?: string | null;
+  permissions: RolePermissions;
+  createdAt: string;
+}
+
+export interface RoleInput {
+  name: string;
+  description?: string | null;
+  permissions?: RolePermissions;
+}
+
+export interface RoleUpdate {
+  name?: string;
+  description?: string | null;
+  permissions?: RolePermissions;
 }
 
 export interface Vendor {
@@ -519,6 +553,8 @@ export interface Employee {
   phone: string;
   email: string;
   role: EmployeeRole;
+  roleId?: number | null;
+  roleName?: string | null;
   status: EmployeeStatus;
   createdAt: string;
 }
@@ -657,6 +693,7 @@ export interface EmployeeInput {
   phone: string;
   email: string;
   role: EmployeeInputRole;
+  roleId?: number | null;
   status: EmployeeInputStatus;
   password: string;
 }
@@ -684,6 +721,7 @@ export interface EmployeeUpdate {
   phone?: string;
   email?: string;
   role?: EmployeeUpdateRole;
+  roleId?: number | null;
   status?: EmployeeUpdateStatus;
   password?: string;
 }
@@ -733,16 +771,6 @@ export interface AssignmentUpdate {
   warrantyMonths?: number;
   /** @nullable */
   notes?: string | null;
-  /** @nullable */
-  walkinName?: string | null;
-  /** @nullable */
-  walkinPhone?: string | null;
-  /** @nullable */
-  walkinAddress?: string | null;
-  /** @nullable */
-  agentId?: number | null;
-  /** @nullable */
-  agentCommission?: number | null;
 }
 
 export interface LowStockItem {

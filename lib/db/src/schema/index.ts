@@ -4,6 +4,7 @@ export * from "./purchase_entries";
 export * from "./products";
 export * from "./clients";
 export * from "./employees";
+export * from "./roles";
 export * from "./agents";
 export * from "./agent_payments";
 export * from "./assignments";

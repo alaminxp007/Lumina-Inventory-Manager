@@ -13,6 +13,7 @@ export interface EmployeeUpdate {
   phone?: string;
   email?: string;
   role?: EmployeeUpdateRole;
+  roleId?: number | null;
   status?: EmployeeUpdateStatus;
   password?: string;
 }

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { usersTable, employeesTable } from "@workspace/db";
+import { usersTable, employeesTable, rolesTable } from "@workspace/db";
+import type { RolePermissions } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 import { logger } from "../lib/logger";
@@ -43,6 +44,58 @@ export function verifyToken(token: string): { userId: number; role: string } | n
   }
 }
 
+/** Loads the current permission context for an employee (fresh on every request,
+ *  so role/permission edits take effect immediately without re-login). */
+export async function loadUserContext(userId: number) {
+  const [employee] = await db
+    .select()
+    .from(employeesTable)
+    .where(eq(employeesTable.id, userId))
+    .limit(1);
+  if (!employee || employee.status !== "active") return null;
+
+  const isSuperAdmin = employee.role === "super_admin";
+  let permissions: RolePermissions = {};
+  let roleName: string | null = null;
+
+  if (!isSuperAdmin && employee.roleId != null) {
+    const [role] = await db.select().from(rolesTable).where(eq(rolesTable.id, employee.roleId)).limit(1);
+    if (role) {
+      permissions = (role.permissions as RolePermissions) ?? {};
+      roleName = role.name;
+    }
+  }
+
+  return {
+    userId: employee.id,
+    id: employee.id,
+    name: employee.name,
+    email: employee.email,
+    role: employee.role,
+    roleId: employee.roleId,
+    roleName,
+    isSuperAdmin,
+    permissions,
+    status: employee.status,
+    createdAt: employee.createdAt,
+  };
+}
+
+function formatUserContext(ctx: NonNullable<Awaited<ReturnType<typeof loadUserContext>>>) {
+  return {
+    id: ctx.id,
+    name: ctx.name,
+    email: ctx.email,
+    role: ctx.role,
+    roleId: ctx.roleId,
+    roleName: ctx.roleName,
+    isSuperAdmin: ctx.isSuperAdmin,
+    permissions: ctx.permissions,
+    status: ctx.status,
+    createdAt: ctx.createdAt?.toISOString(),
+  };
+}
+
 router.post("/auth/login", async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
@@ -60,17 +113,8 @@ router.post("/auth/login", async (req, res) => {
 
   if (employee && employee.passwordHash === hash && employee.status === "active") {
     const token = generateToken(employee.id, employee.role);
-    return res.json({
-      token,
-      user: {
-        id: employee.id,
-        name: employee.name,
-        email: employee.email,
-        role: employee.role,
-        status: employee.status,
-        createdAt: employee.createdAt?.toISOString(),
-      },
-    });
+    const ctx = await loadUserContext(employee.id);
+    return res.json({ token, user: ctx ? formatUserContext(ctx) : null });
   }
 
   // Fallback check users table
@@ -110,24 +154,12 @@ router.get("/auth/me", async (req, res) => {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 
-  const [employee] = await db
-    .select()
-    .from(employeesTable)
-    .where(eq(employeesTable.id, payload.userId))
-    .limit(1);
-
-  if (!employee) {
+  const ctx = await loadUserContext(payload.userId);
+  if (!ctx) {
     return res.status(401).json({ error: "User not found" });
   }
 
-  return res.json({
-    id: employee.id,
-    name: employee.name,
-    email: employee.email,
-    role: employee.role,
-    status: employee.status,
-    createdAt: employee.createdAt?.toISOString(),
-  });
+  return res.json(formatUserContext(ctx));
 });
 
 /* ── PUT /auth/profile ─────────────────────────────────────── */
@@ -170,17 +202,8 @@ router.put("/auth/profile", async (req, res) => {
 
   await db.update(employeesTable).set(updates).where(eq(employeesTable.id, payload.userId));
 
-  const [updated] = await db.select().from(employeesTable)
-    .where(eq(employeesTable.id, payload.userId)).limit(1);
-
-  return res.json({
-    id: updated.id,
-    name: updated.name,
-    email: updated.email,
-    role: updated.role,
-    status: updated.status,
-    createdAt: updated.createdAt?.toISOString(),
-  });
+  const ctx = await loadUserContext(payload.userId);
+  return res.json(ctx ? formatUserContext(ctx) : null);
 });
 
 router.post("/auth/logout", (_req, res) => {

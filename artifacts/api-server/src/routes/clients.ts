@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { clientsTable, assignmentsTable, productsTable, employeesTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -26,7 +27,7 @@ function formatClient(c: any) {
   };
 }
 
-router.get("/clients", async (req, res) => {
+router.get("/clients", requirePermission("clients", "view"), async (req, res) => {
   const { status } = req.query;
   const conditions = [];
   if (status) conditions.push(eq(clientsTable.status, status as string));
@@ -40,7 +41,7 @@ router.get("/clients", async (req, res) => {
   res.json(clients.map(formatClient));
 });
 
-router.post("/clients", async (req, res) => {
+router.post("/clients", requirePermission("clients", "add"), async (req, res) => {
   const {
     name, clientCode, pppoeId, package: pkg, monthlyBill,
     phone, address, email, zone, subZone, tjBox,
@@ -58,7 +59,7 @@ router.post("/clients", async (req, res) => {
   res.status(201).json(formatClient(client));
 });
 
-router.get("/clients/:id", async (req, res) => {
+router.get("/clients/:id", requirePermission("clients", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, id));
   if (!client) return res.status(404).json({ error: "Client not found" });
@@ -110,7 +111,7 @@ router.get("/clients/:id", async (req, res) => {
   res.json({ ...formatClient(client), assignments });
 });
 
-router.patch("/clients/:id", async (req, res) => {
+router.patch("/clients/:id", requirePermission("clients", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = [
@@ -133,7 +134,7 @@ router.patch("/clients/:id", async (req, res) => {
   res.json(formatClient(client));
 });
 
-router.delete("/clients/:id", async (req, res) => {
+router.delete("/clients/:id", requirePermission("clients", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(clientsTable).where(eq(clientsTable.id, id));
   res.status(204).send();

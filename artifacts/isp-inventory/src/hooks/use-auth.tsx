@@ -7,12 +7,18 @@ import { useLocation } from "wouter";
 // Configure the api-client-react to use our token
 setAuthTokenGetter(() => localStorage.getItem("isp_token"));
 
+export type PermissionAction = "view" | "add" | "edit" | "delete" | "print";
+
 interface AuthContextType {
   user: User | null;
   token: string | null;
   login: (data: LoginInput) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
+  /** True super_admin — always has unrestricted access, bypasses the permission matrix. */
+  isSuperAdmin: boolean;
+  /** Checks whether the current user can perform `action` on `moduleKey`. */
+  can: (moduleKey: string, action: PermissionAction) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -57,8 +63,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const isSuperAdmin = !!(user as any)?.isSuperAdmin || user?.role === "super_admin";
+
+  const can = (moduleKey: string, action: PermissionAction): boolean => {
+    if (isSuperAdmin) return true;
+    const permissions = (user as any)?.permissions as Record<string, Record<string, boolean>> | undefined;
+    return !!permissions?.[moduleKey]?.[action];
+  };
+
   return (
-    <AuthContext.Provider value={{ user: user || null, token, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user: user || null, token, login, logout, isLoading, isSuperAdmin, can }}>
       {children}
     </AuthContext.Provider>
   );

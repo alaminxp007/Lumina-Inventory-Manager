@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { purchaseEntriesTable, productsTable, vendorsTable, employeesTable } from "@workspace/db";
 import { eq, desc, inArray } from "drizzle-orm";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -43,7 +44,7 @@ function formatEntry(entry: any, vendor: any, addedBy: any, products: any[]) {
 }
 
 // GET /purchases — list all entries with products
-router.get("/purchases", async (req, res) => {
+router.get("/purchases", requirePermission("inventory", "view"), async (req, res) => {
   const entries = await db
     .select()
     .from(purchaseEntriesTable)
@@ -68,7 +69,7 @@ router.get("/purchases", async (req, res) => {
 });
 
 // GET /purchases/:id
-router.get("/purchases/:id", async (req, res) => {
+router.get("/purchases/:id", requirePermission("inventory", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const [entry] = await db.select().from(purchaseEntriesTable).where(eq(purchaseEntriesTable.id, id));
   if (!entry) return res.status(404).json({ error: "Purchase entry not found" });
@@ -87,7 +88,7 @@ router.get("/purchases/:id", async (req, res) => {
 });
 
 // POST /purchases — create entry + products
-router.post("/purchases", async (req, res) => {
+router.post("/purchases", requirePermission("inventory", "add"), async (req, res) => {
   const { invoiceNumber, purchaseDate, vendorId, notes, items } = req.body as {
     invoiceNumber?: string;
     purchaseDate: string;
@@ -226,7 +227,7 @@ router.post("/purchases", async (req, res) => {
 });
 
 // PATCH /purchases/:id — update invoice header fields
-router.patch("/purchases/:id", async (req, res) => {
+router.patch("/purchases/:id", requirePermission("inventory", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: "Invalid id" });
 
@@ -263,7 +264,7 @@ router.patch("/purchases/:id", async (req, res) => {
 });
 
 // DELETE /purchases/:id — deletes entry; products get purchaseEntryId set to null (via onDelete: set null)
-router.delete("/purchases/:id", async (req, res) => {
+router.delete("/purchases/:id", requirePermission("inventory", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   // First nullify products so they don't disappear from inventory
   await db

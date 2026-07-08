@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import healthRouter from "./health";
-import authRouter, { verifyToken } from "./auth";
+import authRouter, { verifyToken, loadUserContext } from "./auth";
 import vendorsRouter from "./vendors";
 import productsRouter from "./products";
 import purchasesRouter from "./purchases";
@@ -13,6 +13,7 @@ import categoriesRouter from "./categories";
 import paymentsRouter from "./payments";
 import agentsRouter from "./agents";
 import settingsRouter from "./settings";
+import rolesRouter from "./roles";
 
 const router: IRouter = Router();
 
@@ -20,8 +21,10 @@ const router: IRouter = Router();
 router.use(healthRouter);
 router.use(authRouter);
 
-// Global auth guard — all routes below require a valid token
-router.use((req: Request, res: Response, next: NextFunction) => {
+// Global auth guard — all routes below require a valid token.
+// Also loads the user's live permission context (role/roleId/permissions)
+// on every request so role edits take effect immediately without re-login.
+router.use(async (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Not authenticated" });
@@ -30,7 +33,11 @@ router.use((req: Request, res: Response, next: NextFunction) => {
   if (!payload) {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
-  (req as any).user = payload;
+  const ctx = await loadUserContext(payload.userId);
+  if (!ctx) {
+    return res.status(401).json({ error: "User not found or inactive" });
+  }
+  (req as any).user = ctx;
   next();
 });
 
@@ -46,5 +53,6 @@ router.use(categoriesRouter);
 router.use(paymentsRouter);
 router.use(agentsRouter);
 router.use(settingsRouter);
+router.use(rolesRouter);
 
 export default router;

@@ -3,25 +3,9 @@ import { db } from "@workspace/db";
 import { assignmentsTable, productsTable, clientsTable, employeesTable, productCategoriesTable } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import { sendTelegramNotification } from "../lib/telegram";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
-
-// ─── RBAC helpers ────────────────────────────────────────────────────────────
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const role = (req as any).user?.role;
-  if (role !== "admin" && role !== "super_admin") {
-    return res.status(403).json({ error: "Admin access required" });
-  }
-  next();
-}
-
-function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
-  const role = (req as any).user?.role;
-  if (role !== "super_admin") {
-    return res.status(403).json({ error: "Super-admin access required" });
-  }
-  next();
-}
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -135,7 +119,7 @@ function formatRow(row: any) {
 }
 
 // ─── GET /assignments ─────────────────────────────────────────────────────────
-router.get("/assignments", async (req, res) => {
+router.get("/assignments", requirePermission("assignments", "view"), async (req, res) => {
   const { clientId, employeeId, status, saleType } = req.query;
   const conditions = [];
   if (clientId)    conditions.push(eq(assignmentsTable.clientId, Number(clientId)));
@@ -156,7 +140,7 @@ router.get("/assignments", async (req, res) => {
 });
 
 // ─── POST /assignments — single (admin+) ─────────────────────────────────────
-router.post("/assignments", requireAdmin, async (req, res) => {
+router.post("/assignments", requirePermission("assignments", "add"), async (req, res) => {
   const { productId, clientId, walkinName, walkinPhone, employeeId, agentId, agentCommission, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
@@ -265,7 +249,7 @@ router.post("/assignments", requireAdmin, async (req, res) => {
 });
 
 // ─── POST /assignments/bulk — atomic multi-product (admin+) ───────────────────
-router.post("/assignments/bulk", requireAdmin, async (req, res) => {
+router.post("/assignments/bulk", requirePermission("assignments", "add"), async (req, res) => {
   const { items, clientId, walkinName, walkinPhone, walkinAddress, employeeId, agentId, agentCommission, installDate, notes } = req.body as {
     items: Array<{ productId: number; saleType: "paid" | "free"; amount?: number | null; metersAssigned?: number | null }>;
     clientId?: number | null;
@@ -436,7 +420,7 @@ router.post("/assignments/bulk", requireAdmin, async (req, res) => {
 });
 
 // ─── GET /assignments/:id ─────────────────────────────────────────────────────
-router.get("/assignments/:id", async (req, res) => {
+router.get("/assignments/:id", requirePermission("assignments", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const rows = await db
     .select()
@@ -451,7 +435,7 @@ router.get("/assignments/:id", async (req, res) => {
 });
 
 // ─── PATCH /assignments/:id — (admin+) ───────────────────────────────────────
-router.patch("/assignments/:id", requireAdmin, async (req, res) => {
+router.patch("/assignments/:id", requirePermission("assignments", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "walkinAddress", "warrantyMonths", "agentId", "agentCommission"];
@@ -510,7 +494,7 @@ router.patch("/assignments/:id", requireAdmin, async (req, res) => {
 });
 
 // ─── DELETE /assignments/:id — (super_admin only) ─────────────────────────────
-router.delete("/assignments/:id", requireSuperAdmin, async (req, res) => {
+router.delete("/assignments/:id", requirePermission("assignments", "delete"), async (req, res) => {
   const id = Number(req.params.id);
 
   const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));

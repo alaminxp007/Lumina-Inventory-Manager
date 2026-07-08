@@ -2,10 +2,11 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { vendorsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
-router.get("/vendors", async (_req, res) => {
+router.get("/vendors", requirePermission("vendors", "view"), async (_req, res) => {
   const vendors = await db.select().from(vendorsTable).orderBy(vendorsTable.createdAt);
   const result = vendors.map((v) => ({
     ...v,
@@ -14,7 +15,7 @@ router.get("/vendors", async (_req, res) => {
   res.json(result);
 });
 
-router.post("/vendors", async (req, res) => {
+router.post("/vendors", requirePermission("vendors", "add"), async (req, res) => {
   const { name, phone, email, address, companyName } = req.body;
   if (!name || !phone || !email || !address || !companyName) {
     return res.status(400).json({ error: "All fields are required" });
@@ -28,14 +29,14 @@ router.post("/vendors", async (req, res) => {
   res.status(201).json({ ...vendor, createdAt: vendor.createdAt?.toISOString() });
 });
 
-router.get("/vendors/:id", async (req, res) => {
+router.get("/vendors/:id", requirePermission("vendors", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const [vendor] = await db.select().from(vendorsTable).where(eq(vendorsTable.id, id));
   if (!vendor) return res.status(404).json({ error: "Vendor not found" });
   res.json({ ...vendor, createdAt: vendor.createdAt?.toISOString() });
 });
 
-router.patch("/vendors/:id", async (req, res) => {
+router.patch("/vendors/:id", requirePermission("vendors", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   const { name, phone, email, address, companyName } = req.body;
   const [vendor] = await db
@@ -47,7 +48,7 @@ router.patch("/vendors/:id", async (req, res) => {
   res.json({ ...vendor, createdAt: vendor.createdAt?.toISOString() });
 });
 
-router.delete("/vendors/:id", async (req, res) => {
+router.delete("/vendors/:id", requirePermission("vendors", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(vendorsTable).where(eq(vendorsTable.id, id));
   res.status(204).send();

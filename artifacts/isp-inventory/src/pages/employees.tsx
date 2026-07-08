@@ -4,6 +4,7 @@ import {
   useCreateEmployee,
   useUpdateEmployee,
   useDeleteEmployee,
+  useListRoles,
   getListEmployeesQueryKey,
 } from "@workspace/api-client-react";
 import type { Employee } from "@workspace/api-client-react";
@@ -27,12 +28,15 @@ const ROLE_COLORS: Record<string, string> = {
   viewer: "bg-gray-100 text-gray-800 border-gray-200",
 };
 
-type EForm = { name: string; phone: string; email: string; role: string; status: string; password: string };
-const emptyForm: EForm = { name: "", phone: "", email: "", role: "employee", status: "active", password: "" };
+// "roleChoice" carries either "super_admin" (the hardcoded bypass) or a
+// custom role id (as a string, since <Select> values must be strings).
+type EForm = { name: string; phone: string; email: string; roleChoice: string; status: string; password: string };
+const emptyForm: EForm = { name: "", phone: "", email: "", roleChoice: "", status: "active", password: "" };
 
 export default function Employees() {
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const { data: employees, isLoading } = useListEmployees();
+  const { data: roles } = useListRoles();
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
   const deleteEmployee = useDeleteEmployee();
@@ -44,8 +48,6 @@ export default function Employees() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [form, setForm] = useState<EForm>(emptyForm);
   const [editId, setEditId] = useState<number | null>(null);
-
-  const isSuperAdmin = user?.role === "super_admin";
 
   const filtered = (employees ?? []).filter((e) => {
     const q = search.toLowerCase();

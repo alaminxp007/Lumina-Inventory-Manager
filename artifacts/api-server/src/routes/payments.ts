@@ -1,27 +1,13 @@
-import { Router, type Request, type Response, type NextFunction } from "express";
+import { Router } from "express";
 import { db } from "@workspace/db";
 import { paymentsTable, clientsTable, employeesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { verifyToken } from "./auth";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
-// Auth middleware — require valid Bearer token
-function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "Not authenticated" });
-  }
-  const payload = verifyToken(authHeader.slice(7));
-  if (!payload) {
-    return res.status(401).json({ error: "Invalid or expired token" });
-  }
-  (req as any).user = payload;
-  next();
-}
-
 // GET /payments — list all payments
-router.get("/payments", requireAuth, async (req, res) => {
+router.get("/payments", requirePermission("payments", "view"), async (req, res) => {
   const rows = await db
     .select()
     .from(paymentsTable)
@@ -34,7 +20,7 @@ router.get("/payments", requireAuth, async (req, res) => {
 });
 
 // POST /payments — record a payment for a group
-router.post("/payments", requireAuth, async (req, res) => {
+router.post("/payments", requirePermission("payments", "add"), async (req, res) => {
   const { clientId, walkinName, walkinPhone, employeeId, installDate, amount, discount, method, accountNumber, transactionId, notes, receivedById } = req.body as {
     clientId?: number | null;
     walkinName?: string;
@@ -113,12 +99,8 @@ router.post("/payments", requireAuth, async (req, res) => {
   res.status(201).json({ ...inserted, amount: Number(inserted.amount), discount: Number(inserted.discount) });
 });
 
-// DELETE /payments/:id — remove a payment record (admin/super_admin only)
-router.delete("/payments/:id", requireAuth, async (req, res) => {
-  const user = (req as any).user as { userId: number; role: string };
-  if (!["admin", "super_admin"].includes(user.role)) {
-    return res.status(403).json({ error: "Not authorized" });
-  }
+// DELETE /payments/:id — remove a payment record
+router.delete("/payments/:id", requirePermission("payments", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
   await db.delete(paymentsTable).where(eq(paymentsTable.id, id));

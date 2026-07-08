@@ -20,6 +20,7 @@ import {
   Wallet,
   Handshake,
   BarChart2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,26 +35,31 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const MAIN_NAV = [
-  { href: "/dashboard",   label: "Dashboard",   icon: Activity },
-  { href: "/products",    label: "Inventory",   icon: Box },
-  { href: "/assignments", label: "Assignments", icon: Link2 },
-  { href: "/payments",    label: "Payments",    icon: Wallet },
-  { href: "/clients",     label: "Clients",     icon: Users },
-  { href: "/agents",      label: "Agents",      icon: Handshake },
-  { href: "/reports",     label: "Reports",     icon: BarChart2 },
+  { href: "/dashboard",   label: "Dashboard",   icon: Activity,   module: "dashboard" },
+  { href: "/products",    label: "Inventory",   icon: Box,        module: "inventory" },
+  { href: "/assignments", label: "Assignments", icon: Link2,      module: "assignments" },
+  { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
+  { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
+  { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
+  { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
 ];
 
 const SETTINGS_NAV = [
-  { href: "/settings/general", label: "General",    icon: SlidersHorizontal },
-  { href: "/vendors",          label: "Vendors",    icon: Building2 },
-  { href: "/categories",       label: "Categories", icon: Layers },
-  { href: "/employees",        label: "Team",       icon: HardDrive },
+  { href: "/settings/general", label: "General",    icon: SlidersHorizontal, module: "general" },
+  { href: "/vendors",          label: "Vendors",    icon: Building2,         module: "vendors" },
+  { href: "/categories",       label: "Categories", icon: Layers,            module: "categories" },
+  { href: "/employees",        label: "Team",       icon: HardDrive,         module: "team" },
+  { href: "/settings/roles",   label: "Roles",      icon: ShieldCheck,       module: "roles" },
 ];
 
 const SETTINGS_ROUTES = SETTINGS_NAV.map((i) => i.href);
 
 function NavLinks({ onClick }: { onClick?: () => void }) {
   const [location] = useLocation();
+  const { can } = useAuth();
+
+  const visibleMainNav = MAIN_NAV.filter((item) => can(item.module, "view"));
+  const visibleSettingsNav = SETTINGS_NAV.filter((item) => can(item.module, "view"));
 
   const isSettingsActive = SETTINGS_ROUTES.some((r) => location.startsWith(r));
   const [settingsOpen, setSettingsOpen] = useState(isSettingsActive);
@@ -61,7 +67,7 @@ function NavLinks({ onClick }: { onClick?: () => void }) {
   return (
     <>
       {/* Main items */}
-      {MAIN_NAV.map((item) => {
+      {visibleMainNav.map((item) => {
         const Icon = item.icon;
         const isActive = location.startsWith(item.href);
         return (
@@ -78,44 +84,46 @@ function NavLinks({ onClick }: { onClick?: () => void }) {
         );
       })}
 
-      {/* Settings group */}
-      <div className="pt-1">
-        <button
-          onClick={() => setSettingsOpen((v) => !v)}
-          className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-            isSettingsActive
-              ? "text-primary font-medium bg-primary/5"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-          }`}
-        >
-          <Settings className="h-4 w-4 shrink-0" />
-          <span className="flex-1 text-left">Settings</span>
-          {settingsOpen
-            ? <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-            : <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
-        </button>
+      {/* Settings group — hidden entirely if the user can't see any settings page */}
+      {visibleSettingsNav.length > 0 && (
+        <div className="pt-1">
+          <button
+            onClick={() => setSettingsOpen((v) => !v)}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+              isSettingsActive
+                ? "text-primary font-medium bg-primary/5"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span className="flex-1 text-left">Settings</span>
+            {settingsOpen
+              ? <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              : <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
+          </button>
 
-        {settingsOpen && (
-          <div className="mt-0.5 ml-3 pl-3 border-l border-border space-y-0.5">
-            {SETTINGS_NAV.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.startsWith(item.href);
-              return (
-                <Link key={item.href} href={item.href} onClick={onClick}>
-                  <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm ${
-                    isActive
-                      ? "bg-primary text-primary-foreground font-medium"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}>
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{item.label}</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          {settingsOpen && (
+            <div className="mt-0.5 ml-3 pl-3 border-l border-border space-y-0.5">
+              {visibleSettingsNav.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.startsWith(item.href);
+                return (
+                  <Link key={item.href} href={item.href} onClick={onClick}>
+                    <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm ${
+                      isActive
+                        ? "bg-primary text-primary-foreground font-medium"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}>
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

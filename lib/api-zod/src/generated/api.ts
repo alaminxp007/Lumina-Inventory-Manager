@@ -31,6 +31,10 @@ export const LoginResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
+  "isSuperAdmin": zod.boolean().optional(),
+  "permissions": zod.record(zod.string(), zod.record(zod.string(), zod.boolean())).optional(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string().optional()
 })
@@ -45,6 +49,10 @@ export const GetMeResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
+  "isSuperAdmin": zod.boolean().optional(),
+  "permissions": zod.record(zod.string(), zod.record(zod.string(), zod.boolean())).optional(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string().optional()
 })
@@ -54,6 +62,99 @@ export const GetMeResponse = zod.object({
  * @summary Logout
  */
 export const LogoutResponse = zod.unknown()
+
+
+/**
+ * @summary List all roles
+ */
+export const ListRolesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "permissions": zod.record(zod.string(), zod.object({
+  "view": zod.boolean().optional(),
+  "add": zod.boolean().optional(),
+  "edit": zod.boolean().optional(),
+  "delete": zod.boolean().optional(),
+  "print": zod.boolean().optional()
+})),
+  "createdAt": zod.string()
+})
+export const ListRolesResponse = zod.array(ListRolesResponseItem)
+
+
+/**
+ * @summary Create a role
+ */
+export const CreateRoleBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "permissions": zod.record(zod.string(), zod.object({
+  "view": zod.boolean().optional(),
+  "add": zod.boolean().optional(),
+  "edit": zod.boolean().optional(),
+  "delete": zod.boolean().optional(),
+  "print": zod.boolean().optional()
+})).optional()
+})
+
+export const CreateRoleResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "permissions": zod.record(zod.string(), zod.object({
+  "view": zod.boolean().optional(),
+  "add": zod.boolean().optional(),
+  "edit": zod.boolean().optional(),
+  "delete": zod.boolean().optional(),
+  "print": zod.boolean().optional()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Update a role
+ */
+export const UpdateRoleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateRoleBody = zod.object({
+  "name": zod.string().optional(),
+  "description": zod.string().nullish(),
+  "permissions": zod.record(zod.string(), zod.object({
+  "view": zod.boolean().optional(),
+  "add": zod.boolean().optional(),
+  "edit": zod.boolean().optional(),
+  "delete": zod.boolean().optional(),
+  "print": zod.boolean().optional()
+})).optional()
+})
+
+export const UpdateRoleResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "permissions": zod.record(zod.string(), zod.object({
+  "view": zod.boolean().optional(),
+  "add": zod.boolean().optional(),
+  "edit": zod.boolean().optional(),
+  "delete": zod.boolean().optional(),
+  "print": zod.boolean().optional()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a role
+ */
+export const DeleteRoleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteRoleResponse = zod.void()
 
 
 /**
@@ -699,6 +800,8 @@ export const GetClientResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -781,6 +884,8 @@ export const ListEmployeesResponseItem = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 })
@@ -795,6 +900,7 @@ export const CreateEmployeeBody = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "password": zod.string()
 })
@@ -805,6 +911,8 @@ export const CreateEmployeeResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 })
@@ -823,6 +931,8 @@ export const GetEmployeeResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 })
@@ -840,6 +950,7 @@ export const UpdateEmployeeBody = zod.object({
   "phone": zod.string().optional(),
   "email": zod.string().optional(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']).optional(),
+  "roleId": zod.number().nullish(),
   "status": zod.enum(['active', 'inactive']).optional(),
   "password": zod.string().optional()
 })
@@ -850,6 +961,8 @@ export const UpdateEmployeeResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 })
@@ -938,6 +1051,8 @@ export const ListAssignmentsResponseItem = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -1029,6 +1144,8 @@ export const CreateAssignmentResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -1113,6 +1230,8 @@ export const GetAssignmentResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -1206,6 +1325,8 @@ export const UpdateAssignmentResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -1330,6 +1451,8 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }).optional(),
@@ -1574,6 +1697,8 @@ export const GlobalSearchResponse = zod.object({
   "phone": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['super_admin', 'admin', 'employee', 'viewer']),
+  "roleId": zod.number().nullish(),
+  "roleName": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive']),
   "createdAt": zod.string()
 }))

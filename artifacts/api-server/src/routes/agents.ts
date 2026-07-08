@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { agentsTable, agentPaymentsTable, assignmentsTable, clientsTable, productsTable } from "@workspace/db";
 import { eq, isNotNull, and } from "drizzle-orm";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -21,7 +22,7 @@ function formatPayment(p: any) {
 }
 
 // GET /agents — list all agents with commission summary
-router.get("/agents", async (_req, res) => {
+router.get("/agents", requirePermission("agents", "view"), async (_req, res) => {
   const [agents, allSales, allPayments] = await Promise.all([
     db.select().from(agentsTable).orderBy(agentsTable.createdAt),
     db
@@ -60,7 +61,7 @@ router.get("/agents", async (_req, res) => {
 });
 
 // POST /agents — create agent
-router.post("/agents", async (req, res) => {
+router.post("/agents", requirePermission("agents", "add"), async (req, res) => {
   const { name, phone, email, type, employeeId, commissionType, commissionValue, notes, status } = req.body as {
     name: string;
     phone?: string;
@@ -94,7 +95,7 @@ router.post("/agents", async (req, res) => {
 });
 
 // GET /agents/:id — agent detail with full sales and payments
-router.get("/agents/:id", async (req, res) => {
+router.get("/agents/:id", requirePermission("agents", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const [agent] = await db.select().from(agentsTable).where(eq(agentsTable.id, id));
   if (!agent) return res.status(404).json({ error: "Agent not found" });
@@ -145,7 +146,7 @@ router.get("/agents/:id", async (req, res) => {
 });
 
 // PATCH /agents/:id — update agent
-router.patch("/agents/:id", async (req, res) => {
+router.patch("/agents/:id", requirePermission("agents", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   const allowed = ["name", "phone", "email", "type", "employeeId", "commissionType", "commissionValue", "notes", "status"];
   const updates: Record<string, any> = {};
@@ -160,14 +161,14 @@ router.patch("/agents/:id", async (req, res) => {
 });
 
 // DELETE /agents/:id — delete agent
-router.delete("/agents/:id", async (req, res) => {
+router.delete("/agents/:id", requirePermission("agents", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(agentsTable).where(eq(agentsTable.id, id));
   res.json({ success: true });
 });
 
 // GET /agent-payments — list payments, optionally filtered by agentId
-router.get("/agent-payments", async (req, res) => {
+router.get("/agent-payments", requirePermission("agents", "view"), async (req, res) => {
   const { agentId } = req.query;
   const conditions = [];
   if (agentId) conditions.push(eq(agentPaymentsTable.agentId, Number(agentId)));
@@ -182,7 +183,7 @@ router.get("/agent-payments", async (req, res) => {
 });
 
 // POST /agent-payments — record commission payment
-router.post("/agent-payments", async (req, res) => {
+router.post("/agent-payments", requirePermission("agents", "add"), async (req, res) => {
   const { agentId, period, salesAmount, commissionAmount, method, accountNumber, transactionId, notes, paidAt } = req.body as {
     agentId: number;
     period: string;
@@ -216,7 +217,7 @@ router.post("/agent-payments", async (req, res) => {
 });
 
 // DELETE /agent-payments/:id — delete a payment
-router.delete("/agent-payments/:id", async (req, res) => {
+router.delete("/agent-payments/:id", requirePermission("agents", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(agentPaymentsTable).where(eq(agentPaymentsTable.id, id));
   res.json({ success: true });

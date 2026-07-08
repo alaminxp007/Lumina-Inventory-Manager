@@ -3,8 +3,10 @@ import { db } from "@workspace/db";
 import { productsTable, clientsTable, employeesTable, assignmentsTable, productCategoriesTable } from "@workspace/db";
 import { eq, sql, and, gte } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
+router.use(requirePermission("dashboard", "view"));
 
 router.get("/dashboard/stats", async (_req, res) => {
   const [productStats] = await db

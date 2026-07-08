@@ -7,6 +7,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { randomBytes } from "crypto";
 import fs from "fs";
+import { requirePermission } from "../lib/permissions";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_DIR = path.join(__dirname, "../uploads");
@@ -40,12 +41,10 @@ const ALLOWED_KEYS = [
 
 type SettingKey = (typeof ALLOWED_KEYS)[number];
 
-const ADMIN_ROLES = new Set(["super_admin", "admin"]);
-
-// GET /settings — return settings; sensitive keys only for admins
+// GET /settings — return settings; sensitive keys only for those with settings edit access
 router.get("/settings", async (req, res) => {
-  const user = (req as any).user as { userId: number; role: string } | undefined;
-  const isAdmin = user && ADMIN_ROLES.has(user.role);
+  const user = (req as any).user as { role: string; isSuperAdmin?: boolean; permissions?: Record<string, any> } | undefined;
+  const isAdmin = !!user && (user.role === "super_admin" || !!user.permissions?.general?.edit);
 
   const rows = await db
     .select()
@@ -72,15 +71,8 @@ router.get("/settings", async (req, res) => {
   res.json(result);
 });
 
-function requireAdmin(req: any, res: any, next: any) {
-  if (!ADMIN_ROLES.has(req.user?.role)) {
-    return res.status(403).json({ error: "Admin access required" });
-  }
-  next();
-}
-
 // PUT /settings — upsert one or more settings
-router.put("/settings", requireAdmin, async (req, res) => {
+router.put("/settings", requirePermission("general", "edit"), async (req, res) => {
   const body = req.body as Record<string, string>;
   const entries: { key: string; value: string }[] = [];
 
@@ -105,7 +97,7 @@ router.put("/settings", requireAdmin, async (req, res) => {
 });
 
 // POST /settings/logo/upload — upload a logo image, save URL to settings
-router.post("/settings/logo/upload", requireAdmin, (req, res, next) => {
+router.post("/settings/logo/upload", requirePermission("general", "edit"), (req, res, next) => {
   upload.single("logo")(req, res, (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || "Upload failed" });
@@ -129,7 +121,7 @@ router.post("/settings/logo/upload", requireAdmin, (req, res, next) => {
 });
 
 // POST /settings/telegram/test — send a test notification
-router.post("/settings/telegram/test", requireAdmin, async (_req, res) => {
+router.post("/settings/telegram/test", requirePermission("general", "edit"), async (_req, res) => {
   const rows = await db
     .select()
     .from(appSettingsTable)

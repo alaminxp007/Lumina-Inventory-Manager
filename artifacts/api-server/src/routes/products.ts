@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { productsTable, vendorsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { requirePermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -35,7 +36,7 @@ function formatProduct(p: any, vendor?: any) {
   };
 }
 
-router.get("/products", async (req, res) => {
+router.get("/products", requirePermission("inventory", "view"), async (req, res) => {
   const { category, subCategory, status, vendorId, condition } = req.query;
 
   const conditions = [];
@@ -56,7 +57,7 @@ router.get("/products", async (req, res) => {
   res.json(result);
 });
 
-router.post("/products", async (req, res) => {
+router.post("/products", requirePermission("inventory", "add"), async (req, res) => {
   const {
     name, category, subCategory, categoryId, subCategoryId,
     vendorId, serialNumber, macAddress,
@@ -101,7 +102,7 @@ router.post("/products", async (req, res) => {
 });
 
 // Bulk create — used when quantity > 1
-router.post("/products/bulk", async (req, res) => {
+router.post("/products/bulk", requirePermission("inventory", "add"), async (req, res) => {
   const { items } = req.body as {
     items: Array<{
       name: string; category: string; subCategory: string;
@@ -151,7 +152,7 @@ router.post("/products/bulk", async (req, res) => {
   res.status(201).json(result);
 });
 
-router.get("/products/:id", async (req, res) => {
+router.get("/products/:id", requirePermission("inventory", "view"), async (req, res) => {
   const id = Number(req.params.id);
   const rows = await db
     .select()
@@ -164,7 +165,7 @@ router.get("/products/:id", async (req, res) => {
   res.json(formatProduct(p, v));
 });
 
-router.patch("/products/:id", async (req, res) => {
+router.patch("/products/:id", requirePermission("inventory", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = [
@@ -202,7 +203,7 @@ router.patch("/products/:id", async (req, res) => {
   res.json(formatProduct(product, vendor));
 });
 
-router.delete("/products/:id", async (req, res) => {
+router.delete("/products/:id", requirePermission("inventory", "delete"), async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(productsTable).where(eq(productsTable.id, id));
   res.status(204).send();
