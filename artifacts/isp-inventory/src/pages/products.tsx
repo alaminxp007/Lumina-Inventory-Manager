@@ -373,8 +373,8 @@ function InvoiceModal({ entry, cats, onClose }: {
 
 // ─── Purchase Entry collapsible row ──────────────────────────────────────────
 
-function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved }: {
-  entry: PurchaseEntry; cats: any[]; vendors: any[]; canEdit: boolean;
+function PurchaseRow({ entry, cats, vendors, canEdit, canDelete, onDeleteEntry, onEditSaved }: {
+  entry: PurchaseEntry; cats: any[]; vendors: any[]; canEdit: boolean; canDelete: boolean;
   onDeleteEntry: (id: number) => void;
   onEditSaved: () => void;
 }) {
@@ -439,22 +439,22 @@ function PurchaseRow({ entry, cats, vendors, canEdit, onDeleteEntry, onEditSaved
         </button>
 
         {canEdit && (
-          <>
-            <button
-              onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}
-              className="p-1 rounded hover:bg-blue-100 text-blue-600 shrink-0"
-              title="Edit purchase entry"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
-              className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0"
-              title="Delete purchase entry"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </>
+          <button
+            onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}
+            className="p-1 rounded hover:bg-blue-100 text-blue-600 shrink-0"
+            title="Edit purchase entry"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {canDelete && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry.id); }}
+            className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0"
+            title="Delete purchase entry"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
         )}
       </div>
 
@@ -1837,7 +1837,7 @@ function FiberSummaryPanel({ products, onRefresh }: { products: any[]; onRefresh
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Products() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: purchases, isLoading } = useListPurchases();
   const { data: existingProducts } = useListProducts();
   const { data: vendors } = useListVendors();
@@ -1859,7 +1859,9 @@ export default function Products() {
   const [entryNotes, setEntryNotes] = useState("");
   const [productRows, setProductRows] = useState<ProductRow[]>([makeProductRow()]);
 
-  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+  const canAdd = can("inventory", "add");
+  const canEdit = can("inventory", "edit");
+  const canDelete = can("inventory", "delete");
   const cats = allCats ?? [];
 
   // Build DB sets for duplicate checking
@@ -2058,7 +2060,7 @@ export default function Products() {
             </span>
           </p>
         </div>
-        {canEdit && (
+        {canAdd && (
           <Button onClick={openDialog}>
             <Plus className="h-4 w-4 mr-2" /> New Purchase
           </Button>
@@ -2108,7 +2110,7 @@ export default function Products() {
           <div className="text-center py-16 text-muted-foreground border rounded-lg">
             <Layers className="h-8 w-8 mx-auto mb-2 opacity-30" />
             <p>{search ? "No entries match your search" : "No purchase entries yet"}</p>
-            {!search && canEdit && (
+            {!search && canAdd && (
               <Button variant="outline" className="mt-3" onClick={openDialog}>
                 <Plus className="h-4 w-4 mr-2" /> Add First Purchase
               </Button>
@@ -2116,7 +2118,7 @@ export default function Products() {
           </div>
         ) : (
           filtered.map((entry) => (
-            <PurchaseRow key={entry.id} entry={entry} cats={cats} vendors={vendors ?? []} canEdit={canEdit} onDeleteEntry={setDeleteId} onEditSaved={() => qc.invalidateQueries()} />
+            <PurchaseRow key={entry.id} entry={entry} cats={cats} vendors={vendors ?? []} canEdit={canEdit} canDelete={canDelete} onDeleteEntry={setDeleteId} onEditSaved={() => qc.invalidateQueries()} />
           ))
         )}
       </div>

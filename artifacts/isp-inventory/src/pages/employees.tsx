@@ -34,7 +34,7 @@ type EForm = { name: string; phone: string; email: string; roleChoice: string; s
 const emptyForm: EForm = { name: "", phone: "", email: "", roleChoice: "", status: "active", password: "" };
 
 export default function Employees() {
-  const { user, isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin, can } = useAuth();
   const { data: employees, isLoading } = useListEmployees();
   const { data: roles } = useListRoles();
   const createEmployee = useCreateEmployee();
@@ -42,6 +42,10 @@ export default function Employees() {
   const deleteEmployee = useDeleteEmployee();
   const qc = useQueryClient();
   const { toast } = useToast();
+
+  const canAdd = can("team", "add");
+  const canEdit = can("team", "edit");
+  const canDelete = can("team", "delete");
 
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
@@ -56,26 +60,35 @@ export default function Employees() {
 
   function openCreate() { setForm(emptyForm); setEditId(null); setDialog("create"); }
   function openEdit(e: Employee) {
-    setForm({ name: e.name, phone: e.phone, email: e.email, role: e.role, status: e.status, password: "" });
+    const roleChoice = e.role === "super_admin" ? "super_admin" : (e.roleId != null ? String(e.roleId) : "");
+    setForm({ name: e.name, phone: e.phone, email: e.email, roleChoice, status: e.status, password: "" });
     setEditId(e.id); setDialog("edit");
   }
 
   function invalidate() { qc.invalidateQueries({ queryKey: getListEmployeesQueryKey() }); }
 
   async function handleSave() {
-    if (!form.name || !form.phone || !form.email || !form.role) {
+    if (!form.name || !form.phone || !form.email || !form.roleChoice) {
       toast({ title: "All fields are required", variant: "destructive" }); return;
     }
     if (dialog === "create" && !form.password) {
       toast({ title: "Password is required for new employees", variant: "destructive" }); return;
     }
+    const isSuperAdminChoice = form.roleChoice === "super_admin";
+    const basePayload: any = {
+      name: form.name,
+      phone: form.phone,
+      email: form.email,
+      role: isSuperAdminChoice ? "super_admin" : "employee",
+      roleId: isSuperAdminChoice ? null : Number(form.roleChoice),
+      status: form.status as any,
+    };
     try {
-      const payload: any = { name: form.name, phone: form.phone, email: form.email, role: form.role as any, status: form.status as any, password: form.password || "changeme123" };
       if (dialog === "create") {
-        await createEmployee.mutateAsync({ data: payload });
+        await createEmployee.mutateAsync({ data: { ...basePayload, password: form.password || "changeme123" } });
         toast({ title: "Employee created" });
       } else if (dialog === "edit" && editId) {
-        const updatePayload: any = { name: form.name, phone: form.phone, email: form.email, role: form.role as any, status: form.status as any };
+        const updatePayload: any = { ...basePayload };
         if (form.password) updatePayload.password = form.password;
         await updateEmployee.mutateAsync({ id: editId, data: updatePayload });
         toast({ title: "Employee updated" });
@@ -102,7 +115,7 @@ export default function Employees() {
           <h1 className="text-2xl font-bold">Team</h1>
           <p className="text-muted-foreground text-sm">{employees?.length ?? 0} employees</p>
         </div>
-        {isSuperAdmin && (
+        {canAdd && (
           <Button onClick={openCreate} data-testid="button-create-employee">
             <Plus className="h-4 w-4 mr-2" /> Add Employee
           </Button>
@@ -123,7 +136,7 @@ export default function Employees() {
               <th className="text-left px-4 py-3 font-medium">Phone</th>
               <th className="text-left px-4 py-3 font-medium">Role</th>
               <th className="text-left px-4 py-3 font-medium">Status</th>
-              {isSuperAdmin && <th className="text-right px-4 py-3 font-medium">Actions</th>}
+              {(canEdit || canDelete) && <th className="text-right px-4 py-3 font-medium">Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -146,16 +159,18 @@ export default function Employees() {
                   <td className="px-4 py-3 text-muted-foreground">{e.phone}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_COLORS[e.role] ?? ""}`}>
-                      {e.role.replace("_", " ")}
+                      {e.role === "super_admin" ? "Super Admin" : (e.roleName ?? "No role")}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant={e.status === "active" ? "default" : "secondary"} className="text-xs">{e.status}</Badge>
                   </td>
-                  {isSuperAdmin && (
+                  {(canEdit || canDelete) && (
                     <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(e)} data-testid={`button-edit-employee-${e.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                      {e.id !== user?.id && (
+                      {canEdit && (
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(e)} data-testid={`button-edit-employee-${e.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
+                      )}
+                      {canDelete && e.id !== user?.id && (
                         <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(e.id)} data-testid={`button-delete-employee-${e.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
                       )}
                     </td>
@@ -180,13 +195,13 @@ export default function Employees() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Role</Label>
-                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                  <SelectTrigger data-testid="select-employee-role"><SelectValue /></SelectTrigger>
+                <Select value={form.roleChoice} onValueChange={(v) => setForm({ ...form, roleChoice: v })}>
+                  <SelectTrigger data-testid="select-employee-role"><SelectValue placeholder="Select a role" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="super_admin">Super Admin</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="employee">Employee</SelectItem>
-                    <SelectItem value="viewer">Viewer</SelectItem>
+                    {isSuperAdmin && <SelectItem value="super_admin">Super Admin</SelectItem>}
+                    {(roles ?? []).map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Bell, Building2, Loader2, Send, ImageIcon, Upload, X } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 type AppSettings = {
   company_name: string;
@@ -29,6 +30,8 @@ function Section({ title, icon: Icon, children }: { title: string; icon: React.E
 }
 
 export default function SettingsGeneral() {
+  const { can } = useAuth();
+  const canEdit = can("general", "edit");
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -137,6 +140,7 @@ export default function SettingsGeneral() {
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="e.g. Lumina"
               maxLength={60}
+              disabled={!canEdit}
             />
             <p className="text-xs text-muted-foreground">Shown in the sidebar and login page.</p>
           </div>
@@ -156,13 +160,15 @@ export default function SettingsGeneral() {
                     className="h-14 w-14 rounded-xl object-contain border-2 border-border bg-muted/20 p-1"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setLogoUrl("")}
-                    className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => setLogoUrl("")}
+                      className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="h-14 w-14 rounded-xl border-2 border-dashed border-border bg-muted/20 flex items-center justify-center text-muted-foreground">
@@ -187,7 +193,7 @@ export default function SettingsGeneral() {
                   variant="outline"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
+                  disabled={uploading || !canEdit}
                   className="h-8 text-xs"
                 >
                   {uploading
@@ -210,11 +216,13 @@ export default function SettingsGeneral() {
               placeholder="https://example.com/logo.png"
               type="url"
               className="text-xs h-8"
+              disabled={!canEdit}
             />
             <p className="text-xs text-muted-foreground">Shown in the sidebar instead of the default icon.</p>
           </div>
         </div>
 
+        {canEdit && (
         <Button
           onClick={() => saveSection({ company_name: companyName, logo_url: logoUrl })}
           disabled={saving}
@@ -223,6 +231,7 @@ export default function SettingsGeneral() {
           {saving && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
           Save Profile
         </Button>
+        )}
       </Section>
 
       {/* ── Telegram Notifications ── */}
@@ -247,6 +256,7 @@ export default function SettingsGeneral() {
               onChange={(e) => setTgToken(e.target.value)}
               placeholder="123456789:AABBccDDee..."
               type="password"
+              disabled={!canEdit}
             />
           </div>
 
@@ -256,6 +266,7 @@ export default function SettingsGeneral() {
               value={tgChatId}
               onChange={(e) => setTgChatId(e.target.value)}
               placeholder="-100123456789 or your personal chat ID"
+              disabled={!canEdit}
             />
             <p className="text-xs text-muted-foreground">
               Send a message to your bot, then visit{" "}
@@ -271,6 +282,7 @@ export default function SettingsGeneral() {
               checked={tgEnabled}
               onCheckedChange={setTgEnabled}
               id="tg-enabled"
+              disabled={!canEdit}
             />
             <Label htmlFor="tg-enabled" className="cursor-pointer">
               Enable notifications
@@ -279,18 +291,20 @@ export default function SettingsGeneral() {
         </div>
 
         <div className="flex items-center gap-3 pt-1">
-          <Button
-            onClick={() => saveSection({
-              telegram_bot_token: tgToken,
-              telegram_chat_id: tgChatId,
-              telegram_enabled: tgEnabled ? "true" : "false",
-            })}
-            disabled={saving}
-            size="sm"
-          >
-            {saving && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
-            Save Telegram Settings
-          </Button>
+          {canEdit && (
+            <Button
+              onClick={() => saveSection({
+                telegram_bot_token: tgToken,
+                telegram_chat_id: tgChatId,
+                telegram_enabled: tgEnabled ? "true" : "false",
+              })}
+              disabled={saving}
+              size="sm"
+            >
+              {saving && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
+              Save Telegram Settings
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

@@ -11,6 +11,7 @@ import {
   Download, CreditCard, BarChart2, FileText, Boxes,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -175,6 +176,8 @@ const STATUS_META: Record<string, { label: string; barClass: string; textClass: 
 // ─────────────────────────────────────────────────────────────────────────────
 
 function InventoryTab() {
+  const { can } = useAuth();
+  const canPrint = can("reports", "print");
   const { data: stats }    = useQuery({
     queryKey: ["dashboardStats"],
     queryFn: () => authFetch("/api/dashboard/stats").then((r) => r.json()),
@@ -243,11 +246,11 @@ function InventoryTab() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Status breakdown bar */}
         <Section title="Stock by Category"
-          action={
+          action={canPrint && (
             <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvCategory}>
               <Download className="h-3 w-3" /> CSV
             </Button>
-          }>
+          )}>
           <div className="p-4">
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={catData} margin={{ top: 4, right: 4, left: -22, bottom: 0 }}>
@@ -263,11 +266,11 @@ function InventoryTab() {
 
         {/* Pie status breakdown */}
         <Section title="Overall Status Breakdown"
-          action={
+          action={canPrint && (
             <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvInventory}>
               <Download className="h-3 w-3" /> CSV
             </Button>
-          }>
+          )}>
           <div className="p-4">
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
@@ -335,6 +338,8 @@ interface Payment {
 }
 
 function PaymentTab() {
+  const { can } = useAuth();
+  const canPrint = can("reports", "print");
   const { data: payments = [], isLoading } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
     queryFn: () => authFetch("/api/payments").then((r) => r.json()),
@@ -439,11 +444,11 @@ function PaymentTab() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Section title="Monthly Paid vs Outstanding"
-          action={
+          action={canPrint && (
             <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvMonthly}>
               <Download className="h-3 w-3" /> CSV
             </Button>
-          }>
+          )}>
           <div className="p-4">
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
@@ -490,11 +495,11 @@ function PaymentTab() {
 
       {/* Payment records table */}
       <Section title="Payment Records (recent 50)"
-        action={
+        action={canPrint && (
           <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvPayments}>
             <Download className="h-3 w-3" /> Download CSV
           </Button>
-        }>
+        )}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <TableHead cols={["Date", "Client / Walk-in", "Amount", "Method", "Install Date"]} />
@@ -543,6 +548,8 @@ interface MonthlyInstall {
 }
 
 function ProfitTab() {
+  const { can } = useAuth();
+  const canPrint = can("reports", "print");
   const { data: monthly = [], isLoading } = useQuery<MonthlyInstall[]>({
     queryKey: ["monthlyInstalls"],
     queryFn: () => authFetch("/api/dashboard/monthly-installs").then((r) => r.json()),
@@ -584,11 +591,11 @@ function ProfitTab() {
 
       {/* Install trend */}
       <Section title="Monthly Installation Trend"
-        action={
+        action={canPrint && (
           <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvProfit}>
             <Download className="h-3 w-3" /> CSV
           </Button>
-        }>
+        )}>
         <div className="p-4">
           <ResponsiveContainer width="100%" height={240}>
             <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
@@ -611,11 +618,11 @@ function ProfitTab() {
 
       {/* Monthly table */}
       <Section title="Monthly Breakdown"
-        action={
+        action={canPrint && (
           <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvProfit}>
             <Download className="h-3 w-3" /> Download CSV
           </Button>
-        }>
+        )}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <TableHead cols={["Month", "Paid Installs", "Free Installs", "Total", "Trend"]} />
@@ -657,6 +664,8 @@ function ProfitTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function MonthlyTab() {
+  const { can } = useAuth();
+  const canPrint = can("reports", "print");
   // monthly array has 12 items, index 0 = oldest (12 months ago), index 11 = current
   const { data: monthly = [] } = useQuery<MonthlyInstall[]>({
     queryKey: ["monthlyInstalls"],
@@ -747,9 +756,11 @@ function MonthlyTab() {
             </button>
           ))}
         </div>
-        <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1.5" onClick={handleCsvAll}>
-          <Download className="h-3 w-3" /> All Months CSV
-        </Button>
+        {canPrint && (
+          <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1.5" onClick={handleCsvAll}>
+            <Download className="h-3 w-3" /> All Months CSV
+          </Button>
+        )}
       </div>
 
       {/* Statement card */}
@@ -760,9 +771,11 @@ function MonthlyTab() {
               <p className="text-xs text-muted-foreground uppercase tracking-wide font-semibold mb-0.5">Monthly Statement</p>
               <h2 className="text-lg font-bold">{selected.month}</h2>
             </div>
-            <Button size="sm" className="gap-1.5 text-xs h-8" onClick={handleCsvStatement}>
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </Button>
+            {canPrint && (
+              <Button size="sm" className="gap-1.5 text-xs h-8" onClick={handleCsvStatement}>
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </Button>
+            )}
           </div>
           <div className="p-5 space-y-5">
             {/* KPIs */}
@@ -834,11 +847,11 @@ function MonthlyTab() {
 
       {/* All months overview table */}
       <Section title="All Months Overview"
-        action={
+        action={canPrint && (
           <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleCsvAll}>
             <Download className="h-3 w-3" /> Download CSV
           </Button>
-        }>
+        )}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <TableHead cols={["Month", "Total Installs", "Paid", "Free", "Trend"]} />

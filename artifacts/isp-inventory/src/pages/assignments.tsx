@@ -746,7 +746,7 @@ function EditAssignmentDialog({ assignment: a, onClose, onSaved, agents }: {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Assignments() {
-  const { user } = useAuth();
+  const { user, can, isSuperAdmin: isSuperAdminUser } = useAuth();
   const { data: assignments, isLoading } = useListAssignments();
   const { data: products } = useListProducts();
   const { data: clients } = useListClients();
@@ -821,8 +821,9 @@ export default function Assignments() {
     });
   }
 
-  const canCreate = user?.role !== "viewer";
-  const canDelete = user?.role === "super_admin" || user?.role === "admin";
+  const canCreate = can("assignments", "add");
+  const canEditAssignment = can("assignments", "edit");
+  const canDelete = can("assignments", "delete");
   const cats = allCats ?? [];
 
   const bulkCreate = useMutation({
@@ -1402,7 +1403,7 @@ export default function Assignments() {
 
                   {/* Edit / Delete — always visible; per-item for single, expand hint for multi */}
                   <span className="shrink-0 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                    {canCreate && group.items.length === 1 && (
+                    {canEditAssignment && group.items.length === 1 && (
                       <Button size="sm" variant="ghost"
                         className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                         title="Edit assignment"
@@ -1411,7 +1412,7 @@ export default function Assignments() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {canCreate && group.items.length > 1 && (
+                    {canEditAssignment && group.items.length > 1 && (
                       <Button size="sm" variant="ghost"
                         className="h-7 w-7 p-0 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
                         title="Expand row to edit individual items"
@@ -1498,12 +1499,12 @@ export default function Assignments() {
                               </Badge>
                             </td>
                             <td className="px-4 py-2.5 text-right space-x-1">
-                              {canCreate && a.status === "active" && (
+                              {canEditAssignment && a.status === "active" && (
                                 <Button size="sm" variant="ghost" title="Return product" onClick={() => handleReturn(a.id)}>
                                   <RotateCcw className="h-3.5 w-3.5" />
                                 </Button>
                               )}
-                              {canCreate && (
+                              {canEditAssignment && (
                                 <Button size="sm" variant="ghost" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50" title="Edit assignment" onClick={() => setEditAssignment(a)}>
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
@@ -1991,7 +1992,7 @@ export default function Assignments() {
             const newDue = Math.max(0, payDialog.due - totalCredited);
             const isFullyPaid = newDue === 0 && totalCredited > 0;
             const needsAcctFields = payDialog.method !== "cash";
-            const isSuperAdmin = user?.role === "super_admin";
+            const isSuperAdmin = isSuperAdminUser;
             const canSave = (amt > 0 || disc > 0) &&
               (!needsAcctFields || !amt || payDialog.accountNumber.trim().length > 0);
 

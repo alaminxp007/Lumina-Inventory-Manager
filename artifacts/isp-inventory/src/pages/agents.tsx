@@ -120,8 +120,11 @@ const EMPTY_FORM = {
 };
 
 export default function AgentsPage() {
-  const { token } = useAuth();
+  const { token, can } = useAuth();
   const { toast } = useToast();
+  const canAdd = can("agents", "add");
+  const canEdit = can("agents", "edit");
+  const canDelete = can("agents", "delete");
 
   const [agents, setAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -326,7 +329,7 @@ export default function AgentsPage() {
   const totalPaid = agents.reduce((s, a) => s + a.totalPaid, 0);
   const activeCount = agents.filter((a) => a.status === "active").length;
 
-  const isAdmin = ["super_admin", "admin"].includes((useAuth() as any).user?.role ?? "");
+  const isAdmin = (useAuth() as any).can("agents", "delete");
 
   return (
     <div className="space-y-6">

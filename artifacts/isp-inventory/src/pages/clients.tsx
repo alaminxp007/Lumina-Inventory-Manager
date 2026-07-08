@@ -34,7 +34,7 @@ const emptyForm: CForm = {
 };
 
 export default function Clients() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: clients, isLoading } = useListClients();
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
@@ -49,7 +49,9 @@ export default function Clients() {
   const [form, setForm] = useState<CForm>(emptyForm);
   const [editId, setEditId] = useState<number | null>(null);
 
-  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+  const canAdd = can("clients", "add");
+  const canEdit = can("clients", "edit");
+  const canDelete = can("clients", "delete");
 
   const filtered = (clients ?? []).filter((c) => {
     const q = search.toLowerCase();
@@ -118,7 +120,7 @@ export default function Clients() {
           <h1 className="text-2xl font-bold">Clients</h1>
           <p className="text-muted-foreground text-sm">{clients?.length ?? 0} clients registered</p>
         </div>
-        {canEdit && (
+        {canAdd && (
           <Button onClick={openCreate} data-testid="button-create-client">
             <Plus className="h-4 w-4 mr-2" /> Add Client
           </Button>
@@ -190,12 +192,8 @@ export default function Clients() {
                     <Badge variant={c.status === "active" ? "default" : "secondary"} className="text-xs">{c.status}</Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {canEdit && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => openEdit(c)} data-testid={`button-edit-client-${c.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(c.id)} data-testid={`button-delete-client-${c.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
-                      </>
-                    )}
+                    {canEdit && <Button size="sm" variant="ghost" onClick={() => openEdit(c)} data-testid={`button-edit-client-${c.id}`}><Pencil className="h-3.5 w-3.5" /></Button>}
+                    {canDelete && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(c.id)} data-testid={`button-delete-client-${c.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
                   </td>
                 </tr>
               ))

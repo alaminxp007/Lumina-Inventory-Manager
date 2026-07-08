@@ -24,7 +24,7 @@ type VendorFormData = Omit<VendorInput, ""> & { name: string; phone: string; ema
 const emptyForm: VendorFormData = { name: "", phone: "", email: "", address: "", companyName: "" };
 
 export default function Vendors() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: vendors, isLoading } = useListVendors();
   const createVendor = useCreateVendor();
   const updateVendor = useUpdateVendor();
@@ -38,7 +38,9 @@ export default function Vendors() {
   const [form, setForm] = useState<VendorFormData>(emptyForm);
   const [editId, setEditId] = useState<number | null>(null);
 
-  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+  const canAdd = can("vendors", "add");
+  const canEdit = can("vendors", "edit");
+  const canDelete = can("vendors", "delete");
 
   const filtered = (vendors ?? []).filter((v) =>
     v.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -87,7 +89,7 @@ export default function Vendors() {
           <h1 className="text-2xl font-bold">Vendors</h1>
           <p className="text-muted-foreground text-sm">{vendors?.length ?? 0} vendors registered</p>
         </div>
-        {canEdit && (
+        {canAdd && (
           <Button onClick={openCreate} data-testid="button-create-vendor">
             <Plus className="h-4 w-4 mr-2" /> Add Vendor
           </Button>
@@ -108,20 +110,20 @@ export default function Vendors() {
               <th className="text-left px-4 py-3 font-medium">Phone</th>
               <th className="text-left px-4 py-3 font-medium">Email</th>
               <th className="text-left px-4 py-3 font-medium">Address</th>
-              {canEdit && <th className="text-right px-4 py-3 font-medium">Actions</th>}
+              {(canEdit || canDelete) && <th className="text-right px-4 py-3 font-medium">Actions</th>}
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <tr key={i} className="border-b">
-                  {Array.from({ length: canEdit ? 6 : 5 }).map((_, j) => (
+                  {Array.from({ length: (canEdit || canDelete) ? 6 : 5 }).map((_, j) => (
                     <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>
                   ))}
                 </tr>
               ))
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={canEdit ? 6 : 5} className="text-center py-12 text-muted-foreground">
+              <tr><td colSpan={(canEdit || canDelete) ? 6 : 5} className="text-center py-12 text-muted-foreground">
                 <Building2 className="h-8 w-8 mx-auto mb-2 opacity-30" />No vendors found
               </td></tr>
             ) : (
@@ -132,10 +134,10 @@ export default function Vendors() {
                   <td className="px-4 py-3 text-muted-foreground">{v.phone}</td>
                   <td className="px-4 py-3 text-muted-foreground">{v.email}</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">{v.address}</td>
-                  {canEdit && (
+                  {(canEdit || canDelete) && (
                     <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(v)} data-testid={`button-edit-vendor-${v.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(v.id)} data-testid={`button-delete-vendor-${v.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      {canEdit && <Button size="sm" variant="ghost" onClick={() => openEdit(v)} data-testid={`button-edit-vendor-${v.id}`}><Pencil className="h-3.5 w-3.5" /></Button>}
+                      {canDelete && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteId(v.id)} data-testid={`button-delete-vendor-${v.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
                     </td>
                   )}
                 </tr>

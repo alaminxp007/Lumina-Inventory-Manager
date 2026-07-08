@@ -24,7 +24,7 @@ type CForm = { name: string; productType: "equipment" | "fiber"; parentId: strin
 const emptyForm: CForm = { name: "", productType: "equipment", parentId: "", warrantyMonths: "0" };
 
 export default function Categories() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: allCats, isLoading } = useListCategories({}, { query: { queryKey: getListCategoriesQueryKey() as any } });
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
@@ -40,7 +40,9 @@ export default function Categories() {
   const [editId, setEditId] = useState<number | null>(null);
   const [expandedCats, setExpandedCats] = useState<Set<number>>(new Set());
 
-  const canEdit = user?.role === "super_admin" || user?.role === "admin";
+  const canAdd = can("categories", "add");
+  const canEdit = can("categories", "edit");
+  const canDelete = can("categories", "delete");
 
   const cats = allCats ?? [];
   const topLevel = cats.filter((c) => c.parentId === null || c.parentId === undefined);
@@ -141,7 +143,7 @@ export default function Categories() {
             Manage categories and sub-categories for equipment and fiber products
           </p>
         </div>
-        {canEdit && (
+        {canAdd && (
           <Button onClick={openCreateCat}>
             <Plus className="h-4 w-4 mr-2" /> Add Category
           </Button>
@@ -219,17 +221,23 @@ export default function Categories() {
                         </span>
                       )}
                     </div>
-                    {canEdit && (
+                    {(canAdd || canEdit || canDelete) && (
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openCreateSub(cat)}>
-                          <Plus className="h-3 w-3 mr-1" /> Sub-category
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(cat)}>
-                          <Pencil className="h-3 w-3" />
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(cat, true)}>
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
+                        {canAdd && (
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openCreateSub(cat)}>
+                            <Plus className="h-3 w-3 mr-1" /> Sub-category
+                          </Button>
+                        )}
+                        {canEdit && (
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(cat)}>
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(cat, true)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -253,14 +261,18 @@ export default function Categories() {
                                 </span>
                               )}
                             </div>
-                            {canEdit && (
+                            {(canEdit || canDelete) && (
                               <div className="flex items-center gap-1">
-                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(sub)}>
-                                  <Pencil className="h-3 w-3" />
-                                </Button>
-                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(sub, false)}>
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
+                                {canEdit && (
+                                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(sub)}>
+                                    <Pencil className="h-3 w-3" />
+                                  </Button>
+                                )}
+                                {canDelete && (
+                                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" onClick={() => confirmDelete(sub, false)}>
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
                               </div>
                             )}
                           </div>

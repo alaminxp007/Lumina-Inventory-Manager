@@ -198,7 +198,7 @@ function recipientKey(clientId: number | null | undefined, walkinPhone: string |
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function PaymentsPage() {
-  const { user } = useAuth();
+  const { user, can, isSuperAdmin } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -253,9 +253,8 @@ export default function PaymentsPage() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [payDialog, setPayDialog] = useState<PayDialogState | null>(null);
 
-  const canDelete = user?.role === "super_admin" || user?.role === "admin";
-  const canCreate = user?.role === "super_admin" || user?.role === "admin" || user?.role === "employee";
-  const isSuperAdmin = user?.role === "super_admin";
+  const canDelete = can("payments", "delete");
+  const canCreate = can("payments", "add");
 
   // ── Outstanding Dues (from assignments) ───────────────────────────────────
   const [dueSearch, setDueSearch] = useState("");
