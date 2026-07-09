@@ -510,7 +510,7 @@ export default function PaymentsPage() {
                   </ResponsiveContainer>
                 </div>
                 {/* Legend */}
-                <div className="flex flex-col gap-1 min-w-0">
+                <div className="flex flex-col gap-1 min-w-0 max-w-[220px]">
                   {dueGroups.map((g, i) => (
                     <div key={g.key} className="flex items-center gap-1.5 min-w-0">
                       <span
@@ -521,6 +521,34 @@ export default function PaymentsPage() {
                       <span className="text-[11px] font-medium text-red-600 ml-auto shrink-0">{fmtCurrency(g.due)}</span>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="w-px bg-red-200 shrink-0" />
+
+              {/* Extra breakdown stats */}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2 flex-1 min-w-0 content-center">
+                <div>
+                  <p className="text-[11px] text-muted-foreground leading-none mb-1">Highest Due</p>
+                  <p className="text-sm font-semibold text-red-600 leading-none">{fmtCurrency(dueGroups[0]?.due ?? 0)}</p>
+                  <p className="text-[11px] text-muted-foreground mt-1 truncate">{dueGroups[0]?.recipientName}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground leading-none mb-1">Oldest Pending Since</p>
+                  <p className="text-sm font-semibold leading-none">
+                    {dueGroups.reduce((oldest, g) => (!oldest || g.installDate < oldest ? g.installDate : oldest), "")}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground leading-none mb-1">Avg Due / Group</p>
+                  <p className="text-sm font-semibold leading-none">{fmtCurrency(totalOutstandingDue / dueGroups.length)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground leading-none mb-1">Employees Involved</p>
+                  <p className="text-sm font-semibold leading-none">
+                    {new Set(dueGroups.map((g) => g.employeeId)).size}
+                  </p>
                 </div>
               </div>
             </div>
