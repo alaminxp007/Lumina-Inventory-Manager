@@ -1,0 +1,83 @@
+-- Seed the District > Thana > Zone > Sub-Zone > TJ/Box location hierarchy
+-- used for company clients. Idempotent: each row is only inserted if a row
+-- with the same name/level/parent doesn't already exist, so re-running this
+-- (e.g. on a fresh import) never creates duplicates.
+
+-- District: Dhaka
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Dhaka', 'district', NULL
+WHERE NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Dhaka' AND level = 'district' AND parent_id IS NULL
+);
+
+-- Thana: Lalbag (under Dhaka)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Lalbag', 'thana', d.id
+FROM locations d
+WHERE d.name = 'Dhaka' AND d.level = 'district'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Lalbag' AND level = 'thana' AND parent_id = d.id
+);
+
+-- Thana: Chak Bazar (under Dhaka)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Chak Bazar', 'thana', d.id
+FROM locations d
+WHERE d.name = 'Dhaka' AND d.level = 'district'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Chak Bazar' AND level = 'thana' AND parent_id = d.id
+);
+
+-- Zone: Lalbag (under Thana Lalbag)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Lalbag', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Lalbag' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Lalbag' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Zone: Chak Bazar (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Chak Bazar', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Chak Bazar' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Sub-Zone: Member Goli (under Zone Lalbag)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Member Goli', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Lalbag' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Member Goli' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: Chak Circular (under Zone Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Chak Circular', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Chak Bazar' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Chak Circular' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- TJ/Box: Primary School TJ/Box (under Sub-Zone Member Goli)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Primary School TJ/Box', 'tj_box', s.id
+FROM locations s
+WHERE s.name = 'Member Goli' AND s.level = 'sub_zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Primary School TJ/Box' AND level = 'tj_box' AND parent_id = s.id
+);
+
+-- TJ/Box: Bombay TJ (under Sub-Zone Chak Circular)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Bombay TJ', 'tj_box', s.id
+FROM locations s
+WHERE s.name = 'Chak Circular' AND s.level = 'sub_zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Bombay TJ' AND level = 'tj_box' AND parent_id = s.id
+);
