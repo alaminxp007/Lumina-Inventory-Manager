@@ -122,14 +122,13 @@ export default function SettingsLocations() {
     return (
       <div key={loc.id} className={depth > 0 ? "border-t" : ""}>
         <div
-          className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/20"
+          className={`flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 ${kids.length > 0 || nextLevel ? "cursor-pointer" : ""}`}
           style={{ paddingLeft: `${16 + depth * 24}px` }}
+          onClick={() => (kids.length > 0 || nextLevel) && toggleExpand(loc.id)}
         >
           <div className="flex items-center gap-2">
             {kids.length > 0 || nextLevel ? (
-              <button onClick={() => toggleExpand(loc.id)} className="text-muted-foreground hover:text-foreground">
-                <ChevronRight className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-              </button>
+              <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
             ) : (
               <span className="w-4" />
             )}
@@ -144,7 +143,7 @@ export default function SettingsLocations() {
             )}
           </div>
           {canEdit && (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               {nextLevel && (
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openCreate(nextLevel.key, loc.id)}>
                   <Plus className="h-3 w-3 mr-1" /> {nextLevel.label}
