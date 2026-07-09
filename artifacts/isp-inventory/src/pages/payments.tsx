@@ -23,7 +23,7 @@ import {
   Smartphone, Building2, CalendarDays, User, Filter, Plus, AlertCircle,
 } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -443,14 +443,16 @@ export default function PaymentsPage() {
     : "grid-cols-[1fr_auto_auto_auto_auto_auto]";
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Wallet className="h-6 w-6 text-emerald-600" />
-          Payments
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">All received payments — filter by date or method</p>
+    <div className="space-y-4">
+      {/* Header + Tabs on same row */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <Wallet className="h-6 w-6 text-emerald-600" />
+            Payments
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">All received payments — filter by date or method</p>
+        </div>
       </div>
 
       <Tabs defaultValue="received">
@@ -484,41 +486,42 @@ export default function PaymentsPage() {
               {/* Divider */}
               <div className="w-px bg-red-200 shrink-0" />
 
-              {/* Bar chart — due per recipient */}
-              <div className="flex-1 min-w-0" style={{ height: 72 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={dueGroups.map((g) => ({
-                      name: g.recipientName.length > 12 ? g.recipientName.slice(0, 12) + "…" : g.recipientName,
-                      due: g.due,
-                    }))}
-                    layout="vertical"
-                    margin={{ top: 2, right: 8, left: 4, bottom: 2 }}
-                  >
-                    <XAxis type="number" hide />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={90}
-                      tick={{ fontSize: 11, fill: "#6b7280" }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      formatter={(v: number) => [fmtCurrency(v), "Due"]}
-                      contentStyle={{ fontSize: 11, padding: "2px 8px" }}
-                    />
-                    <Bar dataKey="due" radius={[0, 3, 3, 0]} barSize={14}>
-                      {dueGroups.map((_, i) => (
-                        <Cell
-                          key={i}
-                          fill={["#ef4444", "#f97316", "#eab308"][i % 3]}
-                          fillOpacity={0.8}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+              {/* Donut chart + legend */}
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div style={{ width: 80, height: 80 }} className="shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={dueGroups.map((g) => ({ name: g.recipientName, value: g.due }))}
+                        cx="50%" cy="50%"
+                        innerRadius={22} outerRadius={36}
+                        dataKey="value"
+                        strokeWidth={0}
+                      >
+                        {dueGroups.map((_, i) => (
+                          <Cell key={i} fill={["#ef4444", "#f97316", "#eab308", "#3b82f6"][i % 4]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(v: number) => [fmtCurrency(v), "Due"]}
+                        contentStyle={{ fontSize: 11, padding: "2px 8px" }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                {/* Legend */}
+                <div className="flex flex-col gap-1 min-w-0">
+                  {dueGroups.map((g, i) => (
+                    <div key={g.key} className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ background: ["#ef4444", "#f97316", "#eab308", "#3b82f6"][i % 4] }}
+                      />
+                      <span className="text-[11px] text-muted-foreground truncate">{g.recipientName}</span>
+                      <span className="text-[11px] font-medium text-red-600 ml-auto shrink-0">{fmtCurrency(g.due)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           ) : (
