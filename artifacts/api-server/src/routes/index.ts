@@ -14,6 +14,7 @@ import paymentsRouter from "./payments";
 import agentsRouter from "./agents";
 import settingsRouter from "./settings";
 import rolesRouter from "./roles";
+import locationsRouter from "./locations";
 
 const router: IRouter = Router();
 
@@ -54,5 +55,6 @@ router.use(paymentsRouter);
 router.use(agentsRouter);
 router.use(settingsRouter);
 router.use(rolesRouter);
+router.use(locationsRouter);
 
 export default router;

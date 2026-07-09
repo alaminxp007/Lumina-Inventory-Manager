@@ -502,6 +502,23 @@ export const ClientStatus = {
   inactive: 'inactive',
 } as const;
 
+export type LocationRefLevel = typeof LocationRefLevel[keyof typeof LocationRefLevel];
+
+
+export const LocationRefLevel = {
+  district: 'district',
+  thana: 'thana',
+  zone: 'zone',
+  sub_zone: 'sub_zone',
+  tj_box: 'tj_box',
+} as const;
+
+export interface LocationRef {
+  id: number;
+  name: string;
+  level: LocationRefLevel;
+}
+
 export interface Client {
   id: number;
   name: string;
@@ -515,6 +532,21 @@ export interface Client {
   zone?: string | null;
   subZone?: string | null;
   tjBox?: string | null;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
+  district?: LocationRef | null;
+  thana?: LocationRef | null;
+  locationZone?: LocationRef | null;
+  locationSubZone?: LocationRef | null;
+  tjBoxLocation?: LocationRef | null;
   connectionId: string;
   status: ClientStatus;
   isCompany: boolean;
@@ -613,6 +645,21 @@ export interface ClientDetail {
   zone?: string | null;
   subZone?: string | null;
   tjBox?: string | null;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
+  district?: LocationRef | null;
+  thana?: LocationRef | null;
+  locationZone?: LocationRef | null;
+  locationSubZone?: LocationRef | null;
+  tjBoxLocation?: LocationRef | null;
   connectionId: string;
   status: ClientDetailStatus;
   isCompany: boolean;
@@ -640,6 +687,16 @@ export interface ClientInput {
   zone?: string;
   subZone?: string;
   tjBox?: string;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
   connectionId: string;
   status: ClientInputStatus;
   isCompany: boolean;
@@ -665,9 +722,61 @@ export interface ClientUpdate {
   zone?: string;
   subZone?: string;
   tjBox?: string;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
   connectionId?: string;
   status?: ClientUpdateStatus;
   isCompany?: boolean;
+}
+
+export type LocationLevel = typeof LocationLevel[keyof typeof LocationLevel];
+
+
+export const LocationLevel = {
+  district: 'district',
+  thana: 'thana',
+  zone: 'zone',
+  sub_zone: 'sub_zone',
+  tj_box: 'tj_box',
+} as const;
+
+export interface Location {
+  id: number;
+  name: string;
+  level: LocationLevel;
+  /** @nullable */
+  parentId: number | null;
+  createdAt: string;
+}
+
+export type LocationInputLevel = typeof LocationInputLevel[keyof typeof LocationInputLevel];
+
+
+export const LocationInputLevel = {
+  district: 'district',
+  thana: 'thana',
+  zone: 'zone',
+  sub_zone: 'sub_zone',
+  tj_box: 'tj_box',
+} as const;
+
+export interface LocationInput {
+  name: string;
+  level: LocationInputLevel;
+  /** @nullable */
+  parentId?: number | null;
+}
+
+export interface LocationUpdate {
+  name: string;
 }
 
 export type EmployeeInputRole = typeof EmployeeInputRole[keyof typeof EmployeeInputRole];
@@ -832,6 +941,22 @@ employeeId?: number;
 status?: string;
 saleType?: string;
 };
+
+export type ListLocationsParams = {
+level?: ListLocationsLevel;
+parentId?: string;
+};
+
+export type ListLocationsLevel = typeof ListLocationsLevel[keyof typeof ListLocationsLevel];
+
+
+export const ListLocationsLevel = {
+  district: 'district',
+  thana: 'thana',
+  zone: 'zone',
+  sub_zone: 'sub_zone',
+  tj_box: 'tj_box',
+} as const;
 
 export type ListCategoriesParams = {
 productType?: ListCategoriesProductType;

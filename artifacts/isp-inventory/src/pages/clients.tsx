@@ -4,9 +4,10 @@ import {
   useCreateClient,
   useUpdateClient,
   useDeleteClient,
+  useListLocations,
   getListClientsQueryKey,
 } from "@workspace/api-client-react";
-import type { Client } from "@workspace/api-client-react";
+import type { Client, Location } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,13 +26,66 @@ import { Link } from "wouter";
 type CForm = {
   name: string; clientCode: string; pppoeId: string; package: string; monthlyBill: string;
   phone: string; address: string; email: string; zone: string; subZone: string; tjBox: string;
+  districtId: string; thanaId: string; locationZoneId: string; locationSubZoneId: string; tjBoxId: string;
   connectionId: string; status: string; isCompany: boolean;
 };
 const emptyForm: CForm = {
   name: "", clientCode: "", pppoeId: "", package: "", monthlyBill: "",
   phone: "", address: "", email: "", zone: "", subZone: "", tjBox: "",
+  districtId: "", thanaId: "", locationZoneId: "", locationSubZoneId: "", tjBoxId: "",
   connectionId: "", status: "active", isCompany: false,
 };
+
+// Cascading District > Thana > Zone > Sub-Zone > TJ/Box picker for company
+// clients. Each level is a plain select filtered by the parent's selection.
+function LocationCascade({ form, setForm }: { form: CForm; setForm: (f: CForm) => void }) {
+  const { data: allLocations } = useListLocations({});
+  const locations = allLocations ?? [];
+  const byParent = (parentId: number | null) =>
+    locations.filter((l) => (parentId === null ? l.parentId == null : l.parentId === parentId));
+
+  const districtId = form.districtId ? Number(form.districtId) : null;
+  const thanaId = form.thanaId ? Number(form.thanaId) : null;
+  const zoneId = form.locationZoneId ? Number(form.locationZoneId) : null;
+  const subZoneId = form.locationSubZoneId ? Number(form.locationSubZoneId) : null;
+
+  const districts = byParent(null);
+  const thanas = districtId ? byParent(districtId) : [];
+  const zones = thanaId ? byParent(thanaId) : [];
+  const subZones = zoneId ? byParent(zoneId) : [];
+  const tjBoxes = subZoneId ? byParent(subZoneId) : [];
+
+  const levels: { label: string; value: string; options: Location[]; onChange: (v: string) => void; disabled: boolean }[] = [
+    { label: "District", value: form.districtId, options: districts, disabled: false,
+      onChange: (v) => setForm({ ...form, districtId: v, thanaId: "", locationZoneId: "", locationSubZoneId: "", tjBoxId: "" }) },
+    { label: "Thana", value: form.thanaId, options: thanas, disabled: !districtId,
+      onChange: (v) => setForm({ ...form, thanaId: v, locationZoneId: "", locationSubZoneId: "", tjBoxId: "" }) },
+    { label: "Zone", value: form.locationZoneId, options: zones, disabled: !thanaId,
+      onChange: (v) => setForm({ ...form, locationZoneId: v, locationSubZoneId: "", tjBoxId: "" }) },
+    { label: "Sub-Zone", value: form.locationSubZoneId, options: subZones, disabled: !zoneId,
+      onChange: (v) => setForm({ ...form, locationSubZoneId: v, tjBoxId: "" }) },
+    { label: "TJ/Box", value: form.tjBoxId, options: tjBoxes, disabled: !subZoneId,
+      onChange: (v) => setForm({ ...form, tjBoxId: v }) },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {levels.map((l) => (
+        <div className="space-y-1" key={l.label}>
+          <Label>{l.label}</Label>
+          <Select value={l.value} onValueChange={l.onChange} disabled={l.disabled}>
+            <SelectTrigger><SelectValue placeholder={l.disabled ? "Select above first" : `Select ${l.label.toLowerCase()}`} /></SelectTrigger>
+            <SelectContent>
+              {l.options.map((o) => (
+                <SelectItem key={o.id} value={String(o.id)}>{o.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Clients() {
   const { user, can } = useAuth();
@@ -67,6 +121,11 @@ export default function Clients() {
       package: c.package ?? "", monthlyBill: c.monthlyBill != null ? String(c.monthlyBill) : "",
       phone: c.phone, address: c.address, email: c.email ?? "",
       zone: c.zone ?? "", subZone: c.subZone ?? "", tjBox: c.tjBox ?? "",
+      districtId: c.districtId != null ? String(c.districtId) : "",
+      thanaId: c.thanaId != null ? String(c.thanaId) : "",
+      locationZoneId: c.locationZoneId != null ? String(c.locationZoneId) : "",
+      locationSubZoneId: c.locationSubZoneId != null ? String(c.locationSubZoneId) : "",
+      tjBoxId: c.tjBoxId != null ? String(c.tjBoxId) : "",
       connectionId: c.connectionId, status: c.status, isCompany: c.isCompany,
     });
     setEditId(c.id); setDialog("edit");
@@ -86,9 +145,16 @@ export default function Clients() {
       pppoeId: form.pppoeId || undefined,
       package: form.package || undefined,
       email: form.email || undefined,
-      zone: form.zone || undefined,
-      subZone: form.subZone || undefined,
-      tjBox: form.tjBox || undefined,
+      // Company clients use the structured location hierarchy; individual
+      // clients keep using the free-text zone/subZone/tjBox fields.
+      zone: form.isCompany ? undefined : (form.zone || undefined),
+      subZone: form.isCompany ? undefined : (form.subZone || undefined),
+      tjBox: form.isCompany ? undefined : (form.tjBox || undefined),
+      districtId: form.isCompany && form.districtId ? Number(form.districtId) : null,
+      thanaId: form.isCompany && form.thanaId ? Number(form.thanaId) : null,
+      locationZoneId: form.isCompany && form.locationZoneId ? Number(form.locationZoneId) : null,
+      locationSubZoneId: form.isCompany && form.locationSubZoneId ? Number(form.locationSubZoneId) : null,
+      tjBoxId: form.isCompany && form.tjBoxId ? Number(form.tjBoxId) : null,
     };
     try {
       if (dialog === "create") {
@@ -225,16 +291,20 @@ export default function Clients() {
             <div className="space-y-1"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="e.g. client@email.com" /></div>
             {/* Row 5: Address */}
             <div className="space-y-1"><Label>Address <span className="text-destructive">*</span></Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} data-testid="input-client-address" /></div>
-            {/* Row 6: Zone + Sub-zone */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label>Zone</Label><Input value={form.zone} onChange={(e) => setForm({ ...form, zone: e.target.value })} placeholder="e.g. North" /></div>
-              <div className="space-y-1"><Label>Sub-zone</Label><Input value={form.subZone} onChange={(e) => setForm({ ...form, subZone: e.target.value })} placeholder="e.g. Sector-3" /></div>
-            </div>
-            {/* Row 7: TJ/Box + Connection ID */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label>TJ/Box</Label><Input value={form.tjBox} onChange={(e) => setForm({ ...form, tjBox: e.target.value })} placeholder="e.g. TJ-01" /></div>
-              <div className="space-y-1"><Label>Connection ID <span className="text-destructive">*</span></Label><Input value={form.connectionId} onChange={(e) => setForm({ ...form, connectionId: e.target.value })} placeholder="e.g. CON-001" data-testid="input-client-connection-id" /></div>
-            </div>
+            {/* Row 6: Zone + Sub-zone (individual clients) OR District>Thana>Zone>Sub-Zone>TJ/Box (company clients) */}
+            {form.isCompany ? (
+              <LocationCascade form={form} setForm={setForm} />
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label>Zone</Label><Input value={form.zone} onChange={(e) => setForm({ ...form, zone: e.target.value })} placeholder="e.g. North" /></div>
+                  <div className="space-y-1"><Label>Sub-zone</Label><Input value={form.subZone} onChange={(e) => setForm({ ...form, subZone: e.target.value })} placeholder="e.g. Sector-3" /></div>
+                </div>
+                <div className="space-y-1"><Label>TJ/Box</Label><Input value={form.tjBox} onChange={(e) => setForm({ ...form, tjBox: e.target.value })} placeholder="e.g. TJ-01" /></div>
+              </>
+            )}
+            {/* Row 7: Connection ID */}
+            <div className="space-y-1"><Label>Connection ID <span className="text-destructive">*</span></Label><Input value={form.connectionId} onChange={(e) => setForm({ ...form, connectionId: e.target.value })} placeholder="e.g. CON-001" data-testid="input-client-connection-id" /></div>
             {/* Row 8: Status */}
             <div className="space-y-1">
               <Label>Status</Label>

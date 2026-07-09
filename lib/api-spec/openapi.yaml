@@ -763,6 +763,87 @@ paths:
                 items:
                   $ref: "#/components/schemas/Assignment"
 
+  # Locations (District > Thana > Zone > Sub-Zone > TJ/Box)
+  /locations:
+    get:
+      operationId: listLocations
+      tags: [clients]
+      summary: List locations, optionally filtered by level and/or parent
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [district, thana, zone, sub_zone, tj_box]
+        - name: parentId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of locations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+    post:
+      operationId: createLocation
+      tags: [clients]
+      summary: Create a location (district/thana/zone/sub-zone/tj-box)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "201":
+          description: Created location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+
+  /locations/{id}:
+    patch:
+      operationId: updateLocation
+      tags: [clients]
+      summary: Rename a location
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationUpdate"
+      responses:
+        "200":
+          description: Updated location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+    delete:
+      operationId: deleteLocation
+      tags: [clients]
+      summary: Delete a location (must have no children or assigned clients)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   /dashboard/product-status-breakdown:
     get:
       operationId: getProductStatusBreakdown
@@ -1471,6 +1552,36 @@ components:
         tjBox:
           type: string
           nullable: true
+        districtId:
+          type: ["integer", "null"]
+        thanaId:
+          type: ["integer", "null"]
+        locationZoneId:
+          type: ["integer", "null"]
+        locationSubZoneId:
+          type: ["integer", "null"]
+        tjBoxId:
+          type: ["integer", "null"]
+        district:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        thana:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        locationZone:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        locationSubZone:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        tjBoxLocation:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
         connectionId:
           type: string
         status:
@@ -1517,6 +1628,36 @@ components:
         tjBox:
           type: string
           nullable: true
+        districtId:
+          type: ["integer", "null"]
+        thanaId:
+          type: ["integer", "null"]
+        locationZoneId:
+          type: ["integer", "null"]
+        locationSubZoneId:
+          type: ["integer", "null"]
+        tjBoxId:
+          type: ["integer", "null"]
+        district:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        thana:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        locationZone:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        locationSubZone:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
+        tjBoxLocation:
+          oneOf:
+            - $ref: "#/components/schemas/LocationRef"
+            - type: "null"
         connectionId:
           type: string
         status:
@@ -1557,6 +1698,16 @@ components:
           type: string
         tjBox:
           type: string
+        districtId:
+          type: ["integer", "null"]
+        thanaId:
+          type: ["integer", "null"]
+        locationZoneId:
+          type: ["integer", "null"]
+        locationSubZoneId:
+          type: ["integer", "null"]
+        tjBoxId:
+          type: ["integer", "null"]
         connectionId:
           type: string
         status:
@@ -1590,6 +1741,16 @@ components:
           type: string
         tjBox:
           type: string
+        districtId:
+          type: ["integer", "null"]
+        thanaId:
+          type: ["integer", "null"]
+        locationZoneId:
+          type: ["integer", "null"]
+        locationSubZoneId:
+          type: ["integer", "null"]
+        tjBoxId:
+          type: ["integer", "null"]
         connectionId:
           type: string
         status:
@@ -1597,6 +1758,54 @@ components:
           enum: [active, inactive]
         isCompany:
           type: boolean
+
+    # Location hierarchy schemas (District > Thana > Zone > Sub-Zone > TJ/Box)
+    LocationRef:
+      type: object
+      required: [id, name, level]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        level:
+          type: string
+          enum: [district, thana, zone, sub_zone, tj_box]
+
+    Location:
+      type: object
+      required: [id, name, level, parentId, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        level:
+          type: string
+          enum: [district, thana, zone, sub_zone, tj_box]
+        parentId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    LocationInput:
+      type: object
+      required: [name, level]
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+          enum: [district, thana, zone, sub_zone, tj_box]
+        parentId:
+          type: ["integer", "null"]
+
+    LocationUpdate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
 
     # Employee schemas
     Employee:

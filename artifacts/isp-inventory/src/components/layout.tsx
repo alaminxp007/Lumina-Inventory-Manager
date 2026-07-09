@@ -21,6 +21,7 @@ import {
   Handshake,
   BarChart2,
   ShieldCheck,
+  MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ const SETTINGS_NAV = [
   { href: "/settings/general", label: "General",    icon: SlidersHorizontal, module: "general" },
   { href: "/vendors",          label: "Vendors",    icon: Building2,         module: "vendors" },
   { href: "/categories",       label: "Categories", icon: Layers,            module: "categories" },
+  { href: "/settings/locations", label: "Locations", icon: MapPin,           module: "general" },
   { href: "/employees",        label: "Team",       icon: HardDrive,         module: "team" },
   { href: "/settings/roles",   label: "Roles",      icon: ShieldCheck,       module: "roles" },
 ];

@@ -18,6 +18,7 @@ import AgentsPage from "@/pages/agents";
 import SearchPage from "@/pages/search";
 import Categories from "@/pages/categories";
 import SettingsGeneral from "@/pages/settings-general";
+import SettingsLocations from "@/pages/settings-locations";
 import SettingsProfile from "@/pages/settings-profile";
 import ReportsPage from "@/pages/reports";
 import RolesPage from "@/pages/roles";
@@ -86,6 +87,7 @@ function Router() {
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route path="/reports" component={() => <ProtectedRoute component={ReportsPage} module="reports" />} />
       <Route path="/settings/general" component={() => <ProtectedRoute component={SettingsGeneral} module="general" />} />
+      <Route path="/settings/locations" component={() => <ProtectedRoute component={SettingsLocations} module="general" />} />
       <Route path="/settings/profile" component={() => <ProtectedRoute component={SettingsProfile} />} />
       <Route path="/settings/roles" component={() => <ProtectedRoute component={RolesPage} module="roles" />} />
       <Route component={NotFound} />

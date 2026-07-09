@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ClientStatus } from './clientStatus';
+import type { LocationRef } from './locationRef';
 
 export interface Client {
   id: number;
@@ -20,6 +21,21 @@ export interface Client {
   zone?: string | null;
   subZone?: string | null;
   tjBox?: string | null;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
+  district?: LocationRef | null;
+  thana?: LocationRef | null;
+  locationZone?: LocationRef | null;
+  locationSubZone?: LocationRef | null;
+  tjBoxLocation?: LocationRef | null;
   connectionId: string;
   status: ClientStatus;
   isCompany: boolean;

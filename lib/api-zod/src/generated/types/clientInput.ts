@@ -19,6 +19,16 @@ export interface ClientInput {
   zone?: string;
   subZone?: string;
   tjBox?: string;
+  /** @nullable */
+  districtId?: number | null;
+  /** @nullable */
+  thanaId?: number | null;
+  /** @nullable */
+  locationZoneId?: number | null;
+  /** @nullable */
+  locationSubZoneId?: number | null;
+  /** @nullable */
+  tjBoxId?: number | null;
   connectionId: string;
   status: ClientInputStatus;
   isCompany: boolean;

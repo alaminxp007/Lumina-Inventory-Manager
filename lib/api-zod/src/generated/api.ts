@@ -665,6 +665,36 @@ export const ListClientsResponseItem = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -688,6 +718,11 @@ export const CreateClientBody = zod.object({
   "zone": zod.string().optional(),
   "subZone": zod.string().optional(),
   "tjBox": zod.string().optional(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean()
@@ -706,6 +741,36 @@ export const CreateClientResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -733,6 +798,36 @@ export const GetClientResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -788,6 +883,36 @@ export const GetClientResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -836,6 +961,11 @@ export const UpdateClientBody = zod.object({
   "zone": zod.string().optional(),
   "subZone": zod.string().optional(),
   "tjBox": zod.string().optional(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
   "connectionId": zod.string().optional(),
   "status": zod.enum(['active', 'inactive']).optional(),
   "isCompany": zod.boolean().optional()
@@ -854,6 +984,36 @@ export const UpdateClientResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1039,6 +1199,36 @@ export const ListAssignmentsResponseItem = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1132,6 +1322,36 @@ export const CreateAssignmentResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1218,6 +1438,36 @@ export const GetAssignmentResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1313,6 +1563,36 @@ export const UpdateAssignmentResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1439,6 +1719,36 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1466,6 +1776,72 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "createdAt": zod.string()
 })
 export const GetRecentAssignmentsResponse = zod.array(GetRecentAssignmentsResponseItem)
+
+
+/**
+ * @summary List locations, optionally filtered by level and/or parent
+ */
+export const ListLocationsQueryParams = zod.object({
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box']).optional(),
+  "parentId": zod.coerce.string().optional()
+})
+
+export const ListLocationsResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box']),
+  "parentId": zod.number().nullable(),
+  "createdAt": zod.string()
+})
+export const ListLocationsResponse = zod.array(ListLocationsResponseItem)
+
+
+/**
+ * @summary Create a location (district/thana/zone/sub-zone/tj-box)
+ */
+export const CreateLocationBody = zod.object({
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box']),
+  "parentId": zod.number().nullish()
+})
+
+export const CreateLocationResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box']),
+  "parentId": zod.number().nullable(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Rename a location
+ */
+export const UpdateLocationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateLocationBody = zod.object({
+  "name": zod.string()
+})
+
+export const UpdateLocationResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box']),
+  "parentId": zod.number().nullable(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a location (must have no children or assigned clients)
+ */
+export const DeleteLocationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteLocationResponse = zod.void()
 
 
 /**
@@ -1686,6 +2062,36 @@ export const GlobalSearchResponse = zod.object({
   "zone": zod.string().nullish(),
   "subZone": zod.string().nullish(),
   "tjBox": zod.string().nullish(),
+  "districtId": zod.number().nullish(),
+  "thanaId": zod.number().nullish(),
+  "locationZoneId": zod.number().nullish(),
+  "locationSubZoneId": zod.number().nullish(),
+  "tjBoxId": zod.number().nullish(),
+  "district": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "thana": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "locationSubZone": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
+  "tjBoxLocation": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
+}),zod.null()]).optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
