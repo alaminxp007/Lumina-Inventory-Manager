@@ -23,12 +23,12 @@ import { Plus, Pencil, Trash2, ChevronRight, MapPin } from "lucide-react";
 
 type LevelKey = "district" | "thana" | "zone" | "sub_zone" | "tj_box";
 
-const LEVELS: { key: LevelKey; label: string; addLabel: string; badgeClass: string }[] = [
-  { key: "district", label: "District", addLabel: "Add District", badgeClass: "bg-blue-100 text-blue-700" },
-  { key: "thana", label: "Thana", addLabel: "Add Thana", badgeClass: "bg-violet-100 text-violet-700" },
-  { key: "zone", label: "Zone", addLabel: "Add Zone", badgeClass: "bg-amber-100 text-amber-700" },
-  { key: "sub_zone", label: "Sub-Zone", addLabel: "Add Sub-Zone", badgeClass: "bg-emerald-100 text-emerald-700" },
-  { key: "tj_box", label: "TJ/Box", addLabel: "Add TJ/Box", badgeClass: "bg-rose-100 text-rose-700" },
+const LEVELS: { key: LevelKey; label: string; addLabel: string; badgeClass: string; rowClass: string }[] = [
+  { key: "district", label: "District", addLabel: "Add District", badgeClass: "bg-blue-100 text-blue-700", rowClass: "bg-blue-50/60 hover:bg-blue-50" },
+  { key: "thana", label: "Thana", addLabel: "Add Thana", badgeClass: "bg-violet-100 text-violet-700", rowClass: "hover:bg-muted/20" },
+  { key: "zone", label: "Zone", addLabel: "Add Zone", badgeClass: "bg-amber-100 text-amber-700", rowClass: "bg-amber-50/60 hover:bg-amber-50" },
+  { key: "sub_zone", label: "Sub-Zone", addLabel: "Add Sub-Zone", badgeClass: "bg-emerald-100 text-emerald-700", rowClass: "hover:bg-muted/20" },
+  { key: "tj_box", label: "TJ/Box", addLabel: "Add TJ/Box", badgeClass: "bg-rose-100 text-rose-700", rowClass: "hover:bg-muted/20" },
 ];
 
 export default function SettingsLocations() {
@@ -122,7 +122,7 @@ export default function SettingsLocations() {
     return (
       <div key={loc.id} className={depth > 0 ? "border-t" : ""}>
         <div
-          className={`flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 ${kids.length > 0 || nextLevel ? "cursor-pointer" : ""}`}
+          className={`flex items-center justify-between px-4 py-2.5 ${LEVELS[levelIdx]?.rowClass ?? "hover:bg-muted/20"} ${kids.length > 0 || nextLevel ? "cursor-pointer" : ""}`}
           style={{ paddingLeft: `${16 + depth * 24}px` }}
           onClick={() => (kids.length > 0 || nextLevel) && toggleExpand(loc.id)}
         >
