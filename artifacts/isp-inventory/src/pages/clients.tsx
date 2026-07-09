@@ -251,7 +251,15 @@ export default function Clients() {
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-sm">{c.phone}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {[c.zone, c.subZone].filter(Boolean).join(" › ") || "—"}
+                    {(() => {
+                      const cAny = c as any;
+                      const structured = [cAny.district, cAny.thana, cAny.locationZone, cAny.locationSubZone, cAny.tjBoxLocation]
+                        .filter(Boolean)
+                        .map((l: any) => l.name);
+                      const legacy = [c.zone, c.subZone].filter(Boolean);
+                      const parts = structured.length > 0 ? structured : legacy;
+                      return parts.join(" › ") || "—";
+                    })()}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{c.package ?? "—"}</td>
                   <td className="px-4 py-3">

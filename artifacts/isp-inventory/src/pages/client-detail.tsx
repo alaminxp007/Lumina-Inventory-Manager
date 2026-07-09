@@ -79,14 +79,22 @@ export default function ClientDetail() {
             </>}
             <span className="text-muted-foreground">Address</span>
             <span>{client.address}</span>
-            {((client as any).zone || (client as any).subZone) && <>
-              <span className="text-muted-foreground">Zone</span>
-              <span>{[(client as any).zone, (client as any).subZone].filter(Boolean).join(" › ")}</span>
-            </>}
-            {(client as any).tjBox && <>
-              <span className="text-muted-foreground">TJ/Box</span>
-              <span>{(client as any).tjBox}</span>
-            </>}
+            {(() => {
+              const c = client as any;
+              // Structured hierarchy (company clients) takes priority; fall back to
+              // the legacy free-text fields (individual clients).
+              const structured = [c.district, c.thana, c.locationZone, c.locationSubZone, c.tjBoxLocation]
+                .filter(Boolean)
+                .map((l: any) => l.name);
+              const legacy = [c.zone, c.subZone, c.tjBox].filter(Boolean);
+              const parts = structured.length > 0 ? structured : legacy;
+              return parts.length > 0 ? (
+                <>
+                  <span className="text-muted-foreground">Location</span>
+                  <span>{parts.join(" › ")}</span>
+                </>
+              ) : null;
+            })()}
             <span className="text-muted-foreground">Type</span>
             <span>{client.isCompany ? "Company" : "Individual"}</span>
             <span className="text-muted-foreground">Member Since</span>

@@ -2,3 +2,4 @@
 - [ISP Inventory - Design subagent partial completion](isp-design-subagent.md) — Design subagent only created login + layout + auth hook; all 8 main pages were missing and had to be built manually.
 - [ISP Inventory - Port 8080 detection](isp-port-detection.md) — Both 0.0.0.0 binding AND [[ports]] entry required; configureWorkflow drops port entries; use verifyAndReplaceDotReplit instead.
 - [ISP Inventory - RBAC seed wiring](isp-rbac-seed-wiring.md) — a written-but-unwired seed script left every non-super-admin employee with zero permissions; always check seed scripts are actually invoked by the setup/start path, not just present on disk.
+- [ISP Inventory artifact workflow authority](isp-artifact-workflow-authority.md) — artifact.toml controls actual port/run-command for artifact-managed workflows, not .replit's task args.
