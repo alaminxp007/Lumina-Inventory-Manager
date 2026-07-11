@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Route2, Phone, Navigation, CheckCircle2, MapPin, Home,
+  Route, Phone, Navigation, CheckCircle2, MapPin, Home,
   AlignLeft, ChevronDown, AlertTriangle, ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -96,7 +96,7 @@ export default function CashCollectionField() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold flex items-center gap-2">
-            <Route2 className="h-5 w-5 text-blue-600" /> On-Field Assistant
+            <Route className="h-5 w-5 text-blue-600" /> On-Field Assistant
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">Cash collection checklist</p>
         </div>

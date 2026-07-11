@@ -57,5 +57,6 @@ router.use(agentsRouter);
 router.use(settingsRouter);
 router.use(rolesRouter);
 router.use(locationsRouter);
+router.use(cashCollectionRouter);
 
 export default router;

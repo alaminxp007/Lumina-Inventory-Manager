@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Route2, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home } from "lucide-react";
+import { Route, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -151,7 +151,7 @@ export default function CashCollectionAdmin() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Route2 className="h-6 w-6 text-blue-600" /> Cash Collection Manager
+          <Route className="h-6 w-6 text-blue-600" /> Cash Collection Manager
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           Set collection routes, sequences, landmarks and notes for field collectors.
@@ -221,7 +221,7 @@ export default function CashCollectionAdmin() {
       {cashClients.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-blue-700 flex items-center gap-1.5">
-            <Route2 className="h-4 w-4" /> Cash Collection Route ({cashClients.length} clients)
+            <Route className="h-4 w-4" /> Cash Collection Route ({cashClients.length} clients)
             <span className="text-xs font-normal text-muted-foreground ml-1">— drag to reorder</span>
           </h2>
           <div className="space-y-2">

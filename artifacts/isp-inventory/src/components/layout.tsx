@@ -22,6 +22,7 @@ import {
   BarChart2,
   ShieldCheck,
   MapPin,
+  Route,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,7 @@ const MAIN_NAV = [
   { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
+  { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
   { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
 ];
 

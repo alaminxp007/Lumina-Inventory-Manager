@@ -22,6 +22,8 @@ import SettingsLocations from "@/pages/settings-locations";
 import SettingsProfile from "@/pages/settings-profile";
 import ReportsPage from "@/pages/reports";
 import RolesPage from "@/pages/roles";
+import CashCollectionAdmin from "@/pages/cash-collection-admin";
+import CashCollectionField from "@/pages/cash-collection-field";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -90,6 +92,8 @@ function Router() {
       <Route path="/settings/locations" component={() => <ProtectedRoute component={SettingsLocations} module="general" />} />
       <Route path="/settings/profile" component={() => <ProtectedRoute component={SettingsProfile} />} />
       <Route path="/settings/roles" component={() => <ProtectedRoute component={RolesPage} module="roles" />} />
+      <Route path="/cash-collection" component={() => <ProtectedRoute component={CashCollectionAdmin} module="clients" />} />
+      <Route path="/cash-collection/field" component={() => <ProtectedRoute component={CashCollectionField} module="clients" />} />
       <Route component={NotFound} />
     </Switch>
   );
