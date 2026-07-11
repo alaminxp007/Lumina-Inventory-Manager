@@ -25,6 +25,18 @@ task = "workflow.run"
 args = "artifacts/isp-inventory: web"
 
 [[workflows.workflow]]
+name = "artifacts/api-server: API Server"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash scripts/start-api.sh"
+waitForPort = 8080
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
 name = "artifacts/isp-inventory: web"
 author = "agent"
 
@@ -46,6 +58,10 @@ timeoutMs = 180000
 
 [nix]
 channel = "stable-25_05"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
 
 [[ports]]
 localPort = 8080

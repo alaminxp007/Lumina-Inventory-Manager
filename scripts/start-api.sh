@@ -31,4 +31,5 @@ if [ "$EMPLOYEE_COUNT" = "0" ]; then
 fi
 
 # ── Start ─────────────────────────────────────────────────────────────────────
+export PORT=8080
 exec node --enable-source-maps "$DIST"
