@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Route, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home } from "lucide-react";
+import { Route, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home, Smartphone } from "lucide-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -149,13 +150,20 @@ export default function CashCollectionAdmin() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Route className="h-6 w-6 text-blue-600" /> Cash Collection Manager
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Set collection routes, sequences, landmarks and notes for field collectors.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Route className="h-6 w-6 text-blue-600" /> Cash Collection Manager
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Set collection routes, sequences, landmarks and notes for field collectors.
+          </p>
+        </div>
+        <Link href="/cash-collection/field">
+          <a className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 transition-colors shrink-0">
+            <Smartphone className="h-4 w-4" /> Field View
+          </a>
+        </Link>
       </div>
 
       {/* Filters */}

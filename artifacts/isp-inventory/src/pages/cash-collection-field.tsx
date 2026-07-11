@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Route, Phone, Navigation, CheckCircle2, MapPin, Home,
-  AlignLeft, ChevronDown, AlertTriangle, ClipboardList,
+  AlignLeft, ChevronDown, AlertTriangle, ClipboardList, ArrowLeft,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 
 // ── auth fetch ─────────────────────────────────────────────────────────────
 function authFetch(url: string, opts: RequestInit = {}) {
@@ -38,7 +38,9 @@ function mapsUrl(client: CashClient): string {
   if (client.googlePlusCode) {
     return `https://maps.google.com/?q=${encodeURIComponent(client.googlePlusCode)}`;
   }
-  return `https://maps.google.com/?q=${encodeURIComponent(client.name)}`;
+  return `https://maps.google.com/?q=${encodeURIComponent(
+    [client.name, client.floorFlat, client.landmark].filter(Boolean).join(", ")
+  )}`;
 }
 
 // ── component ──────────────────────────────────────────────────────────────
@@ -50,8 +52,8 @@ export default function CashCollectionField() {
   const [zoneId,    setZoneId]    = useState<string>(NONE);
   const [subZoneId, setSubZoneId] = useState<string>(NONE);
   const [tjBoxId,   setTjBoxId]   = useState<string>(NONE);
-  const [collected, setCollected] = useState<Set<number>>(new Set());
 
+  // ── locations ──────────────────────────────────────────────────────────
   const { data: locations = [] } = useQuery<Location[]>({
     queryKey: ["cc-locations"],
     queryFn: () => authFetch("/api/cash-collection/locations").then((r) => r.json()),
@@ -62,6 +64,7 @@ export default function CashCollectionField() {
   const allSubZones = zoneId    !== NONE ? locations.filter((l) => l.level === "sub_zone" && l.parentId === Number(zoneId))    : [];
   const allTjBoxes  = subZoneId !== NONE ? locations.filter((l) => l.level === "tj_box"   && l.parentId === Number(subZoneId)) : [];
 
+  // ── clients ────────────────────────────────────────────────────────────
   const filterActive = thanaId !== NONE;
   const params = new URLSearchParams({ cashOnly: "true" });
   if (thanaId   !== NONE) params.set("thanaId",   thanaId);
@@ -75,19 +78,29 @@ export default function CashCollectionField() {
     enabled: filterActive,
   });
 
-  const sorted = [...clients].sort((a, b) => (a.collectionSequence ?? 999) - (b.collectionSequence ?? 999));
-  const pending   = sorted.filter((c) => !collected.has(c.id));
-  const done      = sorted.filter((c) =>  collected.has(c.id));
+  // ── today's already-collected IDs (persists across page refresh) ───────
+  const { data: collectedTodayIds = [] } = useQuery<number[]>({
+    queryKey: ["cc-collected-today"],
+    queryFn: () => authFetch("/api/cash-collection/collected-today").then((r) => r.json()),
+    staleTime: 30_000,
+  });
 
-  function markCollected(id: number) {
-    setCollected((prev) => new Set([...prev, id]));
-    toast({ title: "Marked as collected ✓" });
-  }
+  // ── mark collected mutation ────────────────────────────────────────────
+  const collectMutation = useMutation({
+    mutationFn: (clientId: number) =>
+      authFetch(`/api/cash-collection/clients/${clientId}/collect`, { method: "POST" }).then((r) => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cc-collected-today"] });
+      toast({ title: "Collected ✓", description: "Logged to server." });
+    },
+    onError: () => toast({ title: "Failed to log", variant: "destructive" }),
+  });
 
-  function resetSession() {
-    setCollected(new Set());
-  }
+  const collectedSet = new Set(collectedTodayIds);
 
+  const sorted  = [...clients].sort((a, b) => (a.collectionSequence ?? 999) - (b.collectionSequence ?? 999));
+  const pending = sorted.filter((c) => !collectedSet.has(c.id));
+  const done    = sorted.filter((c) =>  collectedSet.has(c.id));
   const progress = sorted.length > 0 ? Math.round((done.length / sorted.length) * 100) : 0;
 
   return (
@@ -100,23 +113,23 @@ export default function CashCollectionField() {
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">Cash collection checklist</p>
         </div>
-        {done.length > 0 && (
-          <Button size="sm" variant="ghost" className="text-xs h-7" onClick={resetSession}>
-            Reset session
-          </Button>
-        )}
+        <Link href="/cash-collection">
+          <a className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-3.5 w-3.5" /> Admin View
+          </a>
+        </Link>
       </div>
 
       {/* Location Selectors */}
       <div className="bg-card border rounded-xl p-3 space-y-2">
-        <Select value={thanaId} onValueChange={(v) => { setThanaId(v); setZoneId(NONE); setSubZoneId(NONE); setTjBoxId(NONE); setCollected(new Set()); }}>
+        <Select value={thanaId} onValueChange={(v) => { setThanaId(v); setZoneId(NONE); setSubZoneId(NONE); setTjBoxId(NONE); }}>
           <SelectTrigger className="h-9"><SelectValue placeholder="Select Thana" /></SelectTrigger>
           <SelectContent>
             {allThanas.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
           </SelectContent>
         </Select>
         {thanaId !== NONE && allZones.length > 0 && (
-          <Select value={zoneId} onValueChange={(v) => { setZoneId(v); setSubZoneId(NONE); setTjBoxId(NONE); setCollected(new Set()); }}>
+          <Select value={zoneId} onValueChange={(v) => { setZoneId(v); setSubZoneId(NONE); setTjBoxId(NONE); }}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Select Zone (optional)" /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>— All zones —</SelectItem>
@@ -125,7 +138,7 @@ export default function CashCollectionField() {
           </Select>
         )}
         {zoneId !== NONE && allSubZones.length > 0 && (
-          <Select value={subZoneId} onValueChange={(v) => { setSubZoneId(v); setTjBoxId(NONE); setCollected(new Set()); }}>
+          <Select value={subZoneId} onValueChange={(v) => { setSubZoneId(v); setTjBoxId(NONE); }}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Select Sub-Zone (optional)" /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>— All sub-zones —</SelectItem>
@@ -134,7 +147,7 @@ export default function CashCollectionField() {
           </Select>
         )}
         {subZoneId !== NONE && allTjBoxes.length > 0 && (
-          <Select value={tjBoxId} onValueChange={(v) => { setTjBoxId(v); setCollected(new Set()); }}>
+          <Select value={tjBoxId} onValueChange={setTjBoxId}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Select TJ/Box (optional)" /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>— All TJ/Boxes —</SelectItem>
@@ -148,7 +161,7 @@ export default function CashCollectionField() {
       {sorted.length > 0 && (
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{done.length} of {sorted.length} collected</span>
+            <span>{done.length} of {sorted.length} collected today</span>
             <span>{progress}%</span>
           </div>
           <div className="h-2 bg-muted rounded-full overflow-hidden">
@@ -181,7 +194,12 @@ export default function CashCollectionField() {
       {pending.length > 0 && (
         <div className="space-y-3">
           {pending.map((c) => (
-            <ClientCard key={c.id} client={c} onCollect={() => markCollected(c.id)} />
+            <ClientCard
+              key={c.id}
+              client={c}
+              onCollect={() => collectMutation.mutate(c.id)}
+              isCollecting={collectMutation.isPending}
+            />
           ))}
         </div>
       )}
@@ -190,7 +208,7 @@ export default function CashCollectionField() {
       {done.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Collected ({done.length})
+            <CheckCircle2 className="h-3.5 w-3.5" /> Collected today ({done.length})
           </p>
           {done.map((c) => (
             <div key={c.id} className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center gap-3 opacity-70">
@@ -218,7 +236,15 @@ export default function CashCollectionField() {
 }
 
 // ── Client Card ────────────────────────────────────────────────────────────
-function ClientCard({ client: c, onCollect }: { client: CashClient; onCollect: () => void }) {
+function ClientCard({
+  client: c,
+  onCollect,
+  isCollecting,
+}: {
+  client: CashClient;
+  onCollect: () => void;
+  isCollecting: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const missingLandmark = !c.landmark;
 
@@ -244,7 +270,7 @@ function ClientCard({ client: c, onCollect }: { client: CashClient; onCollect: (
               <Home className="h-3 w-3 shrink-0" /> {c.floorFlat}
             </p>
           )}
-          {c.monthlyBill && (
+          {c.monthlyBill != null && (
             <p className="text-xs font-semibold text-blue-700 mt-0.5">৳{Number(c.monthlyBill).toLocaleString()}</p>
           )}
         </div>
@@ -264,7 +290,7 @@ function ClientCard({ client: c, onCollect }: { client: CashClient; onCollect: (
         )}
       </div>
 
-      {/* Expanded details */}
+      {/* Expanded: collection notes */}
       {expanded && c.collectionNotes && (
         <div className="mx-3 mb-2 rounded-md bg-muted/40 px-2 py-1.5 flex items-start gap-1.5 text-xs text-muted-foreground">
           <AlignLeft className="h-3.5 w-3.5 shrink-0 mt-0.5" /> {c.collectionNotes}
@@ -289,7 +315,8 @@ function ClientCard({ client: c, onCollect }: { client: CashClient; onCollect: (
         </a>
         <button
           onClick={onCollect}
-          className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+          disabled={isCollecting}
+          className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-50"
         >
           <CheckCircle2 className="h-4 w-4" /> Collected
         </button>

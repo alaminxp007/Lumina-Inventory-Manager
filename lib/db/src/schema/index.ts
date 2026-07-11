@@ -12,3 +12,4 @@ export * from "./categories";
 export * from "./payments";
 export * from "./app_settings";
 export * from "./locations";
+export * from "./cash_collection_logs";

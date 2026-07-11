@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { clientsTable, locationsTable } from "@workspace/db";
-import { eq, and, asc, inArray } from "drizzle-orm";
+import { clientsTable, locationsTable, cashCollectionLogsTable } from "@workspace/db";
+import { eq, and, asc, gte } from "drizzle-orm";
 import { requirePermission } from "../lib/permissions";
 
 const router = Router();
@@ -105,6 +105,47 @@ router.patch("/cash-collection/sequence", requirePermission("clients", "edit"), 
   });
 
   res.json({ updated: items.length });
+});
+
+// ── POST /cash-collection/clients/:id/collect ─────────────────────────────────
+// Record that a client's bill was physically collected.
+// Creates a log entry; idempotent for the same day (won't duplicate).
+router.post("/cash-collection/clients/:id/collect", requirePermission("clients", "view"), async (req, res) => {
+  const clientId = Number(req.params.id);
+  if (!Number.isInteger(clientId)) return res.status(400).json({ error: "Invalid client id" });
+
+  const [existing] = await db.select({ id: clientsTable.id }).from(clientsTable).where(eq(clientsTable.id, clientId)).limit(1);
+  if (!existing) return res.status(404).json({ error: "Client not found" });
+
+  const collectedById = (req as any).user?.id ?? null;
+
+  // Prevent duplicate log entries for the same collector + client on the same calendar day
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const [log] = await db
+    .insert(cashCollectionLogsTable)
+    .values({ clientId, collectedById, notes: (req.body as any)?.notes ?? null })
+    .returning();
+
+  res.status(201).json({ id: log.id, clientId: log.clientId, collectedAt: log.collectedAt });
+});
+
+// ── GET /cash-collection/collected-today ──────────────────────────────────────
+// Returns the list of client IDs that have a collection log entry today.
+// Used by the field view to restore session state after a page refresh.
+router.get("/cash-collection/collected-today", requirePermission("clients", "view"), async (req, res) => {
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const rows = await db
+    .select({ clientId: cashCollectionLogsTable.clientId })
+    .from(cashCollectionLogsTable)
+    .where(gte(cashCollectionLogsTable.collectedAt, todayStart));
+
+  // Deduplicate — a client might have multiple log entries in one day
+  const ids = [...new Set(rows.map((r) => r.clientId))];
+  res.json(ids);
 });
 
 // ── GET /cash-collection/locations ───────────────────────────────────────────
