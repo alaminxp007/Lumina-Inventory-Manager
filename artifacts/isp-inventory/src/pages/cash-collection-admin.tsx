@@ -1,0 +1,350 @@
+import { useState, useCallback } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Route2, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+
+// ── auth fetch helper ─────────────────────────────────────────────────────────
+function authFetch(url: string, opts: RequestInit = {}) {
+  const token = localStorage.getItem("isp_token");
+  return fetch(url, {
+    ...opts,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(opts.headers ?? {}),
+    },
+  });
+}
+
+// ── types ─────────────────────────────────────────────────────────────────────
+type Location = { id: number; name: string; level: string; parentId: number | null };
+type CashClient = {
+  id: number; name: string; clientCode: string | null; pppoeId: string | null;
+  phone: string; monthlyBill: number | null;
+  thanaId: number | null; locationZoneId: number | null;
+  locationSubZoneId: number | null; tjBoxId: number | null;
+  isCashCollection: boolean; collectionSequence: number | null;
+  landmark: string | null; floorFlat: string | null;
+  googlePlusCode: string | null; collectionNotes: string | null;
+};
+
+const NONE = "__none__";
+
+// ── component ─────────────────────────────────────────────────────────────────
+export default function CashCollectionAdmin() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  // filter state
+  const [thanaId,   setThanaId]   = useState<string>(NONE);
+  const [zoneId,    setZoneId]    = useState<string>(NONE);
+  const [subZoneId, setSubZoneId] = useState<string>(NONE);
+  const [tjBoxId,   setTjBoxId]   = useState<string>(NONE);
+
+  // inline edit state
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState<Partial<CashClient>>({});
+
+  // drag state
+  const [dragId, setDragId] = useState<number | null>(null);
+
+  // ── data queries ──────────────────────────────────────────────────────────
+  const { data: locations = [] } = useQuery<Location[]>({
+    queryKey: ["cc-locations"],
+    queryFn: () => authFetch("/api/cash-collection/locations").then((r) => r.json()),
+  });
+
+  const childrenOf = useCallback(
+    (level: string, parentId: number | null) =>
+      locations.filter((l) => l.level === level && (parentId == null ? l.parentId == null : l.parentId === parentId)),
+    [locations],
+  );
+
+  const thanas   = childrenOf("thana",    thanaId !== NONE ? locations.find((l) => l.id === Number(thanaId))?.parentId ?? null : null).concat(childrenOf("thana", null));
+  const zones    = childrenOf("zone",    thanaId   !== NONE ? Number(thanaId)   : null);
+  const subZones = childrenOf("sub_zone", zoneId   !== NONE ? Number(zoneId)    : null);
+  const tjBoxes  = childrenOf("tj_box",  subZoneId !== NONE ? Number(subZoneId) : null);
+
+  // All thanas from any district
+  const allThanas   = locations.filter((l) => l.level === "thana");
+  const allZones    = thanaId   !== NONE ? locations.filter((l) => l.level === "zone"     && l.parentId === Number(thanaId))   : [];
+  const allSubZones = zoneId    !== NONE ? locations.filter((l) => l.level === "sub_zone" && l.parentId === Number(zoneId))    : [];
+  const allTjBoxes  = subZoneId !== NONE ? locations.filter((l) => l.level === "tj_box"   && l.parentId === Number(subZoneId)) : [];
+
+  const filterActive = tjBoxId !== NONE || subZoneId !== NONE || zoneId !== NONE || thanaId !== NONE;
+
+  const params = new URLSearchParams();
+  if (thanaId   !== NONE) params.set("thanaId",   thanaId);
+  if (zoneId    !== NONE) params.set("zoneId",    zoneId);
+  if (subZoneId !== NONE) params.set("subZoneId", subZoneId);
+  if (tjBoxId   !== NONE) params.set("tjBoxId",   tjBoxId);
+
+  const { data: clients = [], isLoading } = useQuery<CashClient[]>({
+    queryKey: ["cc-clients", thanaId, zoneId, subZoneId, tjBoxId],
+    queryFn: () => authFetch(`/api/cash-collection/clients?${params}`).then((r) => r.json()),
+    enabled: filterActive,
+  });
+
+  // ── mutations ─────────────────────────────────────────────────────────────
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["cc-clients"] });
+
+  const patchClient = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<CashClient> }) =>
+      authFetch(`/api/cash-collection/clients/${id}`, { method: "PATCH", body: JSON.stringify(data) }).then((r) => r.json()),
+    onSuccess: () => { invalidate(); toast({ title: "Saved" }); setEditId(null); },
+    onError: () => toast({ title: "Save failed", variant: "destructive" }),
+  });
+
+  const bulkSequence = useMutation({
+    mutationFn: (items: { id: number; sequence: number }[]) =>
+      authFetch("/api/cash-collection/sequence", { method: "PATCH", body: JSON.stringify({ items }) }).then((r) => r.json()),
+    onSuccess: () => { invalidate(); toast({ title: "Order saved" }); },
+  });
+
+  // ── inline edit helpers ───────────────────────────────────────────────────
+  function startEdit(c: CashClient) {
+    setEditId(c.id);
+    setEditForm({
+      isCashCollection: c.isCashCollection,
+      landmark: c.landmark ?? "",
+      floorFlat: c.floorFlat ?? "",
+      googlePlusCode: c.googlePlusCode ?? "",
+      collectionNotes: c.collectionNotes ?? "",
+    });
+  }
+
+  function saveEdit(id: number) {
+    patchClient.mutate({ id, data: editForm });
+  }
+
+  // ── drag-and-drop sequence ────────────────────────────────────────────────
+  const cashClients = clients.filter((c) => c.isCashCollection).sort((a, b) => (a.collectionSequence ?? 999) - (b.collectionSequence ?? 999));
+
+  function handleDrop(targetId: number) {
+    if (dragId == null || dragId === targetId) return;
+    const ids = cashClients.map((c) => c.id);
+    const from = ids.indexOf(dragId);
+    const to   = ids.indexOf(targetId);
+    const reordered = [...ids];
+    reordered.splice(from, 1);
+    reordered.splice(to, 0, dragId);
+    bulkSequence.mutate(reordered.map((id, idx) => ({ id, sequence: idx + 1 })));
+  }
+
+  // ── quick-toggle cash collection ──────────────────────────────────────────
+  function toggleCash(c: CashClient) {
+    patchClient.mutate({ id: c.id, data: { isCashCollection: !c.isCashCollection } });
+  }
+
+  // ── render ────────────────────────────────────────────────────────────────
+  const nonCashClients = clients.filter((c) => !c.isCashCollection);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <Route2 className="h-6 w-6 text-blue-600" /> Cash Collection Manager
+        </h1>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Set collection routes, sequences, landmarks and notes for field collectors.
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-card border rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs">Thana</Label>
+          <Select value={thanaId} onValueChange={(v) => { setThanaId(v); setZoneId(NONE); setSubZoneId(NONE); setTjBoxId(NONE); }}>
+            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Thana" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>— All —</SelectItem>
+              {allThanas.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Zone</Label>
+          <Select value={zoneId} onValueChange={(v) => { setZoneId(v); setSubZoneId(NONE); setTjBoxId(NONE); }} disabled={thanaId === NONE}>
+            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Zone" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>— All —</SelectItem>
+              {allZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Sub-Zone</Label>
+          <Select value={subZoneId} onValueChange={(v) => { setSubZoneId(v); setTjBoxId(NONE); }} disabled={zoneId === NONE}>
+            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Sub-Zone" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>— All —</SelectItem>
+              {allSubZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">TJ/Box</Label>
+          <Select value={tjBoxId} onValueChange={setTjBoxId} disabled={subZoneId === NONE}>
+            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select TJ/Box" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>— All —</SelectItem>
+              {allTjBoxes.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {!filterActive && (
+        <div className="text-center py-16 text-muted-foreground text-sm">
+          <MapPin className="h-8 w-8 mx-auto mb-2 opacity-30" />
+          Select a Thana above to load clients.
+        </div>
+      )}
+
+      {filterActive && isLoading && (
+        <div className="text-center py-12 text-muted-foreground text-sm animate-pulse">Loading clients…</div>
+      )}
+
+      {filterActive && !isLoading && clients.length === 0 && (
+        <div className="text-center py-16 text-muted-foreground text-sm">No clients found for this filter.</div>
+      )}
+
+      {/* Cash Collection Clients — drag-to-reorder */}
+      {cashClients.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-blue-700 flex items-center gap-1.5">
+            <Route2 className="h-4 w-4" /> Cash Collection Route ({cashClients.length} clients)
+            <span className="text-xs font-normal text-muted-foreground ml-1">— drag to reorder</span>
+          </h2>
+          <div className="space-y-2">
+            {cashClients.map((c) => (
+              <div
+                key={c.id}
+                draggable
+                onDragStart={() => setDragId(c.id)}
+                onDragEnd={() => setDragId(null)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => handleDrop(c.id)}
+                className={`bg-card border rounded-lg transition-opacity ${dragId === c.id ? "opacity-40" : ""}`}
+              >
+                <div className="flex items-start gap-3 p-3">
+                  {/* Sequence + drag handle */}
+                  <div className="flex flex-col items-center gap-1 shrink-0 cursor-grab active:cursor-grabbing mt-0.5">
+                    <GripVertical className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-2xl font-black text-blue-600 leading-none">{c.collectionSequence ?? "—"}</span>
+                  </div>
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    {editId === c.id ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">Landmark</Label>
+                            <Input className="h-7 text-sm" value={editForm.landmark ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, landmark: e.target.value }))} placeholder="e.g. Beside Mayer Doa shop" />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Floor / Flat</Label>
+                            <Input className="h-7 text-sm" value={editForm.floorFlat ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, floorFlat: e.target.value }))} placeholder="e.g. 3rd Floor, Flat-3B" />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Google Plus Code (optional)</Label>
+                            <Input className="h-7 text-sm" value={editForm.googlePlusCode ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, googlePlusCode: e.target.value }))} placeholder="e.g. CFXG+QF Dhaka" />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Collection Notes</Label>
+                            <Input className="h-7 text-sm" value={editForm.collectionNotes ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, collectionNotes: e.target.value }))} placeholder="e.g. Call before arriving" />
+                          </div>
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <Button size="sm" className="h-7 px-3 text-xs" onClick={() => saveEdit(c.id)} disabled={patchClient.isPending}>
+                            <Check className="h-3 w-3 mr-1" /> Save
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-7 px-3 text-xs" onClick={() => setEditId(null)}>
+                            <X className="h-3 w-3 mr-1" /> Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm">{c.name}</span>
+                          {c.clientCode && <span className="text-xs text-muted-foreground">{c.clientCode}</span>}
+                          <span className="text-xs text-muted-foreground flex items-center gap-0.5"><Phone className="h-3 w-3" />{c.phone}</span>
+                        </div>
+                        {c.floorFlat && (
+                          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <Home className="h-3 w-3 shrink-0" /> {c.floorFlat}
+                          </p>
+                        )}
+                        {c.landmark && (
+                          <p className="text-xs mt-0.5 bg-amber-50 border border-amber-200 text-amber-800 rounded px-2 py-0.5 flex items-center gap-1 w-fit">
+                            <MapPin className="h-3 w-3 shrink-0" /> {c.landmark}
+                          </p>
+                        )}
+                        {c.collectionNotes && (
+                          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <AlignLeft className="h-3 w-3 shrink-0" /> {c.collectionNotes}
+                          </p>
+                        )}
+                        {!c.landmark && !c.floorFlat && (
+                          <p className="text-xs text-muted-foreground/60 italic mt-0.5">No landmark set</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Switch
+                      checked={c.isCashCollection}
+                      onCheckedChange={() => toggleCash(c)}
+                      title="Toggle cash collection"
+                    />
+                    {editId !== c.id && (
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => startEdit(c)}>
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Non-cash clients — toggle them on */}
+      {nonCashClients.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+            Other Clients in Area ({nonCashClients.length})
+            <span className="text-xs font-normal ml-1">— toggle to add to cash collection route</span>
+          </h2>
+          <div className="space-y-1.5">
+            {nonCashClients.map((c) => (
+              <div key={c.id} className="bg-card border rounded-lg px-3 py-2 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{c.name}</span>
+                    {c.clientCode && <span className="text-xs text-muted-foreground">{c.clientCode}</span>}
+                    <span className="text-xs text-muted-foreground">{c.phone}</span>
+                  </div>
+                </div>
+                <Switch checked={false} onCheckedChange={() => toggleCash(c)} title="Add to cash collection" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

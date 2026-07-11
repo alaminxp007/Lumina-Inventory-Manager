@@ -15,6 +15,7 @@ import agentsRouter from "./agents";
 import settingsRouter from "./settings";
 import rolesRouter from "./roles";
 import locationsRouter from "./locations";
+import cashCollectionRouter from "./cash-collection";
 
 const router: IRouter = Router();
 

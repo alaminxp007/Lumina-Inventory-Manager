@@ -1,0 +1,49 @@
+Act as an expert Full-Stack Software Engineer and Database Architect. I want to build a new feature/module within my existing ISP Management System application. This module is called "Cash Collection Route & Sequence Manager". 
+
+### 1. Business Context & Problem to Solve:
+- Our internet service infrastructure is organized hierarchically: Thana -> Zone -> Sub-Zone -> TJ/Box -> Clients.
+- Some clients require physical home cash collection (e.g., VIPs, elderly citizens, women).
+- If the assigned bill collector goes on leave or falls sick, new employees struggle to find the clients' houses because they don't know the exact local narrow alleys or landmarks.
+- Goal: Create a system where bills can be collected systematically based on structural grouping (Thana/Zone/Sub-Zone/TJ) and a precise, human-readable collection sequence with landmarks.
+
+### 2. Database Schema Extensions (Add to Existing Database):
+Please update or generate the migration for the database to support the following fields/relations:
+- 'Thana' table/model (Has many Zones)
+- 'Zone' table/model (Has many Sub-Zones)
+- 'SubZone' table/model (Has many TJ_Boxes)
+- 'TJ_Box' table/model (Has many Clients)
+- 'Client' table/model extensions for Cash Collection:
+    - 'is_cash_collection' (Boolean, default: false)
+    - 'collection_sequence' (Integer, order of house visits within that specific TJ/Sub-zone)
+    - 'landmark' (Text, e.g., "Beside Mayer Doa Grocery / 5-story black gate building")
+    - 'floor_flat' (String, e.g., "3rd Floor, Flat-3B")
+    - 'google_plus_code' (String, optional, for precise micro-location pinpointing)
+    - 'collection_notes' (Text, e.g., "Preferred time: After 4 PM, call before arriving")
+
+### 3. Required User Interfaces & Features:
+
+#### Component A: Admin / Field Manager Dashboard (Web View)
+- A management panel to filter clients by: Thana -> Zone -> Sub-Zone -> TJ Box.
+- List view of all 'is_cash_collection = true' clients under the selected TJ Box.
+- Drag-and-drop or simple input mechanism to set/update the 'collection_sequence' number so the manager can order the path linearly (1, 2, 3, 4...).
+- Form inputs to easily update Landmark, Floor/Flat, and Collection Notes for each client.
+
+#### Component B: Field Employee Mobile-Responsive View ("On-Field Assistant")
+- Clean, fast-loading, simple, and corporate UI (no complex or heavy designs).
+- The employee selects their assigned Thana -> Zone -> Sub-Zone -> TJ Box.
+- Upon selection, display a linear checklist card view sorted strictly by 'collection_sequence' (Ascending).
+- Each Client Card must display:
+    - Sequence Number (Large and Bold)
+    - Client Name & ID
+    - Flat/Floor & Phone Number
+    - Landmark (Highlighted with an alert icon or distinct color box)
+    - Quick Action Buttons:
+        1. [Call Client] -> Triggers native phone call handler (`tel:`)
+        2. [Navigate] -> Opens Google Maps link using Plus Code or coordinates
+        3. [Collected] -> Marks bill as collected (updates invoice status, logs payment, and moves the card to a "Completed" list or greys it out).
+
+### 4. Technical Requirements:
+- Use clean, modular code that integrates seamlessly into an existing repository.
+- Include proper error handling for missing landmarks or sequences.
+- Ensure the mobile view is lightweight and works well on slow mobile internet data.
+- Provide the database schema code first, followed by backend API routes (Controller), and then the frontend UI code.

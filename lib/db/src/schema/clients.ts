@@ -27,6 +27,13 @@ export const clientsTable = pgTable("clients", {
   connectionId: text("connection_id").notNull().unique(),
   status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
   isCompany: boolean("is_company").notNull().default(false),
+  // ── Cash Collection Route fields ─────────────────────────────────────────
+  isCashCollection: boolean("is_cash_collection").notNull().default(false),
+  collectionSequence: integer("collection_sequence"),
+  landmark: text("landmark"),
+  floorFlat: text("floor_flat"),
+  googlePlusCode: text("google_plus_code"),
+  collectionNotes: text("collection_notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("clients_phone_idx").on(table.phone),
