@@ -40,14 +40,14 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const MAIN_NAV = [
   { href: "/dashboard",   label: "Dashboard",   icon: Activity,   module: "dashboard" },
+  { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
   { href: "/products",    label: "Inventory",   icon: Box,        module: "inventory" },
   { href: "/assignments", label: "Assignments", icon: Link2,      module: "assignments" },
   { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
+  { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/bills",       label: "Bills",       icon: Receipt,    module: "payments" },
   { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
-  { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
-  { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
 ];
 
 const SETTINGS_NAV = [
