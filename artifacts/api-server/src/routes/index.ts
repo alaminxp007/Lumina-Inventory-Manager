@@ -16,6 +16,7 @@ import settingsRouter from "./settings";
 import rolesRouter from "./roles";
 import locationsRouter from "./locations";
 import cashCollectionRouter from "./cash-collection";
+import packagesRouter from "./packages";
 
 const router: IRouter = Router();
 
@@ -58,5 +59,6 @@ router.use(settingsRouter);
 router.use(rolesRouter);
 router.use(locationsRouter);
 router.use(cashCollectionRouter);
+router.use(packagesRouter);
 
 export default router;

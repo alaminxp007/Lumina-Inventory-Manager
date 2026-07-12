@@ -20,6 +20,7 @@ import Categories from "@/pages/categories";
 import SettingsGeneral from "@/pages/settings-general";
 import SettingsLocations from "@/pages/settings-locations";
 import SettingsProfile from "@/pages/settings-profile";
+import SettingsPackages from "@/pages/settings-packages";
 import ReportsPage from "@/pages/reports";
 import RolesPage from "@/pages/roles";
 import CashCollectionAdmin from "@/pages/cash-collection-admin";
@@ -92,6 +93,7 @@ function Router() {
       <Route path="/settings/locations" component={() => <ProtectedRoute component={SettingsLocations} module="general" />} />
       <Route path="/settings/profile" component={() => <ProtectedRoute component={SettingsProfile} />} />
       <Route path="/settings/roles" component={() => <ProtectedRoute component={RolesPage} module="roles" />} />
+      <Route path="/settings/packages" component={() => <ProtectedRoute component={SettingsPackages} module="general" />} />
       <Route path="/cash-collection" component={() => <ProtectedRoute component={CashCollectionAdmin} module="clients" />} />
       <Route path="/cash-collection/field" component={() => <ProtectedRoute component={CashCollectionField} module="clients" />} />
       <Route component={NotFound} />

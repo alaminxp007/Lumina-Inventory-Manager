@@ -8,7 +8,7 @@ import {
   getListClientsQueryKey,
 } from "@workspace/api-client-react";
 import type { Client, Location } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Pencil, Trash2, Users, Search, Building2, User } from "lucide-react";
 import { Link } from "wouter";
+
+type PkgOption = { id: number; name: string; price: number };
+function usePackages() {
+  const token = localStorage.getItem("auth_token");
+  return useQuery<PkgOption[]>({
+    queryKey: ["packages"] as any,
+    queryFn: () =>
+      fetch("/api/packages", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  });
+}
 
 type CForm = {
   name: string; clientCode: string; pppoeId: string; package: string; monthlyBill: string;
@@ -89,6 +99,7 @@ function LocationCascade({ form, setForm }: { form: CForm; setForm: (f: CForm) =
 
 export default function Clients() {
   const { user, can } = useAuth();
+  const { data: packages } = usePackages();
   const { data: clients, isLoading } = useListClients();
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
@@ -288,11 +299,44 @@ export default function Clients() {
             {/* Row 2: PPPoE ID + Package */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1"><Label>PPPoE ID</Label><Input value={form.pppoeId} onChange={(e) => setForm({ ...form, pppoeId: e.target.value })} placeholder="e.g. user@isp" /></div>
-              <div className="space-y-1"><Label>Package</Label><Input value={form.package} onChange={(e) => setForm({ ...form, package: e.target.value })} placeholder="e.g. 10 Mbps" /></div>
+              <div className="space-y-1">
+                <Label>Package</Label>
+                {packages && packages.length > 0 ? (
+                  <Select
+                    value={form.package}
+                    onValueChange={(val) => {
+                      const pkg = packages.find((p) => p.name === val);
+                      setForm({ ...form, package: val, monthlyBill: pkg ? String(pkg.price) : form.monthlyBill });
+                    }}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select package…" /></SelectTrigger>
+                    <SelectContent>
+                      {packages.map((p) => (
+                        <SelectItem key={p.id} value={p.name}>
+                          {p.name} — ৳{p.price.toLocaleString()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input value={form.package} onChange={(e) => setForm({ ...form, package: e.target.value })} placeholder="e.g. 10 Mbps" />
+                )}
+              </div>
             </div>
             {/* Row 3: Monthly Bill + Phone */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label>Monthly Bill (৳)</Label><Input type="number" value={form.monthlyBill} onChange={(e) => setForm({ ...form, monthlyBill: e.target.value })} placeholder="e.g. 500" /></div>
+              <div className="space-y-1">
+                <Label>Monthly Bill (৳)</Label>
+                <Input
+                  type="number"
+                  value={form.monthlyBill}
+                  onChange={(e) => setForm({ ...form, monthlyBill: e.target.value })}
+                  placeholder="e.g. 500"
+                />
+                {packages && packages.length > 0 && form.package && (
+                  <p className="text-[11px] text-muted-foreground">Auto-filled from package. You can override.</p>
+                )}
+              </div>
               <div className="space-y-1"><Label>Phone <span className="text-destructive">*</span></Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-client-phone" /></div>
             </div>
             {/* Row 4: Email */}

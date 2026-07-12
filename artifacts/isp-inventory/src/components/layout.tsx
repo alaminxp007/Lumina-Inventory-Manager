@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   MapPin,
   Route,
+  Package,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,12 +49,13 @@ const MAIN_NAV = [
 ];
 
 const SETTINGS_NAV = [
-  { href: "/settings/general", label: "General",    icon: SlidersHorizontal, module: "general" },
-  { href: "/vendors",          label: "Vendors",    icon: Building2,         module: "vendors" },
-  { href: "/categories",       label: "Categories", icon: Layers,            module: "categories" },
-  { href: "/settings/locations", label: "Locations", icon: MapPin,           module: "general" },
-  { href: "/employees",        label: "Team",       icon: HardDrive,         module: "team" },
-  { href: "/settings/roles",   label: "Roles",      icon: ShieldCheck,       module: "roles" },
+  { href: "/settings/general",   label: "General",    icon: SlidersHorizontal, module: "general" },
+  { href: "/settings/packages",  label: "Packages",   icon: Package,           module: "general" },
+  { href: "/vendors",            label: "Vendors",    icon: Building2,         module: "vendors" },
+  { href: "/categories",         label: "Categories", icon: Layers,            module: "categories" },
+  { href: "/settings/locations", label: "Locations",  icon: MapPin,            module: "general" },
+  { href: "/employees",          label: "Team",       icon: HardDrive,         module: "team" },
+  { href: "/settings/roles",     label: "Roles",      icon: ShieldCheck,       module: "roles" },
 ];
 
 const SETTINGS_ROUTES = SETTINGS_NAV.map((i) => i.href);
