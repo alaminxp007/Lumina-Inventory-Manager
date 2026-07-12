@@ -38,17 +38,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-const MAIN_NAV = [
+const PRODUCT_NAV = [
   { href: "/dashboard",   label: "Dashboard",   icon: Activity,   module: "dashboard" },
   { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
   { href: "/products",    label: "Inventory",   icon: Box,        module: "inventory" },
   { href: "/assignments", label: "Assignments", icon: Link2,      module: "assignments" },
   { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
   { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
+];
+
+const CLIENT_NAV = [
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/bills",       label: "Bills",       icon: Receipt,    module: "payments" },
   { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
 ];
+
+const MAIN_NAV = [...PRODUCT_NAV, ...CLIENT_NAV];
 
 const SETTINGS_NAV = [
   { href: "/settings/general",   label: "General",    icon: SlidersHorizontal, module: "general" },
@@ -66,6 +71,8 @@ function NavLinks({ onClick }: { onClick?: () => void }) {
   const [location] = useLocation();
   const { can } = useAuth();
 
+  const visibleProductNav = PRODUCT_NAV.filter((item) => can(item.module, "view"));
+  const visibleClientNav  = CLIENT_NAV.filter((item) => can(item.module, "view"));
   const visibleMainNav = MAIN_NAV.filter((item) => can(item.module, "view"));
   const visibleSettingsNav = SETTINGS_NAV.filter((item) => can(item.module, "view"));
 
@@ -74,8 +81,37 @@ function NavLinks({ onClick }: { onClick?: () => void }) {
 
   return (
     <>
-      {/* Main items */}
-      {visibleMainNav.map((item) => {
+      {/* Product & Inventory group */}
+      {visibleProductNav.map((item) => {
+        const Icon = item.icon;
+        const isActive = location.startsWith(item.href);
+        return (
+          <Link key={item.href} href={item.href} onClick={onClick}>
+            <div className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+              isActive
+                ? "bg-primary text-primary-foreground font-medium"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{item.label}</span>
+            </div>
+          </Link>
+        );
+      })}
+
+      {/* Divider */}
+      {visibleProductNav.length > 0 && visibleClientNav.length > 0 && (
+        <div className="my-2 px-3">
+          <div className="flex items-center gap-2">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">Clients & Billing</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+        </div>
+      )}
+
+      {/* Client & Collection group */}
+      {visibleClientNav.map((item) => {
         const Icon = item.icon;
         const isActive = location.startsWith(item.href);
         return (

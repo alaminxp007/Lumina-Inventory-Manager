@@ -37,11 +37,18 @@ type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 const NONE = "__none__";
 
 function mapsUrl(client: CashClient): string {
+  // 1. Google Plus Code — pinpoint accurate
   if (client.googlePlusCode) {
     return `https://maps.google.com/?q=${encodeURIComponent(client.googlePlusCode)}`;
   }
+  // 2. Full address — street-level accurate
+  if (client.address) {
+    const query = [client.floorFlat, client.address].filter(Boolean).join(", ");
+    return `https://maps.google.com/?q=${encodeURIComponent(query)}`;
+  }
+  // 3. Landmark fallback — area-level search
   return `https://maps.google.com/?q=${encodeURIComponent(
-    [client.name, client.floorFlat, client.landmark].filter(Boolean).join(", ")
+    [client.floorFlat, client.landmark].filter(Boolean).join(", ")
   )}`;
 }
 

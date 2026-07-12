@@ -155,21 +155,21 @@ export default function BillsPage() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="border rounded-lg p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <AlertCircle className="h-4 w-4 text-amber-500" />
+        <div className="rounded-lg p-4 space-y-1 bg-amber-50 border border-amber-100">
+          <div className="flex items-center gap-1.5 text-sm text-amber-700">
+            <AlertCircle className="h-4 w-4" />
             Unpaid (all time)
           </div>
           <div className="text-2xl font-bold text-amber-600">৳ {(summary?.unpaid.total ?? 0).toLocaleString()}</div>
-          <div className="text-xs text-muted-foreground">{summary?.unpaid.count ?? 0} bills outstanding</div>
+          <div className="text-xs text-amber-600/70">{summary?.unpaid.count ?? 0} bills outstanding</div>
         </div>
-        <div className="border rounded-lg p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+        <div className="rounded-lg p-4 space-y-1 bg-emerald-50 border border-emerald-100">
+          <div className="flex items-center gap-1.5 text-sm text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" />
             Collected this month
           </div>
           <div className="text-2xl font-bold text-emerald-600">৳ {paidTotal.toLocaleString()}</div>
-          <div className="text-xs text-muted-foreground">{bills.filter((b) => b.status === "paid").length} bills paid</div>
+          <div className="text-xs text-emerald-600/70">{bills.filter((b) => b.status === "paid").length} bills paid</div>
         </div>
       </div>
 
