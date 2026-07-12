@@ -155,7 +155,7 @@ router.patch("/bills/:id/pay", requirePermission("payments", "add"), async (req,
     .set({
       status: "paid",
       paidAt: new Date(),
-      paidById: user?.employeeId ?? null,
+      paidById: user?.id ?? null,
       paymentMethod: method ?? "cash",
       transactionId: transactionId ?? null,
       notes: notes ?? null,

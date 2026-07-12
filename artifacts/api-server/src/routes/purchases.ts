@@ -283,12 +283,14 @@ router.patch("/purchases/:id", requirePermission("inventory", "edit"), async (re
 // DELETE /purchases/:id — deletes entry; products get purchaseEntryId set to null (via onDelete: set null)
 router.delete("/purchases/:id", requirePermission("inventory", "delete"), async (req, res) => {
   const id = Number(req.params.id);
-  // First nullify products so they don't disappear from inventory
-  await db
-    .update(productsTable)
-    .set({ purchaseEntryId: null })
-    .where(eq(productsTable.purchaseEntryId, id));
-  await db.delete(purchaseEntriesTable).where(eq(purchaseEntriesTable.id, id));
+  await db.transaction(async (tx) => {
+    // First nullify products so they don't disappear from inventory
+    await tx
+      .update(productsTable)
+      .set({ purchaseEntryId: null })
+      .where(eq(productsTable.purchaseEntryId, id));
+    await tx.delete(purchaseEntriesTable).where(eq(purchaseEntriesTable.id, id));
+  });
   res.status(204).send();
 });
 

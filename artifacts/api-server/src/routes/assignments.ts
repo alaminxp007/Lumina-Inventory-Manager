@@ -464,22 +464,24 @@ router.patch("/assignments/:id", requirePermission("assignments", "edit"), async
     }
   }
 
-  await db.update(assignmentsTable).set(updates).where(eq(assignmentsTable.id, id));
+  await db.transaction(async (tx) => {
+    await tx.update(assignmentsTable).set(updates).where(eq(assignmentsTable.id, id));
 
-  if (updates.status === "returned") {
-    const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
-    if (assignment) {
-      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
-      if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
-        const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
-        await db.update(productsTable)
-          .set({ usedMeters: String(restored), status: "in_stock" })
-          .where(eq(productsTable.id, product.id));
-      } else if (product) {
-        await db.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, assignment.productId));
+    if (updates.status === "returned") {
+      const [assignment] = await tx.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
+      if (assignment) {
+        const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
+        if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
+          const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
+          await tx.update(productsTable)
+            .set({ usedMeters: String(restored), status: "in_stock" })
+            .where(eq(productsTable.id, product.id));
+        } else if (product) {
+          await tx.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, assignment.productId));
+        }
       }
     }
-  }
+  });
 
   const rows = await db
     .select()
@@ -497,22 +499,23 @@ router.patch("/assignments/:id", requirePermission("assignments", "edit"), async
 router.delete("/assignments/:id", requirePermission("assignments", "delete"), async (req, res) => {
   const id = Number(req.params.id);
 
-  const [assignment] = await db.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
-  if (assignment && assignment.status !== "returned") {
-    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
-    if (product) {
-      if (isFiberProduct(product) && assignment.metersAssigned != null) {
-        const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
-        await db.update(productsTable)
-          .set({ usedMeters: String(restored), status: "in_stock" })
-          .where(eq(productsTable.id, product.id));
-      } else {
-        await db.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, product.id));
+  await db.transaction(async (tx) => {
+    const [assignment] = await tx.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
+    if (assignment && assignment.status !== "returned") {
+      const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
+      if (product) {
+        if (isFiberProduct(product) && assignment.metersAssigned != null) {
+          const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
+          await tx.update(productsTable)
+            .set({ usedMeters: String(restored), status: "in_stock" })
+            .where(eq(productsTable.id, product.id));
+        } else {
+          await tx.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, product.id));
+        }
       }
     }
-  }
-
-  await db.delete(assignmentsTable).where(eq(assignmentsTable.id, id));
+    await tx.delete(assignmentsTable).where(eq(assignmentsTable.id, id));
+  });
   res.status(204).send();
 });
 
