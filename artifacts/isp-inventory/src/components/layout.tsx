@@ -45,8 +45,8 @@ const MAIN_NAV = [
   { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/bills",       label: "Bills",       icon: Receipt,    module: "payments" },
-  { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
   { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
+  { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
   { href: "/reports",     label: "Reports",     icon: BarChart2,  module: "reports" },
 ];
 
