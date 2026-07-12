@@ -26,7 +26,8 @@ function authFetch(url: string, opts: RequestInit = {}) {
 type Location = { id: number; name: string; level: string; parentId: number | null };
 type CashClient = {
   id: number; name: string; clientCode: string | null; pppoeId: string | null;
-  phone: string; monthlyBill: number | null;
+  phone: string; monthlyBill: number | null; package: string | null;
+  address: string | null;
   isCashCollection: boolean; collectionSequence: number | null;
   landmark: string | null; floorFlat: string | null;
   googlePlusCode: string | null; collectionNotes: string | null;
@@ -279,12 +280,20 @@ function ClientCard({
               <Home className="h-3 w-3 shrink-0" /> {c.floorFlat}
             </p>
           )}
+          {c.address && (
+            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+              <MapPin className="h-3 w-3 shrink-0" /> {c.address}
+            </p>
+          )}
+          {c.package && (
+            <p className="text-xs text-muted-foreground mt-0.5">📦 {c.package}</p>
+          )}
           {bill ? (
             bill.status === "paid"
-              ? <p className="text-xs font-semibold text-emerald-700 mt-0.5">✓ Paid ৳{Number(bill.amount).toLocaleString()}</p>
-              : <p className="text-xs font-semibold text-amber-600 mt-0.5">Due ৳{Number(bill.amount).toLocaleString()}</p>
+              ? <p className="text-xs font-semibold text-emerald-700 mt-0.5">✓ Paid ৳{Number(bill.amount).toLocaleString()}{c.monthlyBill != null ? ` / ৳${Number(c.monthlyBill).toLocaleString()} monthly` : ""}</p>
+              : <p className="text-xs font-semibold text-amber-600 mt-0.5">Due ৳{Number(bill.amount).toLocaleString()}{c.monthlyBill != null ? ` / ৳${Number(c.monthlyBill).toLocaleString()} monthly` : ""}</p>
           ) : c.monthlyBill != null ? (
-            <p className="text-xs font-semibold text-blue-700 mt-0.5">৳{Number(c.monthlyBill).toLocaleString()}</p>
+            <p className="text-xs font-semibold text-blue-700 mt-0.5">Monthly ৳{Number(c.monthlyBill).toLocaleString()}</p>
           ) : null}
         </div>
 

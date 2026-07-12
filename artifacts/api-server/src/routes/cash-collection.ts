@@ -20,6 +20,7 @@ function formatClient(c: any) {
     phone: c.phone,
     address: c.address,
     monthlyBill: c.monthlyBill != null ? Number(c.monthlyBill) : null,
+    package: c.package ?? null,
     status: c.status,
     isCompany: c.isCompany,
     thanaId: c.thanaId,

@@ -29,7 +29,8 @@ function authFetch(url: string, opts: RequestInit = {}) {
 type Location = { id: number; name: string; level: string; parentId: number | null };
 type CashClient = {
   id: number; name: string; clientCode: string | null; pppoeId: string | null;
-  phone: string; monthlyBill: number | null;
+  phone: string; monthlyBill: number | null; package: string | null;
+  address: string | null;
   thanaId: number | null; locationZoneId: number | null;
   locationSubZoneId: number | null; tjBoxId: number | null;
   isCashCollection: boolean; collectionSequence: number | null;
@@ -408,9 +409,15 @@ export default function CashCollectionAdmin() {
                           <span className="font-semibold text-sm">{c.name}</span>
                           {c.clientCode && <span className="text-xs text-muted-foreground">{c.clientCode}</span>}
                           <span className="text-xs text-muted-foreground flex items-center gap-0.5"><Phone className="h-3 w-3" />{c.phone}</span>
+                          {c.package && (
+                            <span className="text-xs text-muted-foreground bg-muted border rounded px-1.5 py-0.5">📦 {c.package}</span>
+                          )}
+                          {c.monthlyBill != null && (
+                            <span className="text-xs text-blue-700 font-medium">৳{Number(c.monthlyBill).toLocaleString()}/mo</span>
+                          )}
                           {(() => {
                             const bill = billMap.get(c.id);
-                            if (!bill) return c.monthlyBill ? <span className="text-xs text-muted-foreground/60 italic">No bill yet</span> : null;
+                            if (!bill) return null;
                             return bill.status === "paid"
                               ? <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">✓ Paid ৳{Number(bill.amount).toLocaleString()}</span>
                               : <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Due ৳{Number(bill.amount).toLocaleString()}</span>;
@@ -419,6 +426,11 @@ export default function CashCollectionAdmin() {
                         {c.floorFlat && (
                           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                             <Home className="h-3 w-3 shrink-0" /> {c.floorFlat}
+                          </p>
+                        )}
+                        {c.address && (
+                          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <MapPin className="h-3 w-3 shrink-0" /> {c.address}
                           </p>
                         )}
                         {c.landmark && (
