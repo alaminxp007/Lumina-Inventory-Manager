@@ -121,3 +121,17 @@ INSERT INTO products (id, purchase_entry_id, name, brand, model, category, sub_c
   (40, 4, 'Router',      'TP-Link','WR-841N','equipment','TP-Link',      24, 25, 2, 'SEFRFWCW-SADE',  'SADE',1350.00,1600.00,'new', 'in_stock', 'pcs', NULL, 0, NULL)
 ON CONFLICT (id) DO NOTHING;
 SELECT setval('products_id_seq', (SELECT MAX(id) FROM products));
+
+-- ── Internet Packages ─────────────────────────────────────────────────────────
+INSERT INTO packages (id, name, price, description, is_active) VALUES
+  (1, '10 Mbps',          500.00,  NULL,        true),
+  (2, '15 Mbps',          525.00,  NULL,        true),
+  (3, '15 Mbps (VAT Free)',500.00, 'VAT Free',  true),
+  (4, '25 Mbps',          630.00,  NULL,        true),
+  (5, '25 Mbps (VAT Free)',600.00, 'VAT Free',  true),
+  (6, '40 Mbps',          840.00,  NULL,        true),
+  (7, '40 Mbps (VAT Free)',800.00, 'VAT Free',  true),
+  (8, '50 Mbps',         1050.00,  NULL,        true),
+  (9, '50 Mbps (VAT Free)',1000.00,'VAT Free',  true)
+ON CONFLICT (id) DO NOTHING;
+SELECT setval('packages_id_seq', (SELECT MAX(id) FROM packages));
