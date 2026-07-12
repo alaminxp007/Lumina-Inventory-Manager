@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { clientsTable, locationsTable, cashCollectionLogsTable } from "@workspace/db";
+import {
+  clientsTable, locationsTable, cashCollectionLogsTable,
+  cashCollectionAssignmentsTable, employeesTable,
+} from "@workspace/db";
 import { eq, and, asc, gte } from "drizzle-orm";
 import { requirePermission } from "../lib/permissions";
 
@@ -33,8 +36,6 @@ function formatClient(c: any) {
 }
 
 // ── GET /cash-collection/clients ──────────────────────────────────────────────
-// Filter by any combination of thanaId / zoneId / subZoneId / tjBoxId.
-// If cashOnly=true, only returns clients with isCashCollection = true.
 router.get("/cash-collection/clients", requirePermission("clients", "view"), async (req, res) => {
   const { thanaId, zoneId, subZoneId, tjBoxId, cashOnly } = req.query;
 
@@ -55,7 +56,6 @@ router.get("/cash-collection/clients", requirePermission("clients", "view"), asy
 });
 
 // ── PATCH /cash-collection/clients/:id ────────────────────────────────────────
-// Update any combination of cash-collection fields for a single client.
 router.patch("/cash-collection/clients/:id", requirePermission("clients", "edit"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid client id" });
@@ -64,21 +64,17 @@ router.patch("/cash-collection/clients/:id", requirePermission("clients", "edit"
   if (!existing) return res.status(404).json({ error: "Client not found" });
 
   const {
-    isCashCollection,
-    collectionSequence,
-    landmark,
-    floorFlat,
-    googlePlusCode,
-    collectionNotes,
+    isCashCollection, collectionSequence, landmark,
+    floorFlat, googlePlusCode, collectionNotes,
   } = req.body as Record<string, any>;
 
   const updates: Record<string, any> = {};
-  if (isCashCollection  !== undefined) updates.isCashCollection  = Boolean(isCashCollection);
+  if (isCashCollection   !== undefined) updates.isCashCollection   = Boolean(isCashCollection);
   if (collectionSequence !== undefined) updates.collectionSequence = collectionSequence == null ? null : Number(collectionSequence);
-  if (landmark          !== undefined) updates.landmark          = landmark          ?? null;
-  if (floorFlat         !== undefined) updates.floorFlat         = floorFlat         ?? null;
-  if (googlePlusCode    !== undefined) updates.googlePlusCode    = googlePlusCode    ?? null;
-  if (collectionNotes   !== undefined) updates.collectionNotes   = collectionNotes   ?? null;
+  if (landmark           !== undefined) updates.landmark           = landmark           ?? null;
+  if (floorFlat          !== undefined) updates.floorFlat          = floorFlat          ?? null;
+  if (googlePlusCode     !== undefined) updates.googlePlusCode     = googlePlusCode     ?? null;
+  if (collectionNotes    !== undefined) updates.collectionNotes    = collectionNotes    ?? null;
 
   if (Object.keys(updates).length === 0) return res.status(400).json({ error: "No fields to update" });
 
@@ -87,8 +83,6 @@ router.patch("/cash-collection/clients/:id", requirePermission("clients", "edit"
 });
 
 // ── PATCH /cash-collection/sequence ───────────────────────────────────────────
-// Bulk-update collectionSequence for a list of clients.
-// Body: { items: [{ id: number; sequence: number }] }
 router.patch("/cash-collection/sequence", requirePermission("clients", "edit"), async (req, res) => {
   const { items } = req.body as { items?: { id: number; sequence: number }[] };
   if (!Array.isArray(items) || items.length === 0) {
@@ -97,10 +91,7 @@ router.patch("/cash-collection/sequence", requirePermission("clients", "edit"), 
 
   await db.transaction(async (tx) => {
     for (const { id, sequence } of items) {
-      await tx
-        .update(clientsTable)
-        .set({ collectionSequence: Number(sequence) })
-        .where(eq(clientsTable.id, Number(id)));
+      await tx.update(clientsTable).set({ collectionSequence: Number(sequence) }).where(eq(clientsTable.id, Number(id)));
     }
   });
 
@@ -108,8 +99,6 @@ router.patch("/cash-collection/sequence", requirePermission("clients", "edit"), 
 });
 
 // ── POST /cash-collection/clients/:id/collect ─────────────────────────────────
-// Record that a client's bill was physically collected.
-// Creates a log entry; idempotent for the same day (won't duplicate).
 router.post("/cash-collection/clients/:id/collect", requirePermission("clients", "view"), async (req, res) => {
   const clientId = Number(req.params.id);
   if (!Number.isInteger(clientId)) return res.status(400).json({ error: "Invalid client id" });
@@ -118,10 +107,6 @@ router.post("/cash-collection/clients/:id/collect", requirePermission("clients",
   if (!existing) return res.status(404).json({ error: "Client not found" });
 
   const collectedById = (req as any).user?.id ?? null;
-
-  // Prevent duplicate log entries for the same collector + client on the same calendar day
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
 
   const [log] = await db
     .insert(cashCollectionLogsTable)
@@ -132,8 +117,6 @@ router.post("/cash-collection/clients/:id/collect", requirePermission("clients",
 });
 
 // ── GET /cash-collection/collected-today ──────────────────────────────────────
-// Returns the list of client IDs that have a collection log entry today.
-// Used by the field view to restore session state after a page refresh.
 router.get("/cash-collection/collected-today", requirePermission("clients", "view"), async (req, res) => {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -143,14 +126,95 @@ router.get("/cash-collection/collected-today", requirePermission("clients", "vie
     .from(cashCollectionLogsTable)
     .where(gte(cashCollectionLogsTable.collectedAt, todayStart));
 
-  // Deduplicate — a client might have multiple log entries in one day
   const ids = [...new Set(rows.map((r) => r.clientId))];
   res.json(ids);
 });
 
+// ── GET /cash-collection/assignments ─────────────────────────────────────────
+// Get the assigned collector for a location (tjBoxId or any location level).
+// Returns null if no assignment exists.
+router.get("/cash-collection/assignments", requirePermission("clients", "view"), async (req, res) => {
+  const locationId = Number(req.query.locationId);
+  if (!locationId) return res.status(400).json({ error: "locationId is required" });
+
+  const [row] = await db
+    .select({
+      id: cashCollectionAssignmentsTable.id,
+      locationId: cashCollectionAssignmentsTable.locationId,
+      collectorId: cashCollectionAssignmentsTable.collectorId,
+      assignedAt: cashCollectionAssignmentsTable.assignedAt,
+      collectorName: employeesTable.name,
+      collectorPhone: employeesTable.phone,
+      collectorRole: employeesTable.role,
+    })
+    .from(cashCollectionAssignmentsTable)
+    .leftJoin(employeesTable, eq(cashCollectionAssignmentsTable.collectorId, employeesTable.id))
+    .where(eq(cashCollectionAssignmentsTable.locationId, locationId))
+    .limit(1);
+
+  res.json(row ?? null);
+});
+
+// ── POST /cash-collection/assignments ────────────────────────────────────────
+// Assign (or re-assign) a collector to a location.
+// Upserts: one location can only have one collector at a time.
+router.post("/cash-collection/assignments", requirePermission("clients", "edit"), async (req, res) => {
+  const { locationId, collectorId } = req.body as { locationId?: number; collectorId?: number | null };
+
+  if (!locationId) return res.status(400).json({ error: "locationId is required" });
+
+  // If collectorId is null/missing, remove assignment
+  if (!collectorId) {
+    await db
+      .delete(cashCollectionAssignmentsTable)
+      .where(eq(cashCollectionAssignmentsTable.locationId, locationId));
+    return res.json({ removed: true });
+  }
+
+  const assignedById = (req as any).user?.id ?? null;
+
+  // Check collector exists
+  const [emp] = await db.select({ id: employeesTable.id }).from(employeesTable).where(eq(employeesTable.id, collectorId)).limit(1);
+  if (!emp) return res.status(404).json({ error: "Employee not found" });
+
+  // Upsert: delete old, insert new
+  await db.delete(cashCollectionAssignmentsTable).where(eq(cashCollectionAssignmentsTable.locationId, locationId));
+  const [assignment] = await db
+    .insert(cashCollectionAssignmentsTable)
+    .values({ locationId, collectorId, assignedById })
+    .returning();
+
+  // Return with collector name
+  const [full] = await db
+    .select({
+      id: cashCollectionAssignmentsTable.id,
+      locationId: cashCollectionAssignmentsTable.locationId,
+      collectorId: cashCollectionAssignmentsTable.collectorId,
+      assignedAt: cashCollectionAssignmentsTable.assignedAt,
+      collectorName: employeesTable.name,
+      collectorPhone: employeesTable.phone,
+      collectorRole: employeesTable.role,
+    })
+    .from(cashCollectionAssignmentsTable)
+    .leftJoin(employeesTable, eq(cashCollectionAssignmentsTable.collectorId, employeesTable.id))
+    .where(eq(cashCollectionAssignmentsTable.id, assignment.id))
+    .limit(1);
+
+  res.status(201).json(full);
+});
+
+// ── GET /cash-collection/employees ───────────────────────────────────────────
+// Returns all active employees — used to populate the collector dropdown.
+router.get("/cash-collection/employees", requirePermission("clients", "view"), async (req, res) => {
+  const rows = await db
+    .select({ id: employeesTable.id, name: employeesTable.name, phone: employeesTable.phone, role: employeesTable.role })
+    .from(employeesTable)
+    .where(eq(employeesTable.status, "active"))
+    .orderBy(asc(employeesTable.name));
+  res.json(rows);
+});
+
 // ── GET /cash-collection/locations ───────────────────────────────────────────
-// Convenience: return all locations (so the filter dropdowns can be built
-// client-side in one request instead of cascading calls).
 router.get("/cash-collection/locations", requirePermission("clients", "view"), async (req, res) => {
   const rows = await db
     .select()

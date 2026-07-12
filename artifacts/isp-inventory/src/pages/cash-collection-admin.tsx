@@ -1,13 +1,14 @@
 import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Route, GripVertical, Pencil, Check, X, Phone, MapPin, AlignLeft, Home, Smartphone } from "lucide-react";
+import {
+  Route, GripVertical, Pencil, Check, X, Phone, MapPin,
+  AlignLeft, Home, Smartphone, UserCheck, UserX, ChevronDown,
+} from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 
@@ -35,6 +36,12 @@ type CashClient = {
   landmark: string | null; floorFlat: string | null;
   googlePlusCode: string | null; collectionNotes: string | null;
 };
+type Employee = { id: number; name: string; phone: string; role: string };
+type Assignment = {
+  id: number; locationId: number; collectorId: number;
+  collectorName: string | null; collectorPhone: string | null;
+  collectorRole: string | null; assignedAt: string;
+} | null;
 
 const NONE = "__none__";
 
@@ -49,6 +56,10 @@ export default function CashCollectionAdmin() {
   const [subZoneId, setSubZoneId] = useState<string>(NONE);
   const [tjBoxId,   setTjBoxId]   = useState<string>(NONE);
 
+  // collector assign UI
+  const [showCollectorPicker, setShowCollectorPicker] = useState(false);
+  const [pickedCollectorId,   setPickedCollectorId]   = useState<string>(NONE);
+
   // inline edit state
   const [editId, setEditId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<Partial<CashClient>>({});
@@ -56,30 +67,37 @@ export default function CashCollectionAdmin() {
   // drag state
   const [dragId, setDragId] = useState<number | null>(null);
 
+  // The "active" location for assignment = tjBoxId if set, else subZoneId, else zoneId, else thanaId
+  const activeLocationId = tjBoxId !== NONE ? tjBoxId
+    : subZoneId !== NONE ? subZoneId
+    : zoneId !== NONE ? zoneId
+    : thanaId !== NONE ? thanaId
+    : NONE;
+
   // ── data queries ──────────────────────────────────────────────────────────
   const { data: locations = [] } = useQuery<Location[]>({
     queryKey: ["cc-locations"],
     queryFn: () => authFetch("/api/cash-collection/locations").then((r) => r.json()),
   });
 
-  const childrenOf = useCallback(
-    (level: string, parentId: number | null) =>
-      locations.filter((l) => l.level === level && (parentId == null ? l.parentId == null : l.parentId === parentId)),
-    [locations],
-  );
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ["cc-employees"],
+    queryFn: () => authFetch("/api/cash-collection/employees").then((r) => r.json()),
+  });
 
-  const thanas   = childrenOf("thana",    thanaId !== NONE ? locations.find((l) => l.id === Number(thanaId))?.parentId ?? null : null).concat(childrenOf("thana", null));
-  const zones    = childrenOf("zone",    thanaId   !== NONE ? Number(thanaId)   : null);
-  const subZones = childrenOf("sub_zone", zoneId   !== NONE ? Number(zoneId)    : null);
-  const tjBoxes  = childrenOf("tj_box",  subZoneId !== NONE ? Number(subZoneId) : null);
+  const { data: assignment = null } = useQuery<Assignment>({
+    queryKey: ["cc-assignment", activeLocationId],
+    queryFn: () =>
+      authFetch(`/api/cash-collection/assignments?locationId=${activeLocationId}`).then((r) => r.json()),
+    enabled: activeLocationId !== NONE,
+  });
 
-  // All thanas from any district
   const allThanas   = locations.filter((l) => l.level === "thana");
   const allZones    = thanaId   !== NONE ? locations.filter((l) => l.level === "zone"     && l.parentId === Number(thanaId))   : [];
   const allSubZones = zoneId    !== NONE ? locations.filter((l) => l.level === "sub_zone" && l.parentId === Number(zoneId))    : [];
   const allTjBoxes  = subZoneId !== NONE ? locations.filter((l) => l.level === "tj_box"   && l.parentId === Number(subZoneId)) : [];
 
-  const filterActive = tjBoxId !== NONE || subZoneId !== NONE || zoneId !== NONE || thanaId !== NONE;
+  const filterActive = activeLocationId !== NONE;
 
   const params = new URLSearchParams();
   if (thanaId   !== NONE) params.set("thanaId",   thanaId);
@@ -109,6 +127,21 @@ export default function CashCollectionAdmin() {
     onSuccess: () => { invalidate(); toast({ title: "Order saved" }); },
   });
 
+  const assignCollector = useMutation({
+    mutationFn: ({ locationId, collectorId }: { locationId: number; collectorId: number | null }) =>
+      authFetch("/api/cash-collection/assignments", {
+        method: "POST",
+        body: JSON.stringify({ locationId, collectorId }),
+      }).then((r) => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cc-assignment"] });
+      setShowCollectorPicker(false);
+      setPickedCollectorId(NONE);
+      toast({ title: "Collector assigned ✓" });
+    },
+    onError: () => toast({ title: "Assignment failed", variant: "destructive" }),
+  });
+
   // ── inline edit helpers ───────────────────────────────────────────────────
   function startEdit(c: CashClient) {
     setEditId(c.id);
@@ -121,9 +154,7 @@ export default function CashCollectionAdmin() {
     });
   }
 
-  function saveEdit(id: number) {
-    patchClient.mutate({ id, data: editForm });
-  }
+  function saveEdit(id: number) { patchClient.mutate({ id, data: editForm }); }
 
   // ── drag-and-drop sequence ────────────────────────────────────────────────
   const cashClients = clients.filter((c) => c.isCashCollection).sort((a, b) => (a.collectionSequence ?? 999) - (b.collectionSequence ?? 999));
@@ -139,13 +170,16 @@ export default function CashCollectionAdmin() {
     bulkSequence.mutate(reordered.map((id, idx) => ({ id, sequence: idx + 1 })));
   }
 
-  // ── quick-toggle cash collection ──────────────────────────────────────────
   function toggleCash(c: CashClient) {
     patchClient.mutate({ id: c.id, data: { isCashCollection: !c.isCashCollection } });
   }
 
-  // ── render ────────────────────────────────────────────────────────────────
   const nonCashClients = clients.filter((c) => !c.isCashCollection);
+
+  // ── active location label ─────────────────────────────────────────────────
+  const activeLocationName = activeLocationId !== NONE
+    ? locations.find((l) => l.id === Number(activeLocationId))?.name ?? ""
+    : "";
 
   return (
     <div className="space-y-6">
@@ -165,47 +199,128 @@ export default function CashCollectionAdmin() {
       </div>
 
       {/* Filters */}
-      <div className="bg-card border rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">Thana</Label>
-          <Select value={thanaId} onValueChange={(v) => { setThanaId(v); setZoneId(NONE); setSubZoneId(NONE); setTjBoxId(NONE); }}>
-            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Thana" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>— All —</SelectItem>
-              {allThanas.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
+      <div className="bg-card border rounded-xl p-4 space-y-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="space-y-1">
+            <Label className="text-xs">Thana</Label>
+            <Select value={thanaId} onValueChange={(v) => { setThanaId(v); setZoneId(NONE); setSubZoneId(NONE); setTjBoxId(NONE); setShowCollectorPicker(false); }}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Thana" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>— All —</SelectItem>
+                {allThanas.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Zone</Label>
+            <Select value={zoneId} onValueChange={(v) => { setZoneId(v); setSubZoneId(NONE); setTjBoxId(NONE); setShowCollectorPicker(false); }} disabled={thanaId === NONE}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Zone" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>— All —</SelectItem>
+                {allZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Sub-Zone</Label>
+            <Select value={subZoneId} onValueChange={(v) => { setSubZoneId(v); setTjBoxId(NONE); setShowCollectorPicker(false); }} disabled={zoneId === NONE}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Sub-Zone" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>— All —</SelectItem>
+                {allSubZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">TJ/Box</Label>
+            <Select value={tjBoxId} onValueChange={(v) => { setTjBoxId(v); setShowCollectorPicker(false); }} disabled={subZoneId === NONE}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select TJ/Box" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>— All —</SelectItem>
+                {allTjBoxes.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Zone</Label>
-          <Select value={zoneId} onValueChange={(v) => { setZoneId(v); setSubZoneId(NONE); setTjBoxId(NONE); }} disabled={thanaId === NONE}>
-            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Zone" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>— All —</SelectItem>
-              {allZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Sub-Zone</Label>
-          <Select value={subZoneId} onValueChange={(v) => { setSubZoneId(v); setTjBoxId(NONE); }} disabled={zoneId === NONE}>
-            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select Sub-Zone" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>— All —</SelectItem>
-              {allSubZones.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs">TJ/Box</Label>
-          <Select value={tjBoxId} onValueChange={setTjBoxId} disabled={subZoneId === NONE}>
-            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select TJ/Box" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>— All —</SelectItem>
-              {allTjBoxes.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+
+        {/* Assigned Collector Strip */}
+        {filterActive && (
+          <div className="border-t pt-3">
+            {assignment ? (
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <div>
+                    <span className="text-sm font-semibold text-emerald-700">{assignment.collectorName}</span>
+                    {assignment.collectorPhone && (
+                      <span className="text-xs text-muted-foreground ml-2">{assignment.collectorPhone}</span>
+                    )}
+                    <span className="text-xs text-muted-foreground ml-2">— assigned collector for <strong>{activeLocationName}</strong></span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm" variant="outline" className="h-7 text-xs"
+                    onClick={() => { setShowCollectorPicker((v) => !v); setPickedCollectorId(String(assignment.collectorId)); }}
+                  >
+                    <Pencil className="h-3 w-3 mr-1" /> Change
+                  </Button>
+                  <Button
+                    size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive"
+                    onClick={() => assignCollector.mutate({ locationId: Number(activeLocationId), collectorId: null })}
+                    disabled={assignCollector.isPending}
+                  >
+                    <UserX className="h-3 w-3 mr-1" /> Remove
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm">
+                  <UserX className="h-4 w-4" />
+                  <span>No collector assigned for <strong className="text-foreground">{activeLocationName}</strong></span>
+                </div>
+                <Button
+                  size="sm" variant="outline" className="h-7 text-xs"
+                  onClick={() => setShowCollectorPicker((v) => !v)}
+                >
+                  <UserCheck className="h-3 w-3 mr-1" /> Assign Collector
+                  <ChevronDown className={`h-3 w-3 ml-1 transition-transform ${showCollectorPicker ? "rotate-180" : ""}`} />
+                </Button>
+              </div>
+            )}
+
+            {/* Collector picker dropdown */}
+            {showCollectorPicker && (
+              <div className="mt-3 flex items-end gap-2">
+                <div className="flex-1 space-y-1">
+                  <Label className="text-xs">Select Employee</Label>
+                  <Select value={pickedCollectorId} onValueChange={setPickedCollectorId}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Choose a collector…" /></SelectTrigger>
+                    <SelectContent>
+                      {employees.map((e) => (
+                        <SelectItem key={e.id} value={String(e.id)}>
+                          {e.name}
+                          <span className="ml-1.5 text-xs text-muted-foreground">({e.role})</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  size="sm" className="h-8 px-4"
+                  disabled={pickedCollectorId === NONE || assignCollector.isPending}
+                  onClick={() => assignCollector.mutate({ locationId: Number(activeLocationId), collectorId: Number(pickedCollectorId) })}
+                >
+                  <Check className="h-3.5 w-3.5 mr-1" /> Confirm
+                </Button>
+                <Button size="sm" variant="ghost" className="h-8" onClick={() => setShowCollectorPicker(false)}>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {!filterActive && (
@@ -310,11 +425,7 @@ export default function CashCollectionAdmin() {
 
                   {/* Actions */}
                   <div className="flex items-center gap-2 shrink-0">
-                    <Switch
-                      checked={c.isCashCollection}
-                      onCheckedChange={() => toggleCash(c)}
-                      title="Toggle cash collection"
-                    />
+                    <Switch checked={c.isCashCollection} onCheckedChange={() => toggleCash(c)} title="Toggle cash collection" />
                     {editId !== c.id && (
                       <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => startEdit(c)}>
                         <Pencil className="h-3 w-3" />

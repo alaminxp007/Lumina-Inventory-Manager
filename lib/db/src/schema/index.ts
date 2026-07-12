@@ -13,3 +13,4 @@ export * from "./payments";
 export * from "./app_settings";
 export * from "./locations";
 export * from "./cash_collection_logs";
+export * from "./cash_collection_assignments";
