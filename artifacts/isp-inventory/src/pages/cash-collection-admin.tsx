@@ -36,6 +36,7 @@ type CashClient = {
   landmark: string | null; floorFlat: string | null;
   googlePlusCode: string | null; collectionNotes: string | null;
 };
+type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 type Employee = { id: number; name: string; phone: string; role: string };
 type Assignment = {
   id: number; locationId: number; collectorId: number;
@@ -110,6 +111,13 @@ export default function CashCollectionAdmin() {
     queryFn: () => authFetch(`/api/cash-collection/clients?${params}`).then((r) => r.json()),
     enabled: filterActive,
   });
+
+  const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const { data: bills = [] } = useQuery<Bill[]>({
+    queryKey: ["cc-bills", currentMonth],
+    queryFn: () => authFetch(`/api/bills?month=${currentMonth}`).then((r) => r.json()),
+  });
+  const billMap = new Map(bills.map((b) => [b.clientId, b]));
 
   // ── mutations ─────────────────────────────────────────────────────────────
   const invalidate = () => qc.invalidateQueries({ queryKey: ["cc-clients"] });
@@ -400,6 +408,13 @@ export default function CashCollectionAdmin() {
                           <span className="font-semibold text-sm">{c.name}</span>
                           {c.clientCode && <span className="text-xs text-muted-foreground">{c.clientCode}</span>}
                           <span className="text-xs text-muted-foreground flex items-center gap-0.5"><Phone className="h-3 w-3" />{c.phone}</span>
+                          {(() => {
+                            const bill = billMap.get(c.id);
+                            if (!bill) return c.monthlyBill ? <span className="text-xs text-muted-foreground/60 italic">No bill yet</span> : null;
+                            return bill.status === "paid"
+                              ? <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">✓ Paid ৳{Number(bill.amount).toLocaleString()}</span>
+                              : <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Due ৳{Number(bill.amount).toLocaleString()}</span>;
+                          })()}
                         </div>
                         {c.floorFlat && (
                           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">

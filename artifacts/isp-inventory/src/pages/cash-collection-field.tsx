@@ -31,6 +31,7 @@ type CashClient = {
   landmark: string | null; floorFlat: string | null;
   googlePlusCode: string | null; collectionNotes: string | null;
 };
+type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 
 const NONE = "__none__";
 
@@ -77,6 +78,13 @@ export default function CashCollectionField() {
     queryFn: () => authFetch(`/api/cash-collection/clients?${params}`).then((r) => r.json()),
     enabled: filterActive,
   });
+
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const { data: bills = [] } = useQuery<Bill[]>({
+    queryKey: ["cc-field-bills", currentMonth],
+    queryFn: () => authFetch(`/api/bills?month=${currentMonth}`).then((r) => r.json()),
+  });
+  const billMap = new Map(bills.map((b) => [b.clientId, b]));
 
   // ── today's already-collected IDs (persists across page refresh) ───────
   const { data: collectedTodayIds = [] } = useQuery<number[]>({
@@ -195,6 +203,7 @@ export default function CashCollectionField() {
             <ClientCard
               key={c.id}
               client={c}
+              bill={billMap.get(c.id)}
               onCollect={() => collectMutation.mutate(c.id)}
               isCollecting={collectMutation.isPending}
             />
@@ -236,10 +245,12 @@ export default function CashCollectionField() {
 // ── Client Card ────────────────────────────────────────────────────────────
 function ClientCard({
   client: c,
+  bill,
   onCollect,
   isCollecting,
 }: {
   client: CashClient;
+  bill?: Bill;
   onCollect: () => void;
   isCollecting: boolean;
 }) {
@@ -268,9 +279,13 @@ function ClientCard({
               <Home className="h-3 w-3 shrink-0" /> {c.floorFlat}
             </p>
           )}
-          {c.monthlyBill != null && (
+          {bill ? (
+            bill.status === "paid"
+              ? <p className="text-xs font-semibold text-emerald-700 mt-0.5">✓ Paid ৳{Number(bill.amount).toLocaleString()}</p>
+              : <p className="text-xs font-semibold text-amber-600 mt-0.5">Due ৳{Number(bill.amount).toLocaleString()}</p>
+          ) : c.monthlyBill != null ? (
             <p className="text-xs font-semibold text-blue-700 mt-0.5">৳{Number(c.monthlyBill).toLocaleString()}</p>
-          )}
+          ) : null}
         </div>
 
         {/* Expand toggle */}
