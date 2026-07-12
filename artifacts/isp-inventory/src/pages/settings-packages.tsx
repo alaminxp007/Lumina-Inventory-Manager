@@ -12,8 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Pencil, Trash2, Package } from "lucide-react";
 function authFetch(url: string, opts: RequestInit = {}) {
-  const token = localStorage.getItem("auth_token");
-  return fetch(url, { ...opts, headers: { ...(opts.headers ?? {}), Authorization: `Bearer ${token}` } });
+  const token = localStorage.getItem("isp_token");
+  return fetch(url, { ...opts, headers: { ...(opts.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 }
 
 type Pkg = { id: number; name: string; price: number; description: string | null; isActive: boolean };
@@ -95,7 +95,7 @@ export default function SettingsPackages() {
   }
 
   const isSaving = createMut.isPending || updateMut.isPending;
-  const pkgs = data ?? [];
+  const pkgs = Array.isArray(data) ? data : [];
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">

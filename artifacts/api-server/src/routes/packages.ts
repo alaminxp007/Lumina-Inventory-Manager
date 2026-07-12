@@ -23,7 +23,7 @@ router.get("/packages", async (req, res) => {
   const rows = await db
     .select()
     .from(packagesTable)
-    .where(showAll ? undefined : eq(packagesTable.isActive, true))
+    .where(showAll ? eq(packagesTable.id, packagesTable.id) : eq(packagesTable.isActive, true))
     .orderBy(asc(packagesTable.name));
   res.json(rows.map(fmt));
 });

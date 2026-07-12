@@ -25,11 +25,14 @@ import { Link } from "wouter";
 
 type PkgOption = { id: number; name: string; price: number };
 function usePackages() {
-  const token = localStorage.getItem("auth_token");
   return useQuery<PkgOption[]>({
     queryKey: ["packages"] as any,
-    queryFn: () =>
-      fetch("/api/packages", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+    queryFn: () => {
+      const token = localStorage.getItem("isp_token");
+      return fetch("/api/packages", { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((r) => r.json())
+        .then((d) => (Array.isArray(d) ? d : []));
+    },
   });
 }
 
@@ -301,17 +304,17 @@ export default function Clients() {
               <div className="space-y-1"><Label>PPPoE ID</Label><Input value={form.pppoeId} onChange={(e) => setForm({ ...form, pppoeId: e.target.value })} placeholder="e.g. user@isp" /></div>
               <div className="space-y-1">
                 <Label>Package</Label>
-                {packages && packages.length > 0 ? (
+                {Array.isArray(packages) && packages.length > 0 ? (
                   <Select
                     value={form.package}
                     onValueChange={(val) => {
-                      const pkg = packages.find((p) => p.name === val);
+                      const pkg = (packages as PkgOption[]).find((p) => p.name === val);
                       setForm({ ...form, package: val, monthlyBill: pkg ? String(pkg.price) : form.monthlyBill });
                     }}
                   >
                     <SelectTrigger><SelectValue placeholder="Select package…" /></SelectTrigger>
                     <SelectContent>
-                      {packages.map((p) => (
+                      {(packages as PkgOption[]).map((p) => (
                         <SelectItem key={p.id} value={p.name}>
                           {p.name} — ৳{p.price.toLocaleString()}
                         </SelectItem>
@@ -333,7 +336,7 @@ export default function Clients() {
                   onChange={(e) => setForm({ ...form, monthlyBill: e.target.value })}
                   placeholder="e.g. 500"
                 />
-                {packages && packages.length > 0 && form.package && (
+                {Array.isArray(packages) && packages.length > 0 && form.package && (
                   <p className="text-[11px] text-muted-foreground">Auto-filled from package. You can override.</p>
                 )}
               </div>
