@@ -15,3 +15,4 @@ export * from "./locations";
 export * from "./cash_collection_logs";
 export * from "./cash_collection_assignments";
 export * from "./packages";
+export * from "./client_bills";

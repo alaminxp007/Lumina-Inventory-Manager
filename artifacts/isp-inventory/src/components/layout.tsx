@@ -24,6 +24,7 @@ import {
   MapPin,
   Route,
   Package,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const MAIN_NAV = [
+  { href: "/bills", label: "Bills", icon: Receipt, module: "payments" },
   { href: "/dashboard",   label: "Dashboard",   icon: Activity,   module: "dashboard" },
   { href: "/products",    label: "Inventory",   icon: Box,        module: "inventory" },
   { href: "/assignments", label: "Assignments", icon: Link2,      module: "assignments" },
