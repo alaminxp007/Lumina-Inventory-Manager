@@ -159,10 +159,8 @@ export default function CashCollectionAdmin() {
             Set collection routes, sequences, landmarks and notes for field collectors.
           </p>
         </div>
-        <Link href="/cash-collection/field">
-          <a className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 transition-colors shrink-0">
-            <Smartphone className="h-4 w-4" /> Field View
-          </a>
+        <Link href="/cash-collection/field" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 transition-colors shrink-0">
+          <Smartphone className="h-4 w-4" /> Field View
         </Link>
       </div>
 

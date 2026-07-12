@@ -113,10 +113,8 @@ export default function CashCollectionField() {
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">Cash collection checklist</p>
         </div>
-        <Link href="/cash-collection">
-          <a className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-3.5 w-3.5" /> Admin View
-          </a>
+        <Link href="/cash-collection" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-3.5 w-3.5" /> Admin View
         </Link>
       </div>
 
