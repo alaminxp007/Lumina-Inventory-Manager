@@ -46,6 +46,42 @@ AND NOT EXISTS (
   SELECT 1 FROM locations WHERE name = 'Chak Bazar' AND level = 'zone' AND parent_id = t.id
 );
 
+-- Zone: Chadnighat (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Chadnighat', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Chadnighat' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Zone: Khajedewan (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Khajedewan', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Khajedewan' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Zone: Horonath Ghosh Road (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Horonath Ghosh Road', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Horonath Ghosh Road' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Zone: Urdu Road (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Urdu Road', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Urdu Road' AND level = 'zone' AND parent_id = t.id
+);
+
 -- Sub-Zone: Member Goli (under Zone Lalbag)
 INSERT INTO locations (name, level, parent_id)
 SELECT 'Member Goli', 'sub_zone', z.id
@@ -62,6 +98,33 @@ FROM locations z
 WHERE z.name = 'Chak Bazar' AND z.level = 'zone'
 AND NOT EXISTS (
   SELECT 1 FROM locations WHERE name = 'Chak Circular' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: Khajeewan Sing Lane (under Zone Khajedewan)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Khajeewan Sing Lane', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Khajedewan' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Khajeewan Sing Lane' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: Khajedewan 1st Lane (under Zone Khajedewan)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Khajedewan 1st Lane', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Khajedewan' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Khajedewan 1st Lane' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: Khajedewan 2nd Lane (under Zone Khajedewan)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Khajedewan 2nd Lane', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Khajedewan' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Khajedewan 2nd Lane' AND level = 'sub_zone' AND parent_id = z.id
 );
 
 -- TJ/Box: Primary School TJ/Box (under Sub-Zone Member Goli)
