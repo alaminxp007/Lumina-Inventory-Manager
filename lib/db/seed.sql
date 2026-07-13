@@ -132,7 +132,11 @@ INSERT INTO packages (id, name, price, description, is_active) VALUES
   (6, '40 Mbps',          840.00,  NULL,        true),
   (7, '40 Mbps (VAT Free)',800.00, 'VAT Free',  true),
   (8, '50 Mbps',         1050.00,  NULL,        true),
-  (9, '50 Mbps (VAT Free)',1000.00,'VAT Free',  true)
+  (9, '50 Mbps (VAT Free)',1000.00,'VAT Free',  true),
+  (10, '60 Mbps (VAT Free)',1200.00,'VAT Free', true),
+  (11, '60 Mbps',        1260.00,  NULL,        true),
+  (12, '75 Mbps',        1575.00,  NULL,        true),
+  (13, '75 Mbps (VAT Free)',1500.00,'VAT Free', true)
 ON CONFLICT (id) DO NOTHING;
 SELECT setval('packages_id_seq', (SELECT MAX(id) FROM packages));
 
@@ -153,7 +157,12 @@ INSERT INTO locations (id, name, level, parent_id) VALUES
   (13, 'Khajedewan 1st Lane', 'sub_zone', 7),
   (14, 'Khajedewan 2nd Lane', 'sub_zone', 7),
   (15, 'Primary School TJ/Box', 'tj_box', 10),
-  (16, 'Bombay TJ', 'tj_box', 11)
+  (16, 'Bombay TJ', 'tj_box', 11),
+  (17, 'Dhakeshwary Road', 'sub_zone', 4),
+  (18, 'Fari Goli', 'zone', 3),
+  (19, 'Hazi Rahim Box Lane', 'sub_zone', 18),
+  (20, 'Gour-E Sundor Ray Lane', 'sub_zone', 6),
+  (21, 'KB Roudro Road', 'sub_zone', 6)
 ON CONFLICT (id) DO NOTHING;
 SELECT setval('locations_id_seq', (SELECT MAX(id) FROM locations));
 

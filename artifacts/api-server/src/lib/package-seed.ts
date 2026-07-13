@@ -17,6 +17,10 @@ const DEFAULT_PACKAGES = [
   { name: "40 Mbps (VAT Free)", price: "800.00", description: "VAT Free", isActive: true },
   { name: "50 Mbps",           price: "1050.00", description: null,       isActive: true },
   { name: "50 Mbps (VAT Free)", price: "1000.00",description: "VAT Free", isActive: true },
+  { name: "60 Mbps (VAT Free)", price: "1200.00",description: "VAT Free", isActive: true },
+  { name: "60 Mbps",           price: "1260.00", description: null,       isActive: true },
+  { name: "75 Mbps",           price: "1575.00", description: null,       isActive: true },
+  { name: "75 Mbps (VAT Free)", price: "1500.00",description: "VAT Free", isActive: true },
 ];
 
 export async function seedPackagesIfEmpty() {

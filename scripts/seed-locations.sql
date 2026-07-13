@@ -144,3 +144,48 @@ WHERE s.name = 'Chak Circular' AND s.level = 'sub_zone'
 AND NOT EXISTS (
   SELECT 1 FROM locations WHERE name = 'Bombay TJ' AND level = 'tj_box' AND parent_id = s.id
 );
+
+-- Sub-Zone: Dhakeshwary Road (under Zone Lalbag)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Dhakeshwary Road', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Lalbag' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Dhakeshwary Road' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Zone: Fari Goli (under Thana Chak Bazar)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Fari Goli', 'zone', t.id
+FROM locations t
+WHERE t.name = 'Chak Bazar' AND t.level = 'thana'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Fari Goli' AND level = 'zone' AND parent_id = t.id
+);
+
+-- Sub-Zone: Hazi Rahim Box Lane (under Zone Fari Goli)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Hazi Rahim Box Lane', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Fari Goli' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Hazi Rahim Box Lane' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: Gour-E Sundor Ray Lane (under Zone Chadnighat)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'Gour-E Sundor Ray Lane', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Chadnighat' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'Gour-E Sundor Ray Lane' AND level = 'sub_zone' AND parent_id = z.id
+);
+
+-- Sub-Zone: KB Roudro Road (under Zone Chadnighat)
+INSERT INTO locations (name, level, parent_id)
+SELECT 'KB Roudro Road', 'sub_zone', z.id
+FROM locations z
+WHERE z.name = 'Chadnighat' AND z.level = 'zone'
+AND NOT EXISTS (
+  SELECT 1 FROM locations WHERE name = 'KB Roudro Road' AND level = 'sub_zone' AND parent_id = z.id
+);
