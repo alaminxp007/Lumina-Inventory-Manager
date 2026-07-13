@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { clientsTable, assignmentsTable, productsTable, employeesTable, locationsTable } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { requirePermission } from "../lib/permissions";
+import { autoGenerateBills, currentMonth } from "./bills";
 
 const router = Router();
 
@@ -140,6 +141,14 @@ router.post("/clients", requirePermission("clients", "add"), async (req, res) =>
       connectionId, status: status ?? "active", isCompany: isCompany ?? false,
     })
     .returning();
+
+  // New active clients with a monthly bill should show up in the current
+  // month's billing immediately, not wait for the next server restart /
+  // scheduled cron tick.
+  if (client.status === "active" && client.monthlyBill != null) {
+    await autoGenerateBills(currentMonth());
+  }
+
   const locMap = await buildLocationMap([client]);
   res.status(201).json(formatClient(client, locMap));
 });
@@ -218,6 +227,13 @@ router.patch("/clients/:id", requirePermission("clients", "edit"), async (req, r
 
   const [client] = await db.update(clientsTable).set(updates).where(eq(clientsTable.id, id)).returning();
   if (!client) return res.status(404).json({ error: "Client not found" });
+
+  // If the edit reactivated the client or gave it a monthly bill for the
+  // first time, make sure the current month's bill shows up right away.
+  if (("status" in updates || "monthlyBill" in updates) && client.status === "active" && client.monthlyBill != null) {
+    await autoGenerateBills(currentMonth());
+  }
+
   const locMap = await buildLocationMap([client]);
   res.json(formatClient(client, locMap));
 });
