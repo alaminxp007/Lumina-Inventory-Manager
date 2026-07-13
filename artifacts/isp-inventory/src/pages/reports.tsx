@@ -902,7 +902,7 @@ export default function ReportsPage() {
       {/* Header — matches every other page */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" />Reports</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Analytics, summaries and CSV exports</p>
         </div>
       </div>

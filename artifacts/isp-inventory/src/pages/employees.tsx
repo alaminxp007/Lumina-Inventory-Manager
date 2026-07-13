@@ -19,7 +19,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, Pencil, Trash2, Users, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, Search, HardDrive } from "lucide-react";
 
 const ROLE_COLORS: Record<string, string> = {
   super_admin: "bg-red-100 text-red-800 border-red-200",
@@ -112,7 +112,7 @@ export default function Employees() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Team</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><HardDrive className="h-6 w-6 text-primary" />Team</h1>
           <p className="text-muted-foreground text-sm">{employees?.length ?? 0} employees</p>
         </div>
         {canAdd && (

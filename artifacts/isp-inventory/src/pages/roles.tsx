@@ -143,7 +143,7 @@ export default function RolesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Roles & Permissions</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><ShieldCheck className="h-6 w-6 text-primary" />Roles & Permissions</h1>
           <p className="text-muted-foreground text-sm">
             {roles?.length ?? 0} custom roles &middot; Super Admin always has full access
           </p>

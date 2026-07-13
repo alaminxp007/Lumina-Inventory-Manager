@@ -1138,7 +1138,7 @@ export default function Assignments() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Assignments</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Link2 className="h-6 w-6 text-primary" />Assignments</h1>
           <p className="text-muted-foreground text-sm">
             {assignments?.length ?? 0} total · {totalActive} active ·
             Revenue {fmtCurrency(totalRevenue)}

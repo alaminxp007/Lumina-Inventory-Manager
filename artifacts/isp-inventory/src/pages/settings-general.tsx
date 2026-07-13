@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { Bell, Building2, Loader2, Send, ImageIcon, Upload, X } from "lucide-react";
+import { Bell, Building2, Loader2, Send, ImageIcon, Upload, X, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 type AppSettings = {
@@ -126,7 +126,7 @@ export default function SettingsGeneral() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">General Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><SlidersHorizontal className="h-6 w-6 text-primary" />General Settings</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Manage your company profile and integrations</p>
       </div>
 

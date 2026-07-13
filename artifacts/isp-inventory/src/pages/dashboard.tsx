@@ -14,7 +14,7 @@ import {
 import {
   Package, Users, ArrowRightLeft, TrendingUp,
   User, AlertTriangle, ShoppingCart, Boxes,
-  UserCheck, Gift, Wifi, Server,
+  UserCheck, Gift, Wifi, Server, Activity,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RoleBadge } from "@/components/role-badge";
@@ -184,7 +184,7 @@ export default function Dashboard() {
       {/* ── Header ─────────────────────────────────────────── */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><Activity className="h-6 w-6 text-primary" />Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-0.5">System overview and activity</p>
         </div>
         <span className="hidden sm:block text-xs text-muted-foreground mt-1">{todayLabel()}</span>

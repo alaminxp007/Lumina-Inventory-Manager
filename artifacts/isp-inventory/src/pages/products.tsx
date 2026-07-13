@@ -30,7 +30,7 @@ import {
   FileText, CalendarDays, Building2, Search, Hash, X, Layers,
   User, AlertTriangle, TrendingUp, ShoppingCart, DollarSign,
   BarChart2, Pencil, Check, Loader2, Printer, Wand2,
-  ArrowUpDown, ArrowUp, ArrowDown,
+  ArrowUpDown, ArrowUp, ArrowDown, Box,
 } from "lucide-react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -2051,7 +2051,7 @@ export default function Products() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Products</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Box className="h-6 w-6 text-primary" />Products</h1>
           <p className="text-muted-foreground text-sm">
             {(purchases ?? []).length} entries · {totalProducts} products ·
             Buy {fmtCurrency(totalPurchasesValue)} · Sell {fmtCurrency(totalSaleValue)} ·

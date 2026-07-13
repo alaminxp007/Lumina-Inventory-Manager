@@ -86,7 +86,7 @@ export default function Vendors() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Vendors</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" />Vendors</h1>
           <p className="text-muted-foreground text-sm">{vendors?.length ?? 0} vendors registered</p>
         </div>
         {canAdd && (
