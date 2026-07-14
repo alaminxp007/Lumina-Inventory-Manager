@@ -419,6 +419,31 @@ router.post("/assignments/bulk", requirePermission("assignments", "add"), async 
   res.status(201).json(formatted);
 });
 
+// ─── GET /assignments/returns/pending ─────────────────────────────────────────
+// Products still with a client (assignment.status = 'active') whose client
+// account has been deactivated — these need to be physically collected back.
+// Free-sale-type items (TJ box, patch cord, etc. given away alongside a paid
+// ONU) are flagged separately since they're the ones most often forgotten.
+router.get("/assignments/returns/pending", requirePermission("assignments", "view"), async (req, res) => {
+  const rows = await db
+    .select()
+    .from(assignmentsTable)
+    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+    .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
+    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+    .where(and(eq(assignmentsTable.status, "active"), eq(clientsTable.status, "inactive")))
+    .orderBy(clientsTable.name, assignmentsTable.createdAt);
+
+  const formatted = rows.map(formatRow);
+  const summary = {
+    totalPending: formatted.length,
+    freePending: formatted.filter((a) => a.saleType === "free").length,
+    paidPending: formatted.filter((a) => a.saleType === "paid").length,
+    clientsWithPending: new Set(formatted.map((a) => a.clientId)).size,
+  };
+  res.json({ summary, items: formatted });
+});
+
 // ─── GET /assignments/:id ─────────────────────────────────────────────────────
 router.get("/assignments/:id", requirePermission("assignments", "view"), async (req, res) => {
   const id = Number(req.params.id);

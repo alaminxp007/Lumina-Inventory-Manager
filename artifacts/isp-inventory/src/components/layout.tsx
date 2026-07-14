@@ -25,6 +25,7 @@ import {
   Route,
   Package,
   Receipt,
+  PackageX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,7 @@ const CLIENT_NAV = [
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/bills",       label: "Bills",       icon: Receipt,    module: "payments" },
   { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
+  { href: "/returns",     label: "Returns",     icon: PackageX,   module: "assignments" },
 ];
 
 const MAIN_NAV = [...PRODUCT_NAV, ...CLIENT_NAV];
