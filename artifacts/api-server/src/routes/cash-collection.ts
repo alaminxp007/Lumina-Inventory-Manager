@@ -215,6 +215,64 @@ router.get("/cash-collection/employees", requirePermission("clients", "view"), a
   res.json(rows);
 });
 
+// ── GET /cash-collection/today-progress ──────────────────────────────────────
+// Today's collection progress grouped by route (top-level zone/thana location).
+// A "route" is the client's thana (falls back to legacy zone text) since that's
+// the level collectors are usually assigned to.
+router.get("/cash-collection/today-progress", requirePermission("clients", "view"), async (_req, res) => {
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const [cashClients, collectedRows, locations] = await Promise.all([
+    db
+      .select({
+        id: clientsTable.id,
+        monthlyBill: clientsTable.monthlyBill,
+        thanaId: clientsTable.thanaId,
+        zone: clientsTable.zone,
+      })
+      .from(clientsTable)
+      .where(and(eq(clientsTable.isCashCollection, true), eq(clientsTable.status, "active"))),
+    db
+      .select({ clientId: cashCollectionLogsTable.clientId })
+      .from(cashCollectionLogsTable)
+      .where(gte(cashCollectionLogsTable.collectedAt, todayStart)),
+    db.select({ id: locationsTable.id, name: locationsTable.name }).from(locationsTable),
+  ]);
+
+  const collectedIds = new Set(collectedRows.map((r) => r.clientId));
+  const locationName = new Map(locations.map((l) => [l.id, l.name]));
+
+  const byRoute = new Map<string, { expected: number; collected: number; totalClients: number; collectedClients: number }>();
+  let expected = 0, collected = 0, collectedClients = 0;
+
+  for (const c of cashClients) {
+    const bill = c.monthlyBill != null ? Number(c.monthlyBill) : 0;
+    const route = (c.thanaId != null ? locationName.get(c.thanaId) : null) ?? c.zone ?? "Unassigned";
+    const entry = byRoute.get(route) ?? { expected: 0, collected: 0, totalClients: 0, collectedClients: 0 };
+    entry.expected += bill;
+    entry.totalClients += 1;
+    expected += bill;
+    if (collectedIds.has(c.id)) {
+      entry.collected += bill;
+      entry.collectedClients += 1;
+      collected += bill;
+      collectedClients += 1;
+    }
+    byRoute.set(route, entry);
+  }
+
+  res.json({
+    expected,
+    collected,
+    totalClients: cashClients.length,
+    collectedClients,
+    routes: [...byRoute.entries()]
+      .map(([route, v]) => ({ route, ...v }))
+      .sort((a, b) => b.expected - a.expected),
+  });
+});
+
 // ── GET /cash-collection/locations ───────────────────────────────────────────
 router.get("/cash-collection/locations", requirePermission("clients", "view"), async (req, res) => {
   const rows = await db

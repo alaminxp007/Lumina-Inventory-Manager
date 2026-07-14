@@ -111,7 +111,11 @@ router.get("/bills", requirePermission("payments", "view"), async (req, res) => 
 });
 
 // ── GET /bills/summary — due count + amount for dashboard ────────────────────
-router.get("/bills/summary", requirePermission("payments", "view"), async (_req, res) => {
+// Optional ?month=YYYY-MM to scope to a single billing month (defaults to all-time
+// for backward compatibility with the Bills page header widget).
+router.get("/bills/summary", requirePermission("payments", "view"), async (req, res) => {
+  const { month } = req.query;
+
   const rows = await db
     .select({
       status: clientBillsTable.status,
@@ -119,6 +123,7 @@ router.get("/bills/summary", requirePermission("payments", "view"), async (_req,
       total: sql<number>`coalesce(sum(${clientBillsTable.amount}::numeric), 0)`,
     })
     .from(clientBillsTable)
+    .where(month ? eq(clientBillsTable.billingMonth, String(month)) : undefined)
     .groupBy(clientBillsTable.status);
 
   const summary = { unpaid: { count: 0, total: 0 }, paid: { count: 0, total: 0 } };
@@ -126,6 +131,40 @@ router.get("/bills/summary", requirePermission("payments", "view"), async (_req,
     summary[r.status as "unpaid" | "paid"] = { count: Number(r.count), total: Number(r.total) };
   }
   res.json(summary);
+});
+
+// ── GET /bills/trend — last N months paid vs unpaid billed totals ────────────
+router.get("/bills/trend", requirePermission("payments", "view"), async (req, res) => {
+  const months = Math.min(Number(req.query.months) || 6, 12);
+
+  const rows = await db
+    .select({
+      month: clientBillsTable.billingMonth,
+      status: clientBillsTable.status,
+      total: sql<number>`coalesce(sum(${clientBillsTable.amount}::numeric), 0)`,
+    })
+    .from(clientBillsTable)
+    .groupBy(clientBillsTable.billingMonth, clientBillsTable.status);
+
+  const byMonth = new Map<string, { paid: number; unpaid: number }>();
+  for (const r of rows) {
+    const entry = byMonth.get(r.month) ?? { paid: 0, unpaid: 0 };
+    if (r.status === "paid") entry.paid = Number(r.total);
+    if (r.status === "unpaid") entry.unpaid = Number(r.total);
+    byMonth.set(r.month, entry);
+  }
+
+  const result = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
+    const entry = byMonth.get(key) ?? { paid: 0, unpaid: 0 };
+    result.push({ month: label, paid: entry.paid, unpaid: entry.unpaid, total: entry.paid + entry.unpaid });
+  }
+
+  res.json(result);
 });
 
 // ── POST /bills/generate — generate bills for a month ────────────────────────

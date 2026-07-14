@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Pencil, Trash2, Users, Search, Building2, User } from "lucide-react";
 import { Link } from "wouter";
+import { ClientsSummary } from "@/components/clients-summary";
 
 type PkgOption = { id: number; name: string; price: number };
 function usePackages() {
@@ -206,6 +207,8 @@ export default function Clients() {
           </Button>
         )}
       </div>
+
+      <ClientsSummary clients={clients} loading={isLoading} />
 
       <div className="flex flex-wrap gap-2">
         <div className="relative">
