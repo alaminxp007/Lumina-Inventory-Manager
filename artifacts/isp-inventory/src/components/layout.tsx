@@ -45,6 +45,7 @@ const PRODUCT_NAV = [
   { href: "/products",    label: "Inventory",   icon: Box,        module: "inventory" },
   { href: "/assignments", label: "Assignments", icon: Link2,      module: "assignments" },
   { href: "/payments",    label: "Payments",    icon: Wallet,     module: "payments" },
+  { href: "/returns",     label: "Returns",     icon: PackageX,   module: "assignments" },
   { href: "/agents",      label: "Agents",      icon: Handshake,  module: "agents" },
 ];
 
@@ -52,7 +53,6 @@ const CLIENT_NAV = [
   { href: "/clients",     label: "Clients",     icon: Users,      module: "clients" },
   { href: "/bills",       label: "Bills",       icon: Receipt,    module: "payments" },
   { href: "/cash-collection", label: "Cash Routes", icon: Route, module: "clients" },
-  { href: "/returns",     label: "Returns",     icon: PackageX,   module: "assignments" },
 ];
 
 const MAIN_NAV = [...PRODUCT_NAV, ...CLIENT_NAV];
