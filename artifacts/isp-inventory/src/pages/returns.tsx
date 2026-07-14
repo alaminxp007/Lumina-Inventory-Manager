@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { PackageX, Gift, Banknote, Users, Search, RotateCcw, CheckCircle2, UserX } from "lucide-react";
+
+// Handed off to the Products page (see RETURN_INTAKE_KEY there) so it can
+// auto-open the New Purchase Entry dialog pre-filled with this item.
+const RETURN_INTAKE_KEY = "isp_pending_return_intake";
 
 function authFetch(url: string, init?: RequestInit) {
   const token = localStorage.getItem("isp_token");
@@ -28,7 +31,11 @@ function authFetch(url: string, init?: RequestInit) {
 type PendingItem = {
   id: number;
   productId: number;
-  product?: { id: number; name: string; subCategory?: string | null; serialNumber?: string | null; category: string };
+  product?: {
+    id: number; name: string; brand?: string | null; model?: string | null;
+    subCategory?: string | null; serialNumber?: string | null; macAddress?: string | null;
+    category: "equipment" | "fiber"; categoryId?: number | null; subCategoryId?: number | null;
+  };
   clientId: number | null;
   client?: { id: number; name: string; phone: string; address: string; status: string };
   saleType: "paid" | "free";
@@ -43,9 +50,8 @@ type PendingReturns = {
 };
 
 export default function ReturnsPage() {
-  const { toast } = useToast();
   const { can } = useAuth();
-  const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "free" | "paid">("all");
 
@@ -54,17 +60,30 @@ export default function ReturnsPage() {
     queryFn: () => authFetch("/api/assignments/returns/pending"),
   });
 
-  const markReturned = useMutation({
-    mutationFn: (id: number) => authFetch(`/api/assignments/${id}`, { method: "PATCH", body: JSON.stringify({ status: "returned" }) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["assignments-returns-pending"] });
-      queryClient.invalidateQueries({ queryKey: ["listAssignments"] });
-      toast({ title: "Marked as returned", description: "Product moved back to in-stock inventory." });
-    },
-    onError: (err: any) => {
-      toast({ title: "Failed to update", description: err?.message ?? "Something went wrong", variant: "destructive" });
-    },
-  });
+  // Hand the item off to the Products page's New Purchase Entry dialog —
+  // pre-filled as a "used" intake — instead of silently flipping the
+  // assignment back to in_stock. This gives the item a visible paper trail
+  // (which client it came from) in the Purchase history.
+  function handleMarkReturned(a: PendingItem) {
+    if (!a.client || !a.product) return;
+    sessionStorage.setItem(RETURN_INTAKE_KEY, JSON.stringify({
+      assignmentId: a.id,
+      clientName: a.client.name,
+      clientPhone: a.client.phone,
+      saleType: a.saleType,
+      product: {
+        name: a.product.name,
+        brand: a.product.brand ?? null,
+        model: a.product.model ?? null,
+        category: a.product.category,
+        categoryId: a.product.categoryId ?? null,
+        subCategoryId: a.product.subCategoryId ?? null,
+        serialNumber: a.product.serialNumber ?? null,
+        macAddress: a.product.macAddress ?? null,
+      },
+    }));
+    navigate("/products");
+  }
 
   const items = data?.items ?? [];
 
@@ -192,8 +211,7 @@ export default function ReturnsPage() {
                         size="sm"
                         variant="outline"
                         className="gap-1.5 shrink-0"
-                        disabled={markReturned.isPending}
-                        onClick={() => markReturned.mutate(a.id)}
+                        onClick={() => handleMarkReturned(a)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />Mark Returned
                       </Button>

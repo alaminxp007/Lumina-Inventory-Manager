@@ -20,7 +20,7 @@ export const productsTable = pgTable("products", {
   purchasePrice: numeric("purchase_price", { precision: 12, scale: 2 }).notNull().default("0"),
   salePrice: numeric("sale_price", { precision: 12, scale: 2 }).notNull().default("0"),
   condition: text("condition", { enum: ["new", "used"] }).notNull().default("new"),
-  status: text("status", { enum: ["in_stock", "assigned", "sold", "damaged"] }).notNull().default("in_stock"),
+  status: text("status", { enum: ["in_stock", "assigned", "sold", "damaged", "retired"] }).notNull().default("in_stock"),
   unit: text("unit", { enum: ["pcs", "meter"] }).notNull().default("pcs"),
   meterStart: numeric("meter_start", { precision: 10, scale: 2 }),
   meterEnd: numeric("meter_end", { precision: 10, scale: 2 }),

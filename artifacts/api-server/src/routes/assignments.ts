@@ -67,6 +67,9 @@ function formatRow(row: any) {
       model: p.model,
       category: p.category,
       subCategory: p.subCategory,
+      categoryId: p.categoryId ?? null,
+      subCategoryId: p.subCategoryId ?? null,
+      condition: p.condition,
       status: p.status,
       serialNumber: p.serialNumber,
       macAddress: p.macAddress,
@@ -489,6 +492,15 @@ router.patch("/assignments/:id", requirePermission("assignments", "edit"), async
     }
   }
 
+  // By default, marking an assignment "returned" restores its product to
+  // in_stock. When the return is instead being processed through a new
+  // Purchase Entry (the physical unit is re-entered as a fresh "used" stock
+  // item so the intake is visible in the Purchase history), pass
+  // `restock: false` to skip restoring this original product row — it gets
+  // marked "retired" instead so it isn't double-counted alongside the new
+  // purchase-entry product representing the same returned unit.
+  const restock = req.body.restock !== false;
+
   await db.transaction(async (tx) => {
     await tx.update(assignmentsTable).set(updates).where(eq(assignmentsTable.id, id));
 
@@ -496,7 +508,11 @@ router.patch("/assignments/:id", requirePermission("assignments", "edit"), async
       const [assignment] = await tx.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
       if (assignment) {
         const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
-        if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
+        if (!restock) {
+          if (product) {
+            await tx.update(productsTable).set({ status: "retired" }).where(eq(productsTable.id, product.id));
+          }
+        } else if (product && isFiberProduct(product) && assignment.metersAssigned != null) {
           const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
           await tx.update(productsTable)
             .set({ usedMeters: String(restored), status: "in_stock" })

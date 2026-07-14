@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useLocation } from "wouter";
 import {
   useListPurchases,
   useCreatePurchase,
@@ -40,7 +41,36 @@ const STATUS_COLORS: Record<string, string> = {
   assigned: "bg-blue-100 text-blue-800 border-blue-200",
   sold: "bg-amber-100 text-amber-800 border-amber-200",
   damaged: "bg-red-100 text-red-800 border-red-200",
+  retired: "bg-gray-100 text-gray-600 border-gray-200",
 };
+
+// Key the Returns page writes to before navigating here to kick off a
+// return→purchase-entry intake (see pages/returns.tsx).
+const RETURN_INTAKE_KEY = "isp_pending_return_intake";
+
+type ReturnIntake = {
+  assignmentId: number;
+  clientName: string;
+  clientPhone: string;
+  saleType: "paid" | "free";
+  product: {
+    name: string; brand: string | null; model: string | null;
+    category: "equipment" | "fiber"; categoryId: number | null; subCategoryId: number | null;
+    serialNumber: string | null; macAddress: string | null;
+  };
+};
+
+function authFetchJson(url: string, init?: RequestInit) {
+  const token = localStorage.getItem("isp_token");
+  return fetch(url, {
+    ...init,
+    headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+  }).then(async (r) => {
+    if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error ?? "Request failed");
+    if (r.status === 204) return null;
+    return r.json();
+  });
+}
 
 function fmtDate(d: string) {
   try { return new Date(d).toLocaleDateString("en-BD", { day: "2-digit", month: "short", year: "numeric" }); }
@@ -1838,6 +1868,7 @@ function FiberSummaryPanel({ products, onRefresh }: { products: any[]; onRefresh
 
 export default function Products() {
   const { user, can } = useAuth();
+  const [, navigate] = useLocation();
   const { data: purchases, isLoading } = useListPurchases();
   const { data: existingProducts } = useListProducts();
   const { data: vendors } = useListVendors();
@@ -1858,6 +1889,46 @@ export default function Products() {
   const [vendorId, setVendorId] = useState("none");
   const [entryNotes, setEntryNotes] = useState("");
   const [productRows, setProductRows] = useState<ProductRow[]>([makeProductRow()]);
+
+  // Set when this purchase-entry dialog was opened from the Returns page to
+  // process a collected item back into stock — see the effect below and
+  // handleSave(). Once the purchase entry is saved, we close out the
+  // originating assignment (mark it "returned", skip re-stocking the old
+  // product row since this new purchase entry now represents that unit).
+  const [returnIntake, setReturnIntake] = useState<ReturnIntake | null>(null);
+
+  // Pick up a pending return handed off from the Returns page (sessionStorage
+  // survives the client-side navigation) and open the purchase dialog
+  // pre-filled with that item's details.
+  useEffect(() => {
+    const raw = sessionStorage.getItem(RETURN_INTAKE_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(RETURN_INTAKE_KEY);
+    try {
+      const intake: ReturnIntake = JSON.parse(raw);
+      const p = intake.product;
+      setInvoiceNumber("");
+      setPurchaseDate(new Date().toISOString().slice(0, 10));
+      setVendorId("none");
+      setEntryNotes(`Return intake — ${intake.clientName} (${intake.clientPhone})`);
+      setProductRows([{
+        ...makeProductRow(),
+        name: p.name, brand: p.brand ?? "", model: p.model ?? "",
+        productType: p.category,
+        categoryId: p.categoryId != null ? String(p.categoryId) : "",
+        subCategoryId: p.subCategoryId != null ? String(p.subCategoryId) : "",
+        condition: "used",
+        hasSerialMac: !!(p.serialNumber || p.macAddress),
+        quantity: 1,
+        serialEntries: [{ serial: p.serialNumber ?? "", mac: p.macAddress ?? "" }],
+        notes: `Returned by client ${intake.clientName} (${intake.clientPhone}) — ${intake.saleType === "free" ? "was given free" : "was a paid item"}, collected after deactivation.`,
+      }]);
+      setReturnIntake(intake);
+      setDialog(true);
+    } catch {
+      // malformed payload — ignore, dialog just won't auto-open
+    }
+  }, []);
 
   const canAdd = can("inventory", "add");
   const canEdit = can("inventory", "edit");
@@ -1901,6 +1972,7 @@ export default function Products() {
   function openDialog() {
     setInvoiceNumber(""); setPurchaseDate(new Date().toISOString().slice(0, 10));
     setVendorId("none"); setEntryNotes(""); setProductRows([makeProductRow()]);
+    setReturnIntake(null);
     setDialog(true);
   }
 
@@ -2002,7 +2074,24 @@ export default function Products() {
           items,
         },
       });
-      toast({ title: `Purchase recorded — ${items.length} product${items.length > 1 ? "s" : ""} added` });
+
+      if (returnIntake) {
+        try {
+          await authFetchJson(`/api/assignments/${returnIntake.assignmentId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: "returned", restock: false }),
+          });
+          qc.invalidateQueries({ queryKey: ["assignments-returns-pending"] });
+          qc.invalidateQueries({ queryKey: ["listAssignments"] });
+          toast({ title: "Return completed", description: `${returnIntake.product.name} re-entered as used stock; assignment closed.` });
+        } catch (e: any) {
+          toast({ title: "Product added, but closing the assignment failed", description: e?.message ?? "Please mark it returned manually.", variant: "destructive" });
+        }
+        setReturnIntake(null);
+      } else {
+        toast({ title: `Purchase recorded — ${items.length} product${items.length > 1 ? "s" : ""} added` });
+      }
+
       invalidate(); setDialog(false);
     } catch (e: any) {
       toast({ title: e?.data?.error || "Error saving purchase", variant: "destructive" });
@@ -2127,8 +2216,15 @@ export default function Products() {
       <Dialog open={dialog} onOpenChange={(open) => !open && setDialog(false)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>New Purchase Entry</DialogTitle>
+            <DialogTitle>{returnIntake ? "Return to Stock" : "New Purchase Entry"}</DialogTitle>
           </DialogHeader>
+
+          {returnIntake && (
+            <div className="flex items-center gap-2 text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-lg px-3 py-2">
+              <User className="h-3.5 w-3.5 shrink-0" />
+              Collected back from <span className="font-semibold">{returnIntake.clientName}</span> ({returnIntake.clientPhone}) — review and save to add it back to inventory as used.
+            </div>
+          )}
 
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
 
