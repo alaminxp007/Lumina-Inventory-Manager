@@ -33,6 +33,8 @@ function formatClient(c: any) {
     floorFlat: c.floorFlat,
     googlePlusCode: c.googlePlusCode,
     collectionNotes: c.collectionNotes,
+    latitude: c.latitude ?? null,
+    longitude: c.longitude ?? null,
   };
 }
 
