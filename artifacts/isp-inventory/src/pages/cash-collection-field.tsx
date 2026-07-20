@@ -37,26 +37,28 @@ type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 const NONE = "__none__";
 
 function mapsUrl(client: CashClient): string {
-  // Build the query by combining every available location signal so Google
-  // Maps has maximum context.  Using maps.google.com/maps?q= (instead of
-  // /?q=) is more reliably handled on mobile browsers and the Maps app.
+  // Street addresses are geocoded reliably by Google Maps; Plus Codes are
+  // more precise when correct but easy to enter wrong.  So: prefer address,
+  // fall back to Plus Code, fall back to landmark.
   //
-  // Plus Code: include it FIRST so Maps treats it as a pin, but always
-  // append the street address too — without a locality string, short Plus
-  // Codes (4+2 format like "P99R+8W") can resolve to the wrong place if the
-  // "Dhaka" suffix is the only context Maps gets.
-  const parts: string[] = [];
-
-  if (client.googlePlusCode) parts.push(client.googlePlusCode);
+  // Use the Directions URL (/dir/) — field agents need turn-by-turn routes,
+  // not just a map view.  The `destination` param handles both text addresses
+  // and Plus Codes cleanly without mixing them.
+  let destination: string;
 
   if (client.address) {
-    parts.push(client.address);
-  } else if (client.landmark) {
-    parts.push(client.landmark);
+    // Include the landmark as extra context so Maps has two signals to
+    // narrow down the exact spot when it exists.
+    destination = client.landmark
+      ? `${client.address}, ${client.landmark}`
+      : client.address;
+  } else if (client.googlePlusCode) {
+    destination = client.googlePlusCode;
+  } else {
+    destination = [client.floorFlat, client.landmark].filter(Boolean).join(", ");
   }
 
-  const query = parts.join(", ");
-  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
 }
 
 // ── component ──────────────────────────────────────────────────────────────
