@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, Pencil, Trash2, Users, Search, Building2, User } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, Search, Building2, User, MapPin, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { ClientsSummary } from "@/components/clients-summary";
 
@@ -117,6 +117,47 @@ export default function Clients() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [form, setForm] = useState<CForm>(emptyForm);
   const [editId, setEditId] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  async function getLocation() {
+    if (!navigator.geolocation) {
+      toast({ title: "Geolocation is not supported by your browser", variant: "destructive" });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
+            { headers: { "Accept-Language": "en" } }
+          );
+          const data = await res.json();
+          const address = data.display_name ?? `${latitude}, ${longitude}`;
+          setForm((prev) => ({ ...prev, address }));
+          toast({ title: "Location detected", description: address });
+        } catch {
+          // Fallback: use raw coordinates
+          const fallback = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+          setForm((prev) => ({ ...prev, address: fallback }));
+          toast({ title: "Location set (coordinates only)", description: fallback });
+        } finally {
+          setLocating(false);
+        }
+      },
+      (err) => {
+        setLocating(false);
+        const messages: Record<number, string> = {
+          1: "Location permission denied. Please allow access in your browser settings.",
+          2: "Location unavailable. Try again.",
+          3: "Location request timed out. Try again.",
+        };
+        toast({ title: messages[err.code] ?? "Could not get location", variant: "destructive" });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
 
   const canAdd = can("clients", "add");
   const canEdit = can("clients", "edit");
@@ -348,7 +389,29 @@ export default function Clients() {
             {/* Row 4: Email */}
             <div className="space-y-1"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="e.g. client@email.com" /></div>
             {/* Row 5: Address */}
-            <div className="space-y-1"><Label>Address <span className="text-destructive">*</span></Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} data-testid="input-client-address" /></div>
+            <div className="space-y-1">
+              <Label>Address <span className="text-destructive">*</span></Label>
+              <div className="flex gap-2">
+                <Input
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  data-testid="input-client-address"
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={getLocation}
+                  disabled={locating}
+                  title="Use my current location"
+                  className="shrink-0 px-3"
+                >
+                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
+                  <span className="ml-1.5 hidden sm:inline">{locating ? "Locating…" : "My Location"}</span>
+                </Button>
+              </div>
+            </div>
             {/* Row 6: Zone + Sub-zone (individual clients) OR District>Thana>Zone>Sub-Zone>TJ/Box (company clients) */}
             {form.isCompany ? (
               <LocationCascade form={form} setForm={setForm} />
