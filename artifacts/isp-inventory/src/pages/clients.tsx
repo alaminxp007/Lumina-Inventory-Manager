@@ -126,25 +126,12 @@ export default function Clients() {
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
+      (pos) => {
         const { latitude, longitude } = pos.coords;
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
-            { headers: { "Accept-Language": "en" } }
-          );
-          const data = await res.json();
-          const address = data.display_name ?? `${latitude}, ${longitude}`;
-          setForm((prev) => ({ ...prev, address }));
-          toast({ title: "Location detected", description: address });
-        } catch {
-          // Fallback: use raw coordinates
-          const fallback = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-          setForm((prev) => ({ ...prev, address: fallback }));
-          toast({ title: "Location set (coordinates only)", description: fallback });
-        } finally {
-          setLocating(false);
-        }
+        const coords = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+        setForm((prev) => ({ ...prev, address: coords }));
+        toast({ title: "Location detected", description: coords });
+        setLocating(false);
       },
       (err) => {
         setLocating(false);
