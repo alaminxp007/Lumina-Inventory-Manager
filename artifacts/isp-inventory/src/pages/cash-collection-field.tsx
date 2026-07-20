@@ -37,19 +37,26 @@ type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 const NONE = "__none__";
 
 function mapsUrl(client: CashClient): string {
-  // 1. Google Plus Code — pinpoint accurate
-  if (client.googlePlusCode) {
-    return `https://maps.google.com/?q=${encodeURIComponent(client.googlePlusCode)}`;
-  }
-  // 2. Full address — street-level accurate
+  // Build the query by combining every available location signal so Google
+  // Maps has maximum context.  Using maps.google.com/maps?q= (instead of
+  // /?q=) is more reliably handled on mobile browsers and the Maps app.
+  //
+  // Plus Code: include it FIRST so Maps treats it as a pin, but always
+  // append the street address too — without a locality string, short Plus
+  // Codes (4+2 format like "P99R+8W") can resolve to the wrong place if the
+  // "Dhaka" suffix is the only context Maps gets.
+  const parts: string[] = [];
+
+  if (client.googlePlusCode) parts.push(client.googlePlusCode);
+
   if (client.address) {
-    const query = [client.floorFlat, client.address].filter(Boolean).join(", ");
-    return `https://maps.google.com/?q=${encodeURIComponent(query)}`;
+    parts.push(client.address);
+  } else if (client.landmark) {
+    parts.push(client.landmark);
   }
-  // 3. Landmark fallback — area-level search
-  return `https://maps.google.com/?q=${encodeURIComponent(
-    [client.floorFlat, client.landmark].filter(Boolean).join(", ")
-  )}`;
+
+  const query = parts.join(", ");
+  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}`;
 }
 
 // ── component ──────────────────────────────────────────────────────────────
