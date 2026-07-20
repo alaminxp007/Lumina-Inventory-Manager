@@ -28,6 +28,7 @@ type CashClient = {
   id: number; name: string; clientCode: string | null; pppoeId: string | null;
   phone: string; monthlyBill: number | null; package: string | null;
   address: string | null;
+  latitude: string | null; longitude: string | null;
   isCashCollection: boolean; collectionSequence: number | null;
   landmark: string | null; floorFlat: string | null;
   googlePlusCode: string | null; collectionNotes: string | null;
@@ -37,18 +38,14 @@ type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 const NONE = "__none__";
 
 function mapsUrl(client: CashClient): string {
-  // Street addresses are geocoded reliably by Google Maps; Plus Codes are
-  // more precise when correct but easy to enter wrong.  So: prefer address,
-  // fall back to Plus Code, fall back to landmark.
-  //
-  // Use the Directions URL (/dir/) — field agents need turn-by-turn routes,
-  // not just a map view.  The `destination` param handles both text addresses
-  // and Plus Codes cleanly without mixing them.
-  let destination: string;
+  // GPS coordinates are the most precise — use them first when available.
+  // Fall back to address text, then Plus Code, then landmark.
+  if (client.latitude && client.longitude) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${client.latitude},${client.longitude}`;
+  }
 
+  let destination: string;
   if (client.address) {
-    // Include the landmark as extra context so Maps has two signals to
-    // narrow down the exact spot when it exists.
     destination = client.landmark
       ? `${client.address}, ${client.landmark}`
       : client.address;
