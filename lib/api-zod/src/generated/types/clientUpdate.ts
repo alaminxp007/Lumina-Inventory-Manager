@@ -29,6 +29,8 @@ export interface ClientUpdate {
   locationSubZoneId?: number | null;
   /** @nullable */
   tjBoxId?: number | null;
+  latitude?: string;
+  longitude?: string;
   connectionId?: string;
   status?: ClientUpdateStatus;
   isCompany?: boolean;

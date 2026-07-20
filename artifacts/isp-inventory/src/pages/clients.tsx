@@ -41,12 +41,14 @@ type CForm = {
   name: string; clientCode: string; pppoeId: string; package: string; monthlyBill: string;
   phone: string; address: string; email: string; zone: string; subZone: string; tjBox: string;
   districtId: string; thanaId: string; locationZoneId: string; locationSubZoneId: string; tjBoxId: string;
+  latitude: string; longitude: string;
   connectionId: string; status: string; isCompany: boolean;
 };
 const emptyForm: CForm = {
   name: "", clientCode: "", pppoeId: "", package: "", monthlyBill: "",
   phone: "", address: "", email: "", zone: "", subZone: "", tjBox: "",
   districtId: "", thanaId: "", locationZoneId: "", locationSubZoneId: "", tjBoxId: "",
+  latitude: "", longitude: "",
   connectionId: "", status: "active", isCompany: false,
 };
 
@@ -128,9 +130,12 @@ export default function Clients() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
-        const coords = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-        setForm((prev) => ({ ...prev, address: coords }));
-        toast({ title: "Location detected", description: coords });
+        setForm((prev) => ({
+          ...prev,
+          latitude: latitude.toFixed(6),
+          longitude: longitude.toFixed(6),
+        }));
+        toast({ title: "Location detected", description: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}` });
         setLocating(false);
       },
       (err) => {
@@ -169,6 +174,8 @@ export default function Clients() {
       locationZoneId: c.locationZoneId != null ? String(c.locationZoneId) : "",
       locationSubZoneId: c.locationSubZoneId != null ? String(c.locationSubZoneId) : "",
       tjBoxId: c.tjBoxId != null ? String(c.tjBoxId) : "",
+      latitude: (c as any).latitude ?? "",
+      longitude: (c as any).longitude ?? "",
       connectionId: c.connectionId, status: c.status, isCompany: c.isCompany,
     });
     setEditId(c.id); setDialog("edit");
@@ -193,6 +200,8 @@ export default function Clients() {
       zone: form.isCompany ? undefined : (form.zone || undefined),
       subZone: form.isCompany ? undefined : (form.subZone || undefined),
       tjBox: form.isCompany ? undefined : (form.tjBox || undefined),
+      latitude: form.latitude || undefined,
+      longitude: form.longitude || undefined,
       districtId: form.isCompany && form.districtId ? Number(form.districtId) : null,
       thanaId: form.isCompany && form.thanaId ? Number(form.thanaId) : null,
       locationZoneId: form.isCompany && form.locationZoneId ? Number(form.locationZoneId) : null,
@@ -378,25 +387,39 @@ export default function Clients() {
             {/* Row 5: Address */}
             <div className="space-y-1">
               <Label>Address <span className="text-destructive">*</span></Label>
-              <div className="flex gap-2">
-                <Input
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  data-testid="input-client-address"
-                  className="flex-1"
-                />
+              <Input
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                data-testid="input-client-address"
+              />
+            </div>
+            {/* Row 5b: Latitude / Longitude */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label>GPS Coordinates</Label>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={getLocation}
                   disabled={locating}
-                  title="Use my current location"
-                  className="shrink-0 px-3"
+                  className="h-7 px-2.5 text-xs"
                 >
-                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-                  <span className="ml-1.5 hidden sm:inline">{locating ? "Locating…" : "My Location"}</span>
+                  {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <MapPin className="h-3.5 w-3.5 mr-1" />}
+                  {locating ? "Locating…" : "My Location"}
                 </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={form.latitude}
+                  onChange={(e) => setForm({ ...form, latitude: e.target.value })}
+                  placeholder="Latitude"
+                />
+                <Input
+                  value={form.longitude}
+                  onChange={(e) => setForm({ ...form, longitude: e.target.value })}
+                  placeholder="Longitude"
+                />
               </div>
             </div>
             {/* Row 6: Zone + Sub-zone (individual clients) OR District>Thana>Zone>Sub-Zone>TJ/Box (company clients) */}

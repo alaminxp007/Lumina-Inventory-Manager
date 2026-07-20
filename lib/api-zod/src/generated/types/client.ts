@@ -36,6 +36,8 @@ export interface Client {
   locationZone?: LocationRef | null;
   locationSubZone?: LocationRef | null;
   tjBoxLocation?: LocationRef | null;
+  latitude?: string | null;
+  longitude?: string | null;
   connectionId: string;
   status: ClientStatus;
   isCompany: boolean;

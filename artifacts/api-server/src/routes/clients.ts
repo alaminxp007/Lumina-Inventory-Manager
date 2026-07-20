@@ -83,6 +83,8 @@ function formatClient(c: any, locMap?: Map<number, { id: number; name: string; l
     locationZone: resolveLoc(c.locationZoneId),
     locationSubZone: resolveLoc(c.locationSubZoneId),
     tjBoxLocation: resolveLoc(c.tjBoxId),
+    latitude: c.latitude ?? null,
+    longitude: c.longitude ?? null,
     connectionId: c.connectionId,
     status: c.status,
     isCompany: c.isCompany,
@@ -129,6 +131,7 @@ router.post("/clients", requirePermission("clients", "add"), async (req, res) =>
   const {
     name, clientCode, pppoeId, package: pkg, monthlyBill,
     phone, address, email, zone, subZone, tjBox,
+    latitude, longitude,
     connectionId, status, isCompany,
   } = req.body;
   const [client] = await db
@@ -137,6 +140,7 @@ router.post("/clients", requirePermission("clients", "add"), async (req, res) =>
       name, clientCode, pppoeId, package: pkg,
       monthlyBill: monthlyBill != null ? String(monthlyBill) : null,
       phone, address, email, zone, subZone, tjBox,
+      latitude: latitude ?? null, longitude: longitude ?? null,
       ...extractLocationUpdates(req.body),
       connectionId, status: status ?? "active", isCompany: isCompany ?? false,
     })
@@ -212,6 +216,7 @@ router.patch("/clients/:id", requirePermission("clients", "edit"), async (req, r
   const allowed = [
     "name", "clientCode", "pppoeId", "package", "monthlyBill",
     "phone", "address", "email", "zone", "subZone", "tjBox",
+    "latitude", "longitude",
     "connectionId", "status", "isCompany",
   ];
   for (const key of allowed) {

@@ -695,6 +695,8 @@ export const ListClientsResponseItem = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -723,6 +725,8 @@ export const CreateClientBody = zod.object({
   "locationZoneId": zod.number().nullish(),
   "locationSubZoneId": zod.number().nullish(),
   "tjBoxId": zod.number().nullish(),
+  "latitude": zod.string().optional(),
+  "longitude": zod.string().optional(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean()
@@ -771,6 +775,8 @@ export const CreateClientResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -828,6 +834,8 @@ export const GetClientResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -913,6 +921,8 @@ export const GetClientResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -966,6 +976,8 @@ export const UpdateClientBody = zod.object({
   "locationZoneId": zod.number().nullish(),
   "locationSubZoneId": zod.number().nullish(),
   "tjBoxId": zod.number().nullish(),
+  "latitude": zod.string().optional(),
+  "longitude": zod.string().optional(),
   "connectionId": zod.string().optional(),
   "status": zod.enum(['active', 'inactive']).optional(),
   "isCompany": zod.boolean().optional()
@@ -1014,6 +1026,8 @@ export const UpdateClientResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1229,6 +1243,8 @@ export const ListAssignmentsResponseItem = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1352,6 +1368,8 @@ export const CreateAssignmentResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1468,6 +1486,8 @@ export const GetAssignmentResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1593,6 +1613,8 @@ export const UpdateAssignmentResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -1749,6 +1771,8 @@ export const GetRecentAssignmentsResponseItem = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),
@@ -2092,6 +2116,8 @@ export const GlobalSearchResponse = zod.object({
   "name": zod.string(),
   "level": zod.enum(['district', 'thana', 'zone', 'sub_zone', 'tj_box'])
 }),zod.null()]).optional(),
+  "latitude": zod.string().nullish(),
+  "longitude": zod.string().nullish(),
   "connectionId": zod.string(),
   "status": zod.enum(['active', 'inactive']),
   "isCompany": zod.boolean(),

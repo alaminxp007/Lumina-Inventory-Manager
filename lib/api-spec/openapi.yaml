@@ -1582,6 +1582,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LocationRef"
             - type: "null"
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
         connectionId:
           type: string
         status:
@@ -1658,6 +1664,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LocationRef"
             - type: "null"
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
         connectionId:
           type: string
         status:
@@ -1708,6 +1720,10 @@ components:
           type: ["integer", "null"]
         tjBoxId:
           type: ["integer", "null"]
+        latitude:
+          type: string
+        longitude:
+          type: string
         connectionId:
           type: string
         status:
@@ -1751,6 +1767,10 @@ components:
           type: ["integer", "null"]
         tjBoxId:
           type: ["integer", "null"]
+        latitude:
+          type: string
+        longitude:
+          type: string
         connectionId:
           type: string
         status:

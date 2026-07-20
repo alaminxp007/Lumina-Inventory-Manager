@@ -29,6 +29,8 @@ export interface ClientInput {
   locationSubZoneId?: number | null;
   /** @nullable */
   tjBoxId?: number | null;
+  latitude?: string;
+  longitude?: string;
   connectionId: string;
   status: ClientInputStatus;
   isCompany: boolean;

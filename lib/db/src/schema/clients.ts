@@ -34,6 +34,8 @@ export const clientsTable = pgTable("clients", {
   floorFlat: text("floor_flat"),
   googlePlusCode: text("google_plus_code"),
   collectionNotes: text("collection_notes"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("clients_phone_idx").on(table.phone),

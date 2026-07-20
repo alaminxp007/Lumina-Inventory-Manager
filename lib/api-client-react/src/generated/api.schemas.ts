@@ -547,6 +547,8 @@ export interface Client {
   locationZone?: LocationRef | null;
   locationSubZone?: LocationRef | null;
   tjBoxLocation?: LocationRef | null;
+  latitude?: string | null;
+  longitude?: string | null;
   connectionId: string;
   status: ClientStatus;
   isCompany: boolean;
@@ -660,6 +662,8 @@ export interface ClientDetail {
   locationZone?: LocationRef | null;
   locationSubZone?: LocationRef | null;
   tjBoxLocation?: LocationRef | null;
+  latitude?: string | null;
+  longitude?: string | null;
   connectionId: string;
   status: ClientDetailStatus;
   isCompany: boolean;
@@ -697,6 +701,8 @@ export interface ClientInput {
   locationSubZoneId?: number | null;
   /** @nullable */
   tjBoxId?: number | null;
+  latitude?: string;
+  longitude?: string;
   connectionId: string;
   status: ClientInputStatus;
   isCompany: boolean;
@@ -732,6 +738,8 @@ export interface ClientUpdate {
   locationSubZoneId?: number | null;
   /** @nullable */
   tjBoxId?: number | null;
+  latitude?: string;
+  longitude?: string;
   connectionId?: string;
   status?: ClientUpdateStatus;
   isCompany?: boolean;
