@@ -38,24 +38,25 @@ type Bill = { clientId: number; amount: string; status: "unpaid" | "paid" };
 const NONE = "__none__";
 
 function mapsUrl(client: CashClient): string {
-  // GPS coordinates are the most precise — use them first when available.
-  // Fall back to address text, then Plus Code, then landmark.
+  // GPS coordinates → most precise, opens Google Maps with a clear pin + directions.
   if (client.latitude && client.longitude) {
-    return `https://www.google.com/maps/dir/?api=1&destination=${client.latitude},${client.longitude}`;
+    return `https://maps.google.com/maps?q=${client.latitude},${client.longitude}`;
   }
 
-  let destination: string;
+  // Address / Plus Code / landmark fallback — use maps?q= which reliably
+  // drops a search pin even when geocoding is approximate.
+  let query: string;
   if (client.address) {
-    destination = client.landmark
+    query = client.landmark
       ? `${client.address}, ${client.landmark}`
       : client.address;
   } else if (client.googlePlusCode) {
-    destination = client.googlePlusCode;
+    query = client.googlePlusCode;
   } else {
-    destination = [client.floorFlat, client.landmark].filter(Boolean).join(", ");
+    query = [client.floorFlat, client.landmark].filter(Boolean).join(", ");
   }
 
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}`;
 }
 
 // ── component ──────────────────────────────────────────────────────────────
