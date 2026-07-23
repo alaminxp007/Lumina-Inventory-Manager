@@ -79,6 +79,17 @@ export default function ClientDetail() {
             </>}
             <span className="text-muted-foreground">Address</span>
             <span>{client.address}</span>
+            {(client as any).latitude && (client as any).longitude && <>
+              <span className="text-muted-foreground">GPS</span>
+              <a
+                href={`https://maps.google.com/maps?q=${(client as any).latitude},${(client as any).longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline text-xs font-mono"
+              >
+                {(client as any).latitude}, {(client as any).longitude} ↗
+              </a>
+            </>}
             {(() => {
               const c = client as any;
               // Structured hierarchy (company clients) takes priority; fall back to

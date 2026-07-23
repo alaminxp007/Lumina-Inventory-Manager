@@ -892,6 +892,19 @@ export default function Assignments() {
     [products, selectedProductIds]
   );
 
+  // True when any selected fiber product has an invalid / missing meter value
+  const hasFiberError = useMemo(() =>
+    selectedProducts.some((p) => {
+      const isFiber = (p as any).unit === "meter" || (p as any).category === "fiber";
+      if (!isFiber) return false;
+      const remaining = Number((p as any).lengthMeters ?? 0) - Number((p as any).usedMeters ?? 0);
+      const metersVal = fiberMeters[(p as any).id] ?? "";
+      const metersNum = Number(metersVal);
+      return metersVal === "" || metersNum <= 0 || metersNum > remaining;
+    }),
+    [selectedProducts, fiberMeters]
+  );
+
   // Helper: effective price for a product (fiber = per-meter rate × meters entered)
   function effectivePrice(p: any): number {
     const isFiber = p.unit === "meter" || p.category === "fiber";
@@ -1549,7 +1562,10 @@ export default function Assignments() {
                                 <Button size="sm" variant="ghost"
                                   className="ml-auto h-6 w-6 p-0 text-destructive shrink-0"
                                   onClick={() => payDelete.mutate(p.id, {
-                                    onSuccess: () => refetchPayments(),
+                                    onSuccess: () => {
+                                      refetchPayments();
+                                      qc.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+                                    },
                                     onError: () => toast({ title: "Payment মুছতে সমস্যা হয়েছে", variant: "destructive" }),
                                   })}>
                                   <X className="h-3 w-3" />
@@ -1967,7 +1983,7 @@ export default function Assignments() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={bulkCreate.isPending}>
+            <Button onClick={handleSave} disabled={bulkCreate.isPending || hasFiberError}>
               {bulkCreate.isPending
                 ? "Saving..."
                 : `Save (${selectedProductIds.size} product${selectedProductIds.size !== 1 ? "s" : ""})`}

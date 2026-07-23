@@ -123,27 +123,32 @@ function formatRow(row: any) {
 
 // ─── GET /assignments ─────────────────────────────────────────────────────────
 router.get("/assignments", requirePermission("assignments", "view"), async (req, res) => {
-  const { clientId, employeeId, status, saleType } = req.query;
-  const conditions = [];
-  if (clientId)    conditions.push(eq(assignmentsTable.clientId, Number(clientId)));
-  if (employeeId)  conditions.push(eq(assignmentsTable.employeeId, Number(employeeId)));
-  if (status)      conditions.push(eq(assignmentsTable.status, status as string));
-  if (saleType)    conditions.push(eq(assignmentsTable.saleType, saleType as string));
+  try {
+    const { clientId, employeeId, status, saleType } = req.query;
+    const conditions = [];
+    if (clientId)    conditions.push(eq(assignmentsTable.clientId, Number(clientId)));
+    if (employeeId)  conditions.push(eq(assignmentsTable.employeeId, Number(employeeId)));
+    if (status)      conditions.push(eq(assignmentsTable.status, status as string));
+    if (saleType)    conditions.push(eq(assignmentsTable.saleType, saleType as string));
 
-  const rows = await db
-    .select()
-    .from(assignmentsTable)
-    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
-    .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
-    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(assignmentsTable.createdAt);
+    const rows = await db
+      .select()
+      .from(assignmentsTable)
+      .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+      .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
+      .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(assignmentsTable.createdAt);
 
-  res.json(rows.map(formatRow));
+    res.json(rows.map(formatRow));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to fetch assignments" });
+  }
 });
 
 // ─── POST /assignments — single (admin+) ─────────────────────────────────────
 router.post("/assignments", requirePermission("assignments", "add"), async (req, res) => {
+  try {
   const { productId, clientId, walkinName, walkinPhone, employeeId, agentId, agentCommission, saleType, amount, installDate, notes, metersAssigned } = req.body;
 
   if (!productId || !employeeId || !installDate) {
@@ -249,6 +254,9 @@ router.post("/assignments", requirePermission("assignments", "add"), async (req,
   );
 
   res.status(201).json(formatted);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to create assignment" });
+  }
 });
 
 // ─── POST /assignments/bulk — atomic multi-product (admin+) ───────────────────
@@ -266,6 +274,7 @@ router.post("/assignments/bulk", requirePermission("assignments", "add"), async 
     notes?: string | null;
   };
 
+  try {
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: "items array is required" });
   }
@@ -420,6 +429,9 @@ router.post("/assignments/bulk", requirePermission("assignments", "add"), async 
   );
 
   res.status(201).json(formatted);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to bulk assign" });
+  }
 });
 
 // ─── GET /assignments/returns/pending ─────────────────────────────────────────
@@ -428,42 +440,51 @@ router.post("/assignments/bulk", requirePermission("assignments", "add"), async 
 // Free-sale-type items (TJ box, patch cord, etc. given away alongside a paid
 // ONU) are flagged separately since they're the ones most often forgotten.
 router.get("/assignments/returns/pending", requirePermission("assignments", "view"), async (req, res) => {
-  const rows = await db
-    .select()
-    .from(assignmentsTable)
-    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
-    .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
-    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
-    .where(and(eq(assignmentsTable.status, "active"), eq(clientsTable.status, "inactive")))
-    .orderBy(clientsTable.name, assignmentsTable.createdAt);
+  try {
+    const rows = await db
+      .select()
+      .from(assignmentsTable)
+      .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+      .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
+      .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+      .where(and(eq(assignmentsTable.status, "active"), eq(clientsTable.status, "inactive")))
+      .orderBy(clientsTable.name, assignmentsTable.createdAt);
 
-  const formatted = rows.map(formatRow);
-  const summary = {
-    totalPending: formatted.length,
-    freePending: formatted.filter((a) => a.saleType === "free").length,
-    paidPending: formatted.filter((a) => a.saleType === "paid").length,
-    clientsWithPending: new Set(formatted.map((a) => a.clientId)).size,
-  };
-  res.json({ summary, items: formatted });
+    const formatted = rows.map(formatRow);
+    const summary = {
+      totalPending: formatted.length,
+      freePending: formatted.filter((a) => a.saleType === "free").length,
+      paidPending: formatted.filter((a) => a.saleType === "paid").length,
+      clientsWithPending: new Set(formatted.map((a) => a.clientId)).size,
+    };
+    res.json({ summary, items: formatted });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to fetch pending returns" });
+  }
 });
 
 // ─── GET /assignments/:id ─────────────────────────────────────────────────────
 router.get("/assignments/:id", requirePermission("assignments", "view"), async (req, res) => {
-  const id = Number(req.params.id);
-  const rows = await db
-    .select()
-    .from(assignmentsTable)
-    .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
-    .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
-    .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
-    .where(eq(assignmentsTable.id, id));
+  try {
+    const id = Number(req.params.id);
+    const rows = await db
+      .select()
+      .from(assignmentsTable)
+      .leftJoin(productsTable, eq(assignmentsTable.productId, productsTable.id))
+      .leftJoin(clientsTable, eq(assignmentsTable.clientId, clientsTable.id))
+      .leftJoin(employeesTable, eq(assignmentsTable.employeeId, employeesTable.id))
+      .where(eq(assignmentsTable.id, id));
 
-  if (!rows.length) return res.status(404).json({ error: "Assignment not found" });
-  res.json(formatRow(rows[0]));
+    if (!rows.length) return res.status(404).json({ error: "Assignment not found" });
+    res.json(formatRow(rows[0]));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to fetch assignment" });
+  }
 });
 
 // ─── PATCH /assignments/:id — (admin+) ───────────────────────────────────────
 router.patch("/assignments/:id", requirePermission("assignments", "edit"), async (req, res) => {
+  try {
   const id = Number(req.params.id);
   const updates: Record<string, any> = {};
   const allowed = ["saleType", "amount", "installDate", "status", "notes", "walkinName", "walkinPhone", "walkinAddress", "warrantyMonths", "agentId", "agentCommission"];
@@ -534,30 +555,37 @@ router.patch("/assignments/:id", requirePermission("assignments", "edit"), async
 
   if (!rows.length) return res.status(404).json({ error: "Assignment not found" });
   res.json(formatRow(rows[0]));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to update assignment" });
+  }
 });
 
 // ─── DELETE /assignments/:id — (super_admin only) ─────────────────────────────
 router.delete("/assignments/:id", requirePermission("assignments", "delete"), async (req, res) => {
-  const id = Number(req.params.id);
+  try {
+    const id = Number(req.params.id);
 
-  await db.transaction(async (tx) => {
-    const [assignment] = await tx.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
-    if (assignment && assignment.status !== "returned") {
-      const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
-      if (product) {
-        if (isFiberProduct(product) && assignment.metersAssigned != null) {
-          const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
-          await tx.update(productsTable)
-            .set({ usedMeters: String(restored), status: "in_stock" })
-            .where(eq(productsTable.id, product.id));
-        } else {
-          await tx.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, product.id));
+    await db.transaction(async (tx) => {
+      const [assignment] = await tx.select().from(assignmentsTable).where(eq(assignmentsTable.id, id));
+      if (assignment && assignment.status !== "returned") {
+        const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, assignment.productId));
+        if (product) {
+          if (isFiberProduct(product) && assignment.metersAssigned != null) {
+            const restored = Math.max(0, Number(product.usedMeters ?? 0) - Number(assignment.metersAssigned));
+            await tx.update(productsTable)
+              .set({ usedMeters: String(restored), status: "in_stock" })
+              .where(eq(productsTable.id, product.id));
+          } else {
+            await tx.update(productsTable).set({ status: "in_stock" }).where(eq(productsTable.id, product.id));
+          }
         }
       }
-    }
-    await tx.delete(assignmentsTable).where(eq(assignmentsTable.id, id));
-  });
-  res.status(204).send();
+      await tx.delete(assignmentsTable).where(eq(assignmentsTable.id, id));
+    });
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(500).json({ error: err.message ?? "Failed to delete assignment" });
+  }
 });
 
 export default router;

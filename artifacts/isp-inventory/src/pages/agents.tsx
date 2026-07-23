@@ -217,6 +217,14 @@ export default function AgentsPage() {
       toast({ title: "Error", description: "Name is required", variant: "destructive" });
       return;
     }
+    if (Number(form.commissionValue) < 0) {
+      toast({ title: "Error", description: "Commission value cannot be negative", variant: "destructive" });
+      return;
+    }
+    if (form.commissionType === "percent" && Number(form.commissionValue) > 100) {
+      toast({ title: "Error", description: "Percentage commission cannot exceed 100%", variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
       const body = {

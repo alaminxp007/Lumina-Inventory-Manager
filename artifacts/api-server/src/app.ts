@@ -43,4 +43,16 @@ app.get("/", (_req, res) => {
   res.json({ status: "ok", name: "ISP Inventory API", version: "1.0.0" });
 });
 
+// Global error handler — catches errors forwarded via next(err) and unhandled
+// rejections that bubble up through Express 5-compatible async route wrapping.
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  logger.error({ err }, "Unhandled route error");
+  const status: number =
+    typeof err.status === "number" ? err.status :
+    typeof err.statusCode === "number" ? err.statusCode : 500;
+  if (!res.headersSent) {
+    res.status(status).json({ error: err.message ?? "Internal server error" });
+  }
+});
+
 export default app;
